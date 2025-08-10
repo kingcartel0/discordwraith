@@ -26,6 +26,7 @@ from utils.lootbox_system import LootboxSystem
 from utils.animation_themes import AnimationThemeManager
 from utils.lootbox_commands import LootboxCommands
 from utils.animation_theme_commands import AnimationThemeCommands
+from star_citizen_wiki_api import StarCitizenWikiAPI
 
 # Import crypto views
 from utils.crypto_wallet_views import WalletDashboardView
@@ -1340,6 +1341,7 @@ lootbox_system = LootboxSystem(bot)
 theme_manager = AnimationThemeManager()
 lootbox_commands = LootboxCommands(bot)
 theme_commands = AnimationThemeCommands(bot)
+star_citizen_wiki = StarCitizenWikiAPI()
 
 @bot.event
 async def on_ready():
@@ -2358,6 +2360,207 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
     except Exception as e:
         print(f"Find verification command error: {e}")
         await interaction.response.send_message("❌ Error searching for verification.", ephemeral=True)
+
+# Star Citizen Wiki API Commands
+@bot.tree.command(name="ship", description="🚀 Get detailed information about Star Citizen ships")
+@app_commands.describe(ship_name="Name of the ship to search for")
+async def ship_command(interaction: discord.Interaction, ship_name: str):
+    """Get detailed ship information from Star Citizen Wiki"""
+    await interaction.response.defer()
+    
+    try:
+        ship_data = await star_citizen_wiki.get_ship_info(ship_name)
+        
+        if not ship_data:
+            embed = discord.Embed(
+                title="🔍 Ship Not Found",
+                description=f"No ship found with the name: **{ship_name}**",
+                color=0xff6b6b
+            )
+            await interaction.followup.send(embed=embed)
+            return
+        
+        embed = discord.Embed(
+            title=f"🚀 {ship_data.get('name', ship_name)}",
+            description=ship_data.get('description', 'No description available'),
+            color=0x00ff7f,
+            url=ship_data.get('wiki_url', '')
+        )
+        
+        # Add ship specifications
+        if ship_data.get('manufacturer'):
+            embed.add_field(name="Manufacturer", value=ship_data['manufacturer'], inline=True)
+        if ship_data.get('role'):
+            embed.add_field(name="Role", value=ship_data['role'], inline=True)
+        if ship_data.get('crew'):
+            embed.add_field(name="Crew", value=ship_data['crew'], inline=True)
+        if ship_data.get('length'):
+            embed.add_field(name="Length", value=f"{ship_data['length']}m", inline=True)
+        if ship_data.get('price'):
+            embed.add_field(name="Price", value=f"${ship_data['price']:,}", inline=True)
+        if ship_data.get('status'):
+            embed.add_field(name="Status", value=ship_data['status'], inline=True)
+        
+        if ship_data.get('image_url'):
+            embed.set_image(url=ship_data['image_url'])
+            
+        embed.set_footer(text="Data from Star Citizen Wiki")
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        print(f"Ship command error: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="Failed to fetch ship information. Please try again.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed)
+
+@bot.tree.command(name="universe", description="🌌 Get Star Citizen universe information")
+@app_commands.describe(
+    query_type="Type of universe information to search",
+    search_term="What to search for"
+)
+@app_commands.choices(query_type=[
+    app_commands.Choice(name="🌍 Planets", value="planets"),
+    app_commands.Choice(name="🏢 Locations", value="locations"), 
+    app_commands.Choice(name="🌟 Star Systems", value="systems"),
+    app_commands.Choice(name="🏭 Organizations", value="organizations"),
+    app_commands.Choice(name="📰 Game News", value="news")
+])
+async def universe_command(interaction: discord.Interaction, query_type: app_commands.Choice[str], search_term: str = None):
+    """Get Star Citizen universe information"""
+    await interaction.response.defer()
+    
+    try:
+        if query_type.value == "planets":
+            data = await star_citizen_wiki.get_planet_info(search_term)
+        elif query_type.value == "locations":
+            data = await star_citizen_wiki.get_location_info(search_term)
+        elif query_type.value == "systems":
+            data = await star_citizen_wiki.get_system_info(search_term)
+        elif query_type.value == "organizations":
+            data = await star_citizen_wiki.get_organization_info(search_term)
+        elif query_type.value == "news":
+            data = await star_citizen_wiki.get_game_news()
+        else:
+            await interaction.followup.send("❌ Invalid query type selected.")
+            return
+            
+        if not data:
+            embed = discord.Embed(
+                title="🔍 No Results Found",
+                description=f"No {query_type.name.lower()} found for: **{search_term}**" if search_term else f"No {query_type.name.lower()} data available",
+                color=0xff6b6b
+            )
+            await interaction.followup.send(embed=embed)
+            return
+        
+        # Handle different data types
+        if query_type.value == "news" and isinstance(data, list):
+            # Display latest news
+            embed = discord.Embed(
+                title="📰 Latest Star Citizen News",
+                color=0x00ff7f
+            )
+            
+            for i, article in enumerate(data[:5]):  # Show top 5 articles
+                embed.add_field(
+                    name=f"{i+1}. {article.get('title', 'No Title')}",
+                    value=f"{article.get('summary', 'No summary available')[:100]}..." if len(article.get('summary', '')) > 100 else article.get('summary', 'No summary available'),
+                    inline=False
+                )
+                
+        else:
+            # Single item display
+            embed = discord.Embed(
+                title=f"{query_type.name} {data.get('name', search_term)}",
+                description=data.get('description', 'No description available'),
+                color=0x00ff7f,
+                url=data.get('wiki_url', '')
+            )
+            
+            # Add relevant fields based on data type
+            for key, value in data.items():
+                if key not in ['name', 'description', 'wiki_url', 'image_url'] and value:
+                    embed.add_field(name=key.title(), value=str(value), inline=True)
+            
+            if data.get('image_url'):
+                embed.set_image(url=data['image_url'])
+        
+        embed.set_footer(text="Data from Star Citizen Wiki")
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        print(f"Universe command error: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="Failed to fetch universe information. Please try again.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed)
+
+@bot.tree.command(name="starcitizen", description="🌟 General Star Citizen game information and status")
+@app_commands.describe(info_type="Type of Star Citizen information")
+@app_commands.choices(info_type=[
+    app_commands.Choice(name="🎮 Game Status", value="status"),
+    app_commands.Choice(name="📊 Player Count", value="players"),
+    app_commands.Choice(name="🗓️ Roadmap", value="roadmap"),
+    app_commands.Choice(name="💰 Funding", value="funding"),
+    app_commands.Choice(name="📈 Statistics", value="stats")
+])
+async def starcitizen_command(interaction: discord.Interaction, info_type: app_commands.Choice[str]):
+    """Get general Star Citizen game information"""
+    await interaction.response.defer()
+    
+    try:
+        if info_type.value == "status":
+            data = await star_citizen_wiki.get_game_status()
+        elif info_type.value == "players":
+            data = await star_citizen_wiki.get_player_stats()
+        elif info_type.value == "roadmap":
+            data = await star_citizen_wiki.get_roadmap()
+        elif info_type.value == "funding":
+            data = await star_citizen_wiki.get_funding_stats()
+        elif info_type.value == "stats":
+            data = await star_citizen_wiki.get_general_stats()
+        else:
+            await interaction.followup.send("❌ Invalid information type selected.")
+            return
+            
+        if not data:
+            embed = discord.Embed(
+                title="❌ No Data Available",
+                description=f"Could not retrieve {info_type.name.lower()} information at this time.",
+                color=0xff6b6b
+            )
+            await interaction.followup.send(embed=embed)
+            return
+        
+        embed = discord.Embed(
+            title=f"🌟 Star Citizen {info_type.name}",
+            color=0x00ff7f
+        )
+        
+        # Format the data based on type
+        if isinstance(data, dict):
+            for key, value in data.items():
+                if value:
+                    embed.add_field(name=key.replace('_', ' ').title(), value=str(value), inline=True)
+        else:
+            embed.description = str(data)
+        
+        embed.set_footer(text="Data from Star Citizen APIs")
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        print(f"Star Citizen command error: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="Failed to fetch Star Citizen information. Please try again.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed)
 
 # Run the bot
 if __name__ == "__main__":
