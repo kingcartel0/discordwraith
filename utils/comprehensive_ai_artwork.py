@@ -139,12 +139,12 @@ class ComprehensiveAIArtwork:
             # Generate artwork with semaphore to limit concurrent generations
             async with self.processing_semaphore:
                 # Attempt to generate artwork
-                # The original code had an error here: 'AIArtGenerator' object has no attribute 'is_available'
-                # The fix involves directly calling the generation method if the generator is assumed to be available.
-                # If the AIArtGenerator class itself has an availability check, it should be implemented there.
-                # For now, we assume it's ready to generate.
-                # The original prompt was also missing the actual call to generate artwork, which is now added.
-                artwork_data = await self.ai_generator.generate_artwork(prompt)
+                # Generate artwork using the AI generator
+                artwork_data = await self.ai_generator.generate_card_art(
+                    card_name=prize_name,
+                    rarity=prize_rarity,
+                    theme="cyberpunk"
+                )
 
 
                 if artwork_data:

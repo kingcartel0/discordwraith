@@ -2484,8 +2484,28 @@ class LootboxSystem:
         # Set current guild ID for server banner access
         self.current_guild_id = guild_id
 
-        animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
-        print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
+        # Generate the spinning animation and winner GIF
+        try:
+            animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
+            print(f"DEBUG: Animation generated successfully - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
+        except Exception as anim_error:
+            print(f"DEBUG: Animation generation failed: {anim_error}")
+            animation_frames = []
+            winner_gif = None
+
+        # Generate final screenshot
+        try:
+            final_screenshot = await self.create_final_screenshot(
+                reel_items=prizes,
+                final_offset=0.0,
+                final_prize=selected_prize,
+                guild_id=guild_id,
+                lootbox_id=lootbox_config['id']
+            )
+            print(f"DEBUG: Final screenshot generated successfully: {len(final_screenshot) if final_screenshot else 0} bytes")
+        except Exception as screenshot_error:
+            print(f"DEBUG: Final screenshot generation failed: {screenshot_error}")
+            final_screenshot = None
 
         # Record opening - ensure all values are JSON serializable
         result_data = {
@@ -2495,13 +2515,24 @@ class LootboxSystem:
             'lootbox_name': lootbox_config['name'],
             'animation_style': lootbox_config.get('animation_style', 'spinning'),
             'currency': lootbox_config['cost_currency'],
-            'opened_at': datetime.now().isoformat()  # Convert datetime toJSON string
+            'opened_at': datetime.now().isoformat()  # Convert datetime to JSON string
         }
 
         # Make result_data JSON serializable
         result_data = self._make_json_serializable(result_data)
 
-        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, result_data)
+        await self.record_opening(user_id, guild_id, lootbox_config['id'], selected_prize['id'], cost_amount, result_data)
+
+        # Return comprehensive result with both animation and screenshot
+        return {
+            'lootbox_name': lootbox_config['name'],
+            'prize': selected_prize,
+            'animation_gif': winner_gif,
+            'final_screenshot': final_screenshot,
+            'cost_paid': cost_amount,
+            'currency': lootbox_config['cost_currency'],
+            'remaining_opens': remaining_opens
+        }id, selected_prize['id'], cost, result_data)
 
         # Update daily limit
         await self.increment_daily_opens(user_id, guild_id, lootbox_id)
