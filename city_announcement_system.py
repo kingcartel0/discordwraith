@@ -43,15 +43,19 @@ class GiveawayView(ui.View):
             # Create multiple embeds for each giveaway category
             embeds = []
 
+            # Calculate current totals: BF6 ($139.98) + Crew ($119.99) + Nitro 7x ($69.93) + Nameplates ($9.98) = $339.88
+            # Plus new Nitro mentioned in verification = additional value
+            total_value = 139.98 + 119.99 + 69.93 + 9.98  # $339.88
+            
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
-                description="We've given away **$329.89** worth of prizes to our community members!",
+                description=f"We've given away **${total_value:.2f}** worth of prizes to our community members!",
                 color=0x7289da
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7 subscriptions worth $69.93\n• Discord Nameplates: 2 exclusive items worth $9.98",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7+ subscriptions worth $69.93+\n• Discord Nameplates: 2 exclusive items worth $9.98",
                 inline=False
             )
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
@@ -299,9 +303,66 @@ class VerificationAnnouncementSystem:
 
         return embed
 
+    async def delete_old_announcement(self):
+        """Delete the previous verification announcement"""
+        try:
+            import psycopg2
+            DATABASE_URL = os.getenv('DATABASE_URL')
+
+            if not DATABASE_URL:
+                return
+
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+
+            # Get the previous announcement message ID
+            cur.execute("""
+                SELECT message_id FROM verification_announcements_12h 
+                WHERE guild_id = %s AND channel_id = %s AND is_active = true
+                ORDER BY last_sent DESC LIMIT 1
+            """, (self.guild_id, self.channel_id))
+
+            result = cur.fetchone()
+            conn.close()
+
+            if result:
+                old_message_id = result[0]
+                guild = self.bot.get_guild(self.guild_id)
+                if guild:
+                    channel = guild.get_channel(self.channel_id)
+                    if channel:
+                        try:
+                            old_message = await channel.fetch_message(old_message_id)
+                            await old_message.delete()
+                            logger.info(f"✅ Deleted old verification announcement (Message ID: {old_message_id})")
+                        except discord.NotFound:
+                            logger.info(f"Old message {old_message_id} already deleted")
+                        except discord.HTTPException as e:
+                            logger.warning(f"Failed to delete old message {old_message_id}: {e}")
+            
+            # Also check for and delete the specific old message the user mentioned
+            guild = self.bot.get_guild(self.guild_id)
+            if guild:
+                channel = guild.get_channel(self.channel_id)
+                if channel:
+                    try:
+                        specific_old_message = await channel.fetch_message(1403742144975339662)
+                        await specific_old_message.delete()
+                        logger.info(f"✅ Deleted specific old verification announcement (Message ID: 1403742144975339662)")
+                    except discord.NotFound:
+                        logger.info(f"Specific old message 1403742144975339662 already deleted")
+                    except discord.HTTPException as e:
+                        logger.warning(f"Failed to delete specific old message 1403742144975339662: {e}")
+
+        except Exception as e:
+            logger.error(f"Error deleting old announcement: {e}")
+
     async def send_verification_announcement(self):
         """Send verification announcement to the channel"""
         try:
+            # First, delete the old announcement
+            await self.delete_old_announcement()
+
             guild = self.bot.get_guild(self.guild_id)
             if not guild:
                 logger.error("Guild not found")
@@ -320,7 +381,7 @@ class VerificationAnnouncementSystem:
 
             # Send announcement message with @everyone mention and button
             message = await channel.send(content="@everyone", embed=embed, view=view)
-            logger.info(f"✅ Sent verification announcement with giveaway button (Message ID: {message.id})")
+            logger.info(f"✅ Sent new verification announcement with giveaway button (Message ID: {message.id})")
             return message
 
         except Exception as e:
@@ -414,12 +475,12 @@ class VerificationAnnouncementSystem:
                 if last_sent.tzinfo is None:
                     last_sent = last_sent.replace(tzinfo=timezone.utc)
 
-                # Check if 12 hours have passed
+                # Check if exactly 12 hours have passed
                 time_since = (datetime.fromtimestamp(int(time.time()), timezone.utc) - last_sent).total_seconds()
-                should_send = time_since >= 43200  # 12 hours = 43200 seconds
+                should_send = time_since >= 43200  # Exactly 12 hours = 43200 seconds
 
-                # Force reset if announcement is stuck (more than 24 hours old)
-                if time_since >= 86400:  # 24 hours
+                # Force reset if announcement is stuck (more than 12.5 hours old) 
+                if time_since >= 45000:  # 12.5 hours (allowing 30 minute buffer)
                     logger.warning(f"🔄 Forcing verification announcement reset - {time_since/3600:.1f} hours since last")
                     # Clear the stuck record
                     cur.execute("DELETE FROM verification_announcements_12h WHERE guild_id = %s AND channel_id = %s", 
@@ -427,6 +488,14 @@ class VerificationAnnouncementSystem:
                     conn.commit()
                     conn.close()
                     return True
+
+                if should_send:
+                    logger.info(f"✅ Exactly 12 hours completed - {time_since/3600:.1f} hours since last announcement")
+                else:
+                    time_remaining = 43200 - time_since
+                    hours_remaining = int(time_remaining / 3600)
+                    minutes_remaining = int((time_remaining % 3600) / 60)
+                    logger.info(f"⏳ Next announcement in {hours_remaining}h {minutes_remaining}m")
 
                 conn.close()
                 return should_send
@@ -560,11 +629,11 @@ class VerificationAnnouncementSystem:
                 # Check if it's time to send an announcement
                 should_send = await self.should_send_announcement()
                 if not should_send:
-                    # Wait 5 minutes before checking again (reduced from 1 hour)
-                    await asyncio.sleep(300)
+                    # Wait 1 minute before checking again
+                    await asyncio.sleep(60)
                     continue
 
-                # Send new verification announcement
+                # Send new verification announcement (which includes deleting old one)
                 message = await self.send_verification_announcement()
 
                 if message:
@@ -572,11 +641,11 @@ class VerificationAnnouncementSystem:
                     await self.store_announcement(message.id)
 
                     # Wait exactly 12 hours (43200 seconds) before next announcement
-                    logger.info("⏰ Waiting exactly 12 hours before next announcement...")
+                    logger.info("⏰ Starting 12-hour countdown timer...")
                     await asyncio.sleep(43200)  # Always wait exactly 12 hours
 
-                    # After 12 hours, loop will restart and send new announcement immediately
-                    logger.info("🎯 12 hours reached! Ready for next announcement...")
+                    # After 12 hours, immediately send new announcement and delete old one
+                    logger.info("🎯 12 hours completed! Sending new announcement and deleting old one...")
 
                 else:
                     # If message sending failed, wait and retry
