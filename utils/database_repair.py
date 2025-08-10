@@ -11,6 +11,57 @@ def repair_lootbox_database():
         
         print("🔧 Starting lootbox database repair...")
         
+        # First, check and fix lootbox_history table
+        cursor.execute("""
+            SELECT EXISTS (
+                SELECT FROM information_schema.tables 
+                WHERE table_schema = 'public' 
+                AND table_name = 'lootbox_history'
+            )
+        """)
+        
+        history_table_exists = cursor.fetchone()[0]
+        
+        if history_table_exists:
+            # Check if cost_paid column exists
+            cursor.execute("""
+                SELECT EXISTS (
+                    SELECT FROM information_schema.columns 
+                    WHERE table_name = 'lootbox_history' 
+                    AND column_name = 'cost_paid'
+                    AND table_schema = 'public'
+                )
+            """)
+            
+            cost_paid_exists = cursor.fetchone()[0]
+            
+            if not cost_paid_exists:
+                print("❌ Missing cost_paid column in lootbox_history. Adding...")
+                cursor.execute("""
+                    ALTER TABLE lootbox_history 
+                    ADD COLUMN cost_paid DECIMAL(15,8) DEFAULT 0.0
+                """)
+                print("✅ Added cost_paid column to lootbox_history")
+            else:
+                print("✅ cost_paid column exists in lootbox_history")
+        else:
+            print("❌ lootbox_history table doesn't exist. Creating...")
+            cursor.execute('''
+                CREATE TABLE lootbox_history (
+                    id SERIAL PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    guild_id BIGINT NOT NULL,
+                    lootbox_id INTEGER NOT NULL,
+                    prize_id INTEGER,
+                    opened_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    cost_paid DECIMAL(15,8) DEFAULT 0.0,
+                    result_data TEXT,
+                    FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id) ON DELETE CASCADE,
+                    FOREIGN KEY (prize_id) REFERENCES lootbox_prizes (id) ON DELETE SET NULL
+                )
+            ''')
+            print("✅ Created lootbox_history table with cost_paid column")
+        
         # Check if lootbox_prizes table exists
         cursor.execute("""
             SELECT EXISTS (
