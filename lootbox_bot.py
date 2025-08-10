@@ -30,6 +30,7 @@ from utils.lootbox_commands import LootboxCommands
 from utils.animation_themes import AnimationThemeManager
 from utils.animation_theme_commands import AnimationThemeCommands
 from utils.interaction_fixes import safe_button_interaction, safe_defer_interaction, safe_send_response, EnhancedView
+from utils.channel_command_crawler import ChannelCrawlerCommands
 
 class LootboxBot(commands.Bot):
     def __init__(self):
@@ -38,20 +39,21 @@ class LootboxBot(commands.Bot):
         intents.message_content = True
         intents.members = True
         intents.guilds = True
-        
+
         super().__init__(
             command_prefix='lb!',  # Different prefix to avoid conflicts
             intents=intents,
             case_insensitive=True,
             strip_after_prefix=True
         )
-        
+
         # Initialize lootbox systems
         self.lootbox_system = None
         self.lootbox_commands = None
         self.animation_theme_manager = None
         self.animation_theme_commands = None
-        
+        self.channel_crawler_commands = None
+
         logger.info("🎲 Lootbox Bot initialized")
 
     async def setup_hook(self):
@@ -62,9 +64,17 @@ class LootboxBot(commands.Bot):
             self.lootbox_commands = LootboxCommands(self)
             self.animation_theme_manager = AnimationThemeManager()
             self.animation_theme_commands = AnimationThemeCommands(self)
-            
+
+            # Initialize channel crawler commands
+            try:
+                self.channel_crawler_commands = ChannelCrawlerCommands(self)
+                logger.info("✅ Channel crawler commands initialized")
+            except Exception as e:
+                logger.error(f"❌ Failed to initialize channel crawler commands: {e}")
+                self.channel_crawler_commands = None
+
             logger.info("✅ Lootbox systems initialized")
-            
+
         except Exception as e:
             logger.error(f"❌ Error in setup_hook: {e}")
             import traceback
@@ -75,7 +85,7 @@ class LootboxBot(commands.Bot):
         try:
             logger.info(f"🎲 Lootbox Bot connected as {self.user}")
             logger.info(f"📊 Connected to {len(self.guilds)} guilds")
-            
+
             # Set bot status
             activity = discord.Activity(
                 type=discord.ActivityType.playing,
@@ -83,14 +93,14 @@ class LootboxBot(commands.Bot):
             )
             await self.change_presence(status=discord.Status.online, activity=activity)
             logger.info("✅ Set bot status")
-            
+
             # Sync commands
             try:
                 synced = await self.tree.sync()
                 logger.info(f"✅ Synced {len(synced)} commands")
             except Exception as e:
                 logger.error(f"❌ Failed to sync commands: {e}")
-            
+
         except Exception as e:
             logger.error(f"❌ Error in on_ready: {e}")
             import traceback
@@ -241,6 +251,30 @@ async def edit_animation_theme_command(interaction: discord.Interaction, theme_n
     except Exception as e:
         logger.error(f"❌ Error in edit animation theme command: {e}")
 
+# ==================== CHANNEL CRAWLER COMMANDS ====================
+
+@bot.tree.command(name="crawl-channel", description="Crawl a Discord channel for commands")
+@app_commands.describe(
+    channel_url="The URL of the Discord channel to crawl",
+    command_name="The specific command to search for (e.g., 'add-animation-theme')"
+)
+async def crawl_channel_command(interaction: discord.Interaction, channel_url: str, command_name: str):
+    """Crawl a Discord channel for specific commands"""
+    try:
+        if hasattr(bot, 'channel_crawler_commands') and bot.channel_crawler_commands:
+            await bot.channel_crawler_commands.crawl_channel(interaction, channel_url, command_name)
+        else:
+            await interaction.response.send_message("❌ Channel crawler system not initialized", ephemeral=True)
+    except Exception as e:
+        logger.error(f"❌ Error in crawl channel command: {e}")
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.send_message(f"❌ Error: {str(e)}", ephemeral=True)
+            else:
+                await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
+        except:
+            pass
+
 # ==================== FREE LOOTBOX SYSTEM ====================
 
 @bot.tree.command(name="daily-free-lootbox", description="🆓 Claim your 10 free daily lootbox opens")
@@ -250,15 +284,15 @@ async def daily_free_lootbox_command(interaction: discord.Interaction):
         if not hasattr(bot, 'lootbox_system') or not bot.lootbox_system:
             await interaction.response.send_message("❌ Lootbox system not initialized", ephemeral=True)
             return
-            
+
         await interaction.response.defer()
-        
+
         user_id = interaction.user.id
         guild_id = interaction.guild_id
-        
+
         # Grant unlimited free opens daily
         daily_opens_granted = await bot.lootbox_system.grant_daily_free_opens(user_id, guild_id, 10)
-        
+
         embed = discord.Embed(
             title="🎉 Daily Free Lootboxes Granted!",
             description="You now have **10 completely FREE lootbox opens** for today!",
@@ -268,9 +302,9 @@ async def daily_free_lootbox_command(interaction: discord.Interaction):
         embed.add_field(name="How to use", value="Use `/lootboxes open <name>` to open any available lootboxes!", inline=False)
         embed.add_field(name="Resets", value="Free opens reset daily at midnight UTC", inline=False)
         embed.set_footer(text="Enjoy your FREE lootboxes! 🎁")
-        
+
         await interaction.followup.send(embed=embed)
-            
+
     except Exception as e:
         logger.error(f"❌ Error in daily free lootbox command: {e}")
         try:
@@ -305,7 +339,7 @@ async def lootboxes_command(interaction: discord.Interaction, action: app_comman
         if not hasattr(bot, 'lootbox_commands') or not bot.lootbox_commands:
             await interaction.followup.send("❌ Lootbox system not initialized", ephemeral=True)
             return
-            
+
         if action.value == "open":
             await bot.lootbox_commands.handle_lootbox_open(interaction, lootbox_name, amount)
         elif action.value == "view_available":
@@ -360,7 +394,7 @@ async def lootbox_admin_command(interaction: discord.Interaction, action: str, l
         if not interaction.user.guild_permissions.administrator and interaction.user.id != 1361945247331913850:
             await interaction.response.send_message("❌ You need administrator permissions to use this command!", ephemeral=True)
             return
-            
+
         if hasattr(bot, 'lootbox_commands') and bot.lootbox_commands:
             # Handle different admin actions
             if action == "create":
@@ -379,12 +413,12 @@ async def lootbox_admin_command(interaction: discord.Interaction, action: str, l
 if __name__ == "__main__":
     # Get the lootbox bot token - use main bot token if lootbox-specific token not found
     token = os.environ.get('LOOTBOX_BOT_TOKEN') or os.environ.get('DISCORD_BOT_TOKEN')
-    
+
     if not token:
         logger.error("❌ Bot token not found in environment variables!")
         logger.error("Please add your bot token to the Replit secrets")
         exit(1)
-    
+
     try:
         logger.info("🚀 Starting Isolated Lootbox Bot...")
         bot.run(token)
