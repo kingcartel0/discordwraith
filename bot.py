@@ -45,7 +45,7 @@ class ServerSplashRotator:
         self.running = False
         self.rotation_task = None
         self.current_image_index = 0
-        
+
         # Splash background images provided
         self.splash_images = [
             {
@@ -104,7 +104,7 @@ class ServerSplashRotator:
                 'description': 'Eleventh crab raw splash background'
             }
         ]
-        
+
         # Initialize database
         self.init_database()
 
@@ -140,7 +140,7 @@ class ServerSplashRotator:
         """Download image content from URL with retry logic"""
         max_retries = 3
         retry_delay = 5  # seconds
-        
+
         for attempt in range(max_retries):
             try:
                 async with aiohttp.ClientSession() as session:
@@ -325,6 +325,7 @@ class ServerSplashRotator:
 
         except Exception as e:
             logger.error(f"❌ Error in splash rotation: {e}")
+            await asyncio.sleep(60)  # Wait 1 minute before retrying
 
     async def start_rotation_system(self):
         """Start the splash rotation system"""
@@ -376,22 +377,22 @@ class ServerSplashRotator:
 # Giveaway View for verification announcements
 class GiveawayView(EnhancedView):
     """View for the Recent Giveaways button"""
-    
+
     def __init__(self):
         super().__init__(timeout=None)  # Persistent view
-    
+
     @discord.ui.button(label="🎁 Recent Giveaways", style=discord.ButtonStyle.secondary, custom_id="recent_giveaways")
     async def recent_giveaways_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Show recent giveaways when button is clicked"""
-        
+
         try:
             # Check if interaction is already responded to
             if not interaction.response.is_done():
                 await interaction.response.defer(ephemeral=True)
-            
+
             # Create multiple embeds for each giveaway category
             embeds = []
-            
+
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
@@ -400,25 +401,25 @@ class GiveawayView(EnhancedView):
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 6 subscriptions worth $59.94\n• Discord Nameplates: 2 exclusive items worth $9.98",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7 subscriptions worth $69.93\n• Discord Nameplates: 2 exclusive items worth $9.98",
                 inline=False
             )
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
             embeds.append(overview_embed)
-            
+
             # Battlefield 6 embed
             bf6_embed = discord.Embed(
                 title="🎮 Battlefield 6 - Standard Edition (Preorder)",
                 description="**2x copies given away**\nPlatform: Steam\nValue: $69.99 each",
                 color=0xff6600
             )
-            
+
             # Set specific Battlefield 6 image
             bf6_embed.set_image(url="https://i.ibb.co/k2hb1tvL/0bf610best.jpg")
-                
+
             # Set specific Battlefield 6 thumbnail
             bf6_embed.set_thumbnail(url="https://cdn2.steamgriddb.com/icon/328252d059cf8a2279ee8d6043a18802/32/256x256.png")
-                
+
             bf6_embed.add_field(
                 name="Game Details",
                 value="• Genre: First-Person Shooter\n• Developer: DICE\n• Publisher: Electronic Arts\n• Status: Preorder Available\n• Expected Release: 2025",
@@ -426,25 +427,25 @@ class GiveawayView(EnhancedView):
             )
             bf6_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/kAtRsRM)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-kAtRsRM)",
                 inline=False
             )
             bf6_embed.set_footer(text="CARTEL • Total Value: $139.98")
             embeds.append(bf6_embed)
-            
+
             # The Crew Motorfest embed
             crew_embed = discord.Embed(
                 title="🏎️ The Crew Motorfest - Ultimate Edition",
                 description="**1x copy given away**\nPlatform: Ubisoft Connect\nValue: $119.99",
                 color=0x0066cc
             )
-            
+
             # Set specific Crew Motorfest image
             crew_embed.set_image(url="https://i.ibb.co/XfkHtNkq/0-EDbanner.jpg")
-                
+
             # Set specific Crew Motorfest thumbnail
             crew_embed.set_thumbnail(url="https://i.ibb.co/d4RBn35P/0mficon.png")
-                
+
             crew_embed.add_field(
                 name="Game Details",
                 value="• Genre: Open-World Racing\n• Developer: Ubisoft Ivory Tower\n• Platform: Ubisoft Connect\n• Includes: Season Pass + All DLC",
@@ -452,51 +453,56 @@ class GiveawayView(EnhancedView):
             )
             crew_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/UYxVNIL)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-UYxVNIL)",
                 inline=False
             )
             crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
             embeds.append(crew_embed)
-            
+
             # Discord Nitro embed
-            nitro_embed = discord.Embed(
+            # This section is duplicated, only the first instance will be used.
+            # Discord Nitro embed
+            discord_nitro_embed = discord.Embed(
                 title="💎 Discord Nitro Subscriptions",
-                description="**6x subscriptions given away**\nValue: $9.99 each\nTotal Value: $59.94",
+                description="Premium Discord subscriptions for enhanced server experience",
                 color=0x5865f2
             )
-            
-            # Set specific Discord Nitro image
-            nitro_embed.set_image(url="https://i.ibb.co/392yqDXL/0dnitro.jpg")
-                
-            # Set specific Discord Nitro thumbnail  
-            nitro_embed.set_thumbnail(url="https://i.ibb.co/tPwzKjJp/0nitroicon.png")
-                
-            nitro_embed.add_field(
-                name="Nitro Benefits",
-                value="• Higher quality screen sharing\n• Custom emoji anywhere\n• Larger file uploads (100MB)\n• HD video streaming\n• Server boosting perks",
+
+            # Get Discord Nitro artwork
+            nitro_artwork = await game_artwork_service.get_game_artwork('Discord Nitro')
+            if nitro_artwork.get('header'):
+                discord_nitro_embed.set_image(url=nitro_artwork['header'])
+
+            # Set Discord logo as thumbnail
+            discord_nitro_embed.set_thumbnail(url="https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a6918e57475a843f59f_icon_clyde_black_RGB.svg")
+
+            discord_nitro_embed.add_field(
+                name="Items Details",
+                value="• 7x Discord Nitro ($9.99 each)\n• Premium server features and benefits\n• Enhanced streaming and upload limits",
                 inline=False
             )
-            nitro_embed.add_field(
+            discord_nitro_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/3PzV2nM)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
                 inline=False
             )
-            nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
-            embeds.append(nitro_embed)
-            
+            discord_nitro_embed.set_footer(text="CARTEL • Premium Discord benefits")
+            embeds.append(discord_nitro_embed)
+
+
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
                 title="🎭 Discord Profile Nameplates",
                 description="**2x exclusive Discord nameplates given away ($9.98 total value)**\nCustomizable name displays for your Discord profile",
                 color=0x5865f2
             )
-            
+
             # Set specific Discord nameplate image (local file - will be attached)
             discord_nameplate_embed.set_image(url="attachment://discord_nameplates.png")
-                
+
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
-                
+
             discord_nameplate_embed.add_field(
                 name="Items Details",
                 value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• Premium Discord cosmetic items",
@@ -504,31 +510,28 @@ class GiveawayView(EnhancedView):
             )
             discord_nameplate_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/7Xq2Q8Z)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
                 inline=False
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
             embeds.append(discord_nameplate_embed)
-            
+
             # Create file attachment for local nameplate image
             nameplate_file = discord.File('attached_assets/0dnameplates_1754778535265.png', filename='discord_nameplates.png')
-            
+
             # Send all embeds as follow-up (since we already deferred) with the file attachment
             await interaction.followup.send(embeds=embeds, file=nameplate_file, ephemeral=True)
-            
+
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
                 print(f"❌ Interaction expired: {e}")
                 return
             print(f"❌ Discord NotFound error in GiveawayView: {e}")
-        except discord.InteractionResponded as e:
-            print(f"❌ Interaction already responded: {e}")
-            return
         except Exception as e:
             print(f"❌ Error in GiveawayView: {e}")
             import traceback
             traceback.print_exc()
-            
+
             # Only try to respond if we haven't already and interaction is still valid
             try:
                 if not interaction.response.is_done():
@@ -538,7 +541,7 @@ class GiveawayView(EnhancedView):
             except (discord.NotFound, discord.InteractionResponded):
                 print("❌ Could not send error message - interaction invalid")
 
-# SCBot verification system
+# SCBot Verification System
 class SCBotVerificationView(EnhancedView):
     def __init__(self):
         super().__init__(timeout=None)  # Persistent view
@@ -576,16 +579,16 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             import psycopg2
             conn = psycopg2.connect(os.getenv('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             cursor.execute("""
                 SELECT sc_handle FROM verified_users 
                 WHERE discord_id = %s AND is_active = true
             """, (interaction.user.id,))
-            
+
             existing_verification = cursor.fetchone()
             cursor.close()
             conn.close()
-            
+
             if existing_verification:
                 existing_handle = existing_verification[0]
                 error_embed = discord.Embed(
@@ -690,7 +693,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             # Use API data if available, otherwise fall back to scraped data
             profile_to_use = real_profile_data if real_profile_data else profile_data
-            
+
             # Ensure we have a profile_to_use, create basic one if needed
             if not profile_to_use:
                 profile_to_use = {
@@ -831,7 +834,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 # Get language information - handle both array and string formats
                 language = profile_to_use.get('language', 'N/A')
                 fluency = profile_to_use.get('fluency', [])
-                
+
                 if language and language != 'N/A':
                     # New scraped format - direct string
                     language_info = language
@@ -1008,12 +1011,12 @@ class SCBotConfirmView(EnhancedView):
             unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
             hash_part = hashlib.md5(unique_string.encode()).hexdigest()
             new_verification_code = f"SCVER-{hash_part}"
-            
+
             print(f"🔐 Generated new verification code: {new_verification_code}")
-            
+
             # Store verification attempt in database
             await sc_verifier.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
-            
+
             # Create "Add to bio" embed
             embed = discord.Embed(
                 description="Add the following text to your Star Citizen bio and click verify:",
@@ -1021,21 +1024,21 @@ class SCBotConfirmView(EnhancedView):
             )
             embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
             embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
-            
+
             # Add verification code field
             embed.add_field(
                 name="",
                 value=f"```{new_verification_code}```",
                 inline=False
             )
-            
+
             # Create verify button view
             view = SCBotVerifyView(self.rsi_handle, new_verification_code, interaction.user.id)
-            
+
             # Disable current buttons
             for item in self.children:
                 item.disabled = True
-                
+
             await interaction.edit_original_response(embed=embed, view=view)
             return
 
@@ -1272,7 +1275,7 @@ class SCBotVerifyView(EnhancedView):
             print(f"❌ Verification error: {e}")
             import traceback
             traceback.print_exc()
-            
+
             # Generate a new verification code for retry
             import hashlib
             import random
@@ -1280,33 +1283,33 @@ class SCBotVerifyView(EnhancedView):
             hash_part = hashlib.md5(unique_string.encode()).hexdigest()
             new_verification_code = f"SCVER-{hash_part}"
             self.verification_code = new_verification_code
-            
+
             # Update the verification attempt in database with new code
             await sc_verifier.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
             print(f"🔐 Generated new verification code for retry: {new_verification_code}")
-            
+
             # Create error embed
             error_embed = discord.Embed(
                 description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                 color=0xff0000
             )
-            
+
             # Create profile embed with NEW code
             profile_embed = discord.Embed(
                 description="Add the following text to your Star Citizen bio and click verify:",
                 color=0x2b2d31
             )
-            
-            # Add NEW verification code field  
+
+            # Add NEW verification code field
             profile_embed.add_field(
                 name="",
                 value=f"```{new_verification_code}```",
                 inline=False
             )
-            
+
             # Create verify button view with NEW code
             new_view = SCBotVerifyView(self.rsi_handle, new_verification_code, self.user_id)
-            
+
             # Edit the ORIGINAL message with both embeds and new code
             await interaction.edit_original_response(embeds=[error_embed, profile_embed], view=new_view)
 
@@ -1361,7 +1364,7 @@ async def on_ready():
         print(f"✅ Synced {len(synced)} commands")
     except Exception as e:
         print(f"❌ Failed to sync commands: {e}")
-    
+
     # Initialize and start splash rotator
     try:
         bot.splash_rotator = ServerSplashRotator(bot)
@@ -1382,9 +1385,9 @@ async def force_splash_rotation(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator:
         await interaction.response.send_message("❌ This command requires administrator permissions.", ephemeral=True)
         return
-    
+
     await interaction.response.defer()
-    
+
     try:
         if hasattr(bot, 'splash_rotator'):
             await bot.splash_rotator.perform_rotation()
@@ -1694,24 +1697,24 @@ class SCBotVerifyView(discord.ui.View):
                 if profile_data and 'enlisted_unix' in profile_data:
                     enlisted_unix = profile_data['enlisted_unix']
                     print(f"✅ Using enlisted_unix from profile: {enlisted_unix}")
-                    
+
                     # Complete verification by saving to database
                     try:
                         guild_id = interaction.guild.id if interaction.guild else 872042429472178208
-                        
+
                         # Insert verification record into database
                         import psycopg2
                         import os
                         from dotenv import load_dotenv
                         load_dotenv()
-                        
+
                         conn = psycopg2.connect(os.getenv('DATABASE_URL'))
                         cursor = conn.cursor()
-                        
+
                         # Check if user already verified
                         cursor.execute("SELECT id FROM verified_users WHERE discord_id = %s", (interaction.user.id,))
                         existing = cursor.fetchone()
-                        
+
                         if existing:
                             # Update existing record
                             cursor.execute("""
@@ -1723,16 +1726,16 @@ class SCBotVerifyView(discord.ui.View):
                             # Insert new record
                             org_data = profile_data.get('organization', {})
                             org_name = org_data.get('name', 'Unknown') if org_data else 'Unknown'
-                            
+
                             cursor.execute("""
                                 INSERT INTO verified_users (discord_id, guild_id, sc_handle, organization, verification_code, verified_at, is_active)
                                 VALUES (%s, %s, %s, %s, %s, NOW(), TRUE)
                             """, (interaction.user.id, guild_id, self.rsi_handle, org_name, self.verification_code))
-                        
+
                         conn.commit()
                         cursor.close()
                         conn.close()
-                        
+
                         # Send success message
                         success_embed = discord.Embed(
                             description="✅ **Verification Complete!**\n\nYou have been successfully verified with Star Citizen handle: **@{}**\n\nYou can now remove the verification code from your RSI profile bio.".format(self.rsi_handle),
@@ -1741,11 +1744,11 @@ class SCBotVerifyView(discord.ui.View):
                         await interaction.followup.send(embed=success_embed, ephemeral=True)
                         print(f"✅ Verification completed successfully for {self.rsi_handle}")
                         return
-                        
+
                     except Exception as db_error:
                         print(f"❌ Database error during verification: {db_error}")
                         # Continue with normal flow if database fails
-                        
+
                 elif enlisted_date_str and enlisted_date_str != 'Unknown':
                     try:
                         if '<t:' in str(enlisted_date_str) and ':' in str(enlisted_date_str):  # Already formatted Discord timestamp
@@ -1878,7 +1881,6 @@ class SCBotVerifyView(discord.ui.View):
     async def on_timeout(self):
         for item in self.children:
             item.disabled = True
-
 
 # Remove old CompleteVerificationView - replaced with SCBot style
 
@@ -2041,7 +2043,7 @@ async def lootbox_command(interaction: discord.Interaction, action: app_commands
     """Advanced lootbox system with all features working"""
     # Defer immediately to prevent timeout
     await interaction.response.defer()
-    
+
     try:
         if action.value == "open":
             await lootbox_commands.handle_lootbox_open(interaction, lootbox_name, amount)
@@ -2203,13 +2205,13 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
             limit = 50
         elif limit < 1:
             limit = 1
-            
+
         import psycopg2
-        
+
         # Get database connection
         conn = psycopg2.connect(os.getenv('DATABASE_URL'))
         cursor = conn.cursor()
-        
+
         # Query verified users
         cursor.execute("""
             SELECT discord_id, sc_handle, organization, verified_at 
@@ -2218,11 +2220,11 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
             ORDER BY verified_at DESC 
             LIMIT %s
         """, (limit,))
-        
+
         users = cursor.fetchall()
         cursor.close()
         conn.close()
-        
+
         if not users:
             embed = discord.Embed(
                 title="📋 Verified Users",
@@ -2231,31 +2233,31 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
-        
+
         embed = discord.Embed(
             title="📋 Verified Users",
             description=f"Showing {len(users)} verified users:",
             color=0x5865F2
         )
-        
+
         for discord_id, sc_handle, organization, verified_at in users:
             try:
                 user = bot.get_user(discord_id)
                 username = user.display_name if user else f"Unknown User ({discord_id})"
             except:
                 username = f"Unknown User ({discord_id})"
-            
+
             verified_date = verified_at.strftime("%m/%d/%Y") if verified_at else "Unknown"
             org_text = f" • {organization}" if organization else ""
-            
+
             embed.add_field(
                 name=f"@{sc_handle}",
                 value=f"**Discord:** {username}\n**ID:** {discord_id}\n**Verified:** {verified_date}{org_text}",
                 inline=True
             )
-        
+
         await interaction.response.send_message(embed=embed, ephemeral=True)
-        
+
     except Exception as e:
         print(f"Verified users command error: {e}")
         await interaction.response.send_message("❌ Error retrieving verified users.", ephemeral=True)
@@ -2271,13 +2273,13 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
         if not rsi_handle and not discord_user:
             await interaction.response.send_message("❌ Please provide either an RSI handle or Discord user.", ephemeral=True)
             return
-        
+
         import psycopg2
-        
+
         # Get database connection
         conn = psycopg2.connect(os.getenv('DATABASE_URL'))
         cursor = conn.cursor()
-        
+
         if rsi_handle:
             # Search by RSI handle
             cursor.execute("""
@@ -2292,11 +2294,11 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
                 FROM verified_users 
                 WHERE discord_id = %s AND is_active = true
             """, (discord_user.id,))
-        
+
         result = cursor.fetchone()
         cursor.close()
         conn.close()
-        
+
         if not result:
             search_term = rsi_handle if rsi_handle else discord_user.display_name
             embed = discord.Embed(
@@ -2306,48 +2308,48 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
-        
+
         discord_id, sc_handle, organization, verified_at = result
-        
+
         try:
             user = bot.get_user(discord_id)
             username = user.display_name if user else f"Unknown User"
         except:
             username = "Unknown User"
-        
+
         verified_date = verified_at.strftime("%B %d, %Y at %I:%M %p") if verified_at else "Unknown"
-        
+
         embed = discord.Embed(
             title="🔍 Verification Found",
             color=0x00ff00
         )
-        
+
         embed.add_field(
             name="RSI Handle",
             value=f"@{sc_handle}",
             inline=True
         )
-        
+
         embed.add_field(
             name="Discord User", 
             value=f"{username}\nID: {discord_id}",
             inline=True
         )
-        
+
         embed.add_field(
             name="Organization",
             value=organization if organization else "None",
             inline=True
         )
-        
+
         embed.add_field(
             name="Verified Date",
             value=verified_date,
             inline=False
         )
-        
+
         await interaction.response.send_message(embed=embed, ephemeral=True)
-        
+
     except Exception as e:
         print(f"Find verification command error: {e}")
         await interaction.response.send_message("❌ Error searching for verification.", ephemeral=True)
