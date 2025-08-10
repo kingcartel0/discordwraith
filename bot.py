@@ -22,10 +22,7 @@ from utils.interaction_fixes import safe_button_interaction, safe_defer_interact
 
 # Import all the working systems
 from utils.working_sc_verification import WorkingSCVerifier, VerificationDatabase
-from utils.lootbox_system import LootboxSystem
-from utils.animation_themes import AnimationThemeManager
-from utils.lootbox_commands import LootboxCommands
-from utils.animation_theme_commands import AnimationThemeCommands
+# LOOTBOX SYSTEM MOVED TO ISOLATED BOT - DO NOT RE-ADD
 from star_citizen_wiki_api import StarCitizenWikiAPI
 
 # Import Enhanced Star Citizen Tracker
@@ -1340,10 +1337,7 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 # Initialize all systems
 sc_verifier = WorkingSCVerifier()
 verification_db = VerificationDatabase()
-lootbox_system = LootboxSystem(bot)
-theme_manager = AnimationThemeManager()
-lootbox_commands = LootboxCommands(bot)
-theme_commands = AnimationThemeCommands(bot)
+# LOOTBOX SYSTEM MOVED TO ISOLATED BOT - DO NOT RE-ADD
 star_citizen_wiki = StarCitizenWikiAPI()
 
 # Initialize Enhanced Star Citizen Tracker
@@ -2044,54 +2038,8 @@ async def update_scbot_panel(interaction: discord.Interaction):
     except Exception as e:
         await interaction.followup.send(f"❌ Error updating panel: {str(e)}", ephemeral=True)
 
-# Lootbox system with all subcommands working
-@bot.tree.command(name="lootbox", description="🎁 Advanced lootbox system")
-@app_commands.describe(
-    action="Choose what to do with lootboxes",
-    lootbox_name="Specific lootbox to open (optional)",
-    amount="Number of boxes to open (1-10)"
-)
-@app_commands.choices(action=[
-    app_commands.Choice(name="🎁 Open Lootbox", value="open"),
-    app_commands.Choice(name="📋 View Available", value="view_available"),
-    app_commands.Choice(name="⚙️ Prize Management", value="prize_management"),
-    app_commands.Choice(name="📊 View History", value="history"),
-    app_commands.Choice(name="🎨 Prize Gallery", value="gallery"),
-    app_commands.Choice(name="🎴 Prize Cards", value="cards"),
-    app_commands.Choice(name="📬 Prize Delivery", value="delivery")
-])
-async def lootbox_command(interaction: discord.Interaction, action: app_commands.Choice[str], lootbox_name: str = None, amount: int = 1):
-    """Advanced lootbox system with all features working"""
-    # Defer immediately to prevent timeout
-    await interaction.response.defer()
-
-    try:
-        if action.value == "open":
-            await lootbox_commands.handle_lootbox_open(interaction, lootbox_name, amount)
-        elif action.value == "view_available":
-            await lootbox_commands.handle_view_available(interaction)
-        elif action.value == "prize_management":
-            member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
-            if not member or not member.guild_permissions.administrator:
-                await interaction.followup.send("❌ Administrator permissions required.", ephemeral=True)
-                return
-            await lootbox_commands.handle_prize_management(interaction)
-        elif action.value == "history":
-            await lootbox_commands.handle_view_history(interaction)
-        elif action.value == "gallery":
-            await lootbox_commands.handle_prize_gallery(interaction)
-        elif action.value == "cards":
-            await lootbox_commands.handle_prize_cards(interaction)
-        elif action.value == "delivery":
-            await lootbox_commands.handle_prize_delivery(interaction)
-        else:
-            await interaction.followup.send("❌ Invalid action selected.", ephemeral=True)
-    except Exception as e:
-        print(f"Lootbox command error: {e}")
-        try:
-            await interaction.followup.send("❌ Lootbox system error. Please try again.", ephemeral=True)
-        except:
-            pass
+# LOOTBOX COMMANDS MOVED TO ISOLATED BOT - DO NOT RE-ADD
+# Use the separate lootbox bot instance for all lootbox functionality
 
 # Complete SCBot verification command suite
 @bot.tree.command(name="setorg", description="Set organization role for verification system")
