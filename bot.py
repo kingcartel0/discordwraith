@@ -28,6 +28,9 @@ from utils.lootbox_commands import LootboxCommands
 from utils.animation_theme_commands import AnimationThemeCommands
 from star_citizen_wiki_api import StarCitizenWikiAPI
 
+# Import Enhanced Star Citizen Tracker
+from enhanced_star_citizen_tracker import EnhancedStarCitizenTracker
+
 # Import crypto views
 from utils.crypto_wallet_views import WalletDashboardView
 from utils.crypto_gifting_views import GiftConfirmationView
@@ -1343,6 +1346,9 @@ lootbox_commands = LootboxCommands(bot)
 theme_commands = AnimationThemeCommands(bot)
 star_citizen_wiki = StarCitizenWikiAPI()
 
+# Initialize Enhanced Star Citizen Tracker
+star_citizen_tracker = EnhancedStarCitizenTracker()
+
 @bot.event
 async def on_ready():
     print(f'{bot.user} has connected to Discord!')
@@ -1379,6 +1385,14 @@ async def on_ready():
         print("✅ Started server splash rotation system")
     except Exception as e:
         print(f"❌ Failed to start splash rotator: {e}")
+    
+    # Connect Enhanced Star Citizen Tracker to main bot
+    try:
+        star_citizen_tracker.set_bot(bot)
+        print("✅ Connected Enhanced Star Citizen Tracker to main bot")
+        print("🚀 Star Citizen Wiki API integration enabled for ship/CCU/version tracking")
+    except Exception as e:
+        print(f"❌ Failed to connect Star Citizen tracker: {e}")
 
 # Basic ping command
 @bot.tree.command(name="ping", description="Check if the bot is responsive")
