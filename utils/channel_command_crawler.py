@@ -50,7 +50,7 @@ class ChannelCommandCrawler:
                             cmd['author'] = str(message.author)
                             found_commands.append(cmd)
                     
-                    # Look for commands in embeds
+                    # Look for commands in embeds (slash command results)
                     if message.embeds:
                         for embed in message.embeds:
                             embed_commands = self.extract_commands_from_embed(embed)
@@ -70,10 +70,10 @@ class ChannelCommandCrawler:
         return found_commands
     
     def extract_animation_commands(self, content: str) -> List[Dict]:
-        """Extract animation theme commands from message content"""
+        """Extract animation theme commands from message content and embeds"""
         commands = []
         
-        # Pattern for add-animation-theme commands
+        # Pattern for add-animation-theme commands (legacy text search)
         add_pattern = r'/add-animation-theme\s+theme_name:\s*([^\s]+)\s+background_image:\s*([^\s]+)(?:\s+overlay_opacity:\s*([0-9.]+))?(?:\s+background_color:\s*([^\s]+))?'
         
         matches = re.finditer(add_pattern, content, re.IGNORECASE)
@@ -92,7 +92,7 @@ class ChannelCommandCrawler:
                 'raw_command': match.group(0)
             })
         
-        # Pattern for set-animation-theme commands
+        # Pattern for set-animation-theme commands (legacy text search)
         set_pattern = r'/set-animation-theme\s+theme_name:\s*([^\s]+)'
         
         matches = re.finditer(set_pattern, content, re.IGNORECASE)
@@ -105,28 +105,132 @@ class ChannelCommandCrawler:
                 'raw_command': match.group(0)
             })
         
+        # NEW: Extract from structured text content (for embed descriptions)
+        commands.extend(self.extract_from_structured_content(content))
+        
+        return commands
+
+    def extract_from_structured_content(self, content: str) -> List[Dict]:
+        """Extract animation themes from structured content like embed descriptions"""
+        commands = []
+        
+        # Look for theme information in structured format
+        # Pattern: Theme Name: something | Background Image: url | Overlay Opacity: 0.7
+        theme_pattern = r'(?:Theme Name|Name):\s*([^\|\n]+?)(?:\s*\||\n|$)'
+        url_pattern = r'(?:Background Image|Image URL|URL):\s*([^\|\n]+?)(?:\s*\||\n|$)'
+        opacity_pattern = r'(?:Overlay Opacity|Opacity):\s*([0-9.]+)(?:\s*\||\n|$)'
+        color_pattern = r'(?:Background Color|Color):\s*([^\|\n]+?)(?:\s*\||\n|$)'
+        
+        theme_matches = list(re.finditer(theme_pattern, content, re.IGNORECASE))
+        url_matches = list(re.finditer(url_pattern, content, re.IGNORECASE))
+        
+        # Match themes with their corresponding URLs
+        for i, theme_match in enumerate(theme_matches):
+            theme_name = theme_match.group(1).strip()
+            
+            # Try to find corresponding URL (look for URL matches near this theme)
+            background_image = None
+            overlay_opacity = 0.7
+            background_color = "40,40,50,255"
+            
+            # Find the closest URL match
+            for url_match in url_matches:
+                if abs(url_match.start() - theme_match.start()) < 500:  # Within 500 chars
+                    background_image = url_match.group(1).strip()
+                    break
+            
+            # Find opacity if present
+            opacity_match = re.search(opacity_pattern, content[max(0, theme_match.start()-200):theme_match.start()+200], re.IGNORECASE)
+            if opacity_match:
+                try:
+                    overlay_opacity = float(opacity_match.group(1))
+                except ValueError:
+                    pass
+            
+            # Find color if present
+            color_match = re.search(color_pattern, content[max(0, theme_match.start()-200):theme_match.start()+200], re.IGNORECASE)
+            if color_match:
+                background_color = color_match.group(1).strip()
+            
+            if theme_name and background_image:
+                commands.append({
+                    'command_type': 'add_animation_theme',
+                    'theme_name': theme_name,
+                    'background_image': background_image,
+                    'overlay_opacity': overlay_opacity,
+                    'background_color': background_color,
+                    'raw_command': f'Extracted from embed: {theme_name}'
+                })
+        
         return commands
     
     def extract_commands_from_embed(self, embed: discord.Embed) -> List[Dict]:
-        """Extract animation theme commands from Discord embeds"""
+        """Extract animation theme commands from embed content (slash command results)"""
         commands = []
         
-        # Check embed title and description for commands
-        text_content = ""
+        # Combine all embed text content
+        embed_content = ""
         if embed.title:
-            text_content += embed.title + " "
+            embed_content += embed.title + "\n"
         if embed.description:
-            text_content += embed.description + " "
+            embed_content += embed.description + "\n"
         
-        # Check embed fields
-        for field in embed.fields:
-            if field.name:
-                text_content += field.name + " "
-            if field.value:
-                text_content += field.value + " "
+        # Check fields for theme information
+        if embed.fields:
+            for field in embed.fields:
+                embed_content += f"{field.name}: {field.value}\n"
         
-        if text_content:
-            return self.extract_animation_commands(text_content)
+        # Look for add-animation-theme slash command results
+        # These appear as embeds with theme information
+        theme_indicators = [
+            "animation theme added",
+            "theme created", 
+            "added animation theme",
+            "theme successfully",
+            "animation background",
+            "background image",
+            "overlay opacity",
+            "theme name",
+            "background url"
+        ]
+        
+        # Check if this looks like an animation theme command result
+        is_theme_embed = any(indicator.lower() in embed_content.lower() for indicator in theme_indicators)
+        
+        if is_theme_embed:
+            # Extract theme information from the embed
+            commands.extend(self.extract_from_structured_content(embed_content))
+            
+            # Also check for URL in embed image or thumbnail
+            image_url = None
+            if embed.image and embed.image.url:
+                image_url = embed.image.url
+            elif embed.thumbnail and embed.thumbnail.url:
+                image_url = embed.thumbnail.url
+            
+            # If we found URL but no theme from structured content, try to extract theme name
+            if image_url and not commands:
+                # Look for theme name in title or description
+                theme_name = None
+                if embed.title:
+                    # Extract potential theme name from title
+                    title_words = embed.title.replace("Animation Theme", "").replace("Theme", "").strip()
+                    if title_words and len(title_words) < 50:
+                        theme_name = title_words
+                
+                if theme_name:
+                    commands.append({
+                        'command_type': 'add_animation_theme',
+                        'theme_name': theme_name,
+                        'background_image': image_url,
+                        'overlay_opacity': 0.7,
+                        'background_color': "40,40,50,255",
+                        'raw_command': f'Extracted from embed: {theme_name}'
+                    })
+        
+        # Also try regular text extraction as fallback
+        if embed_content and not commands:
+            commands.extend(self.extract_animation_commands(embed_content))
         
         return commands
     

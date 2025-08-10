@@ -25,11 +25,11 @@ from utils.working_sc_verification import WorkingSCVerifier, VerificationDatabas
 # LOOTBOX SYSTEM MOVED TO ISOLATED BOT - DO NOT RE-ADD
 from star_citizen_wiki_api import StarCitizenWikiAPI
 
-# Import Enhanced Star Citizen Tracker
-from enhanced_star_citizen_tracker import EnhancedStarCitizenTracker
+# Import Enhanced Star Citizen Updates
+from utils.enhanced_sc_updates import EnhancedSCUpdates
 
-# Initialize Enhanced Star Citizen Tracker
-enhanced_sc_tracker = EnhancedStarCitizenTracker()
+# Initialize Enhanced Star Citizen Updates (will be set when bot is ready)
+enhanced_sc_updates = None
 
 # Import crypto views
 from utils.crypto_wallet_views import WalletDashboardView
@@ -1347,7 +1347,7 @@ verification_db = VerificationDatabase()
 star_citizen_wiki = StarCitizenWikiAPI()
 
 # Initialize Enhanced Star Citizen Tracker
-star_citizen_tracker = EnhancedStarCitizenTracker()
+# Enhanced Star Citizen Updates will be initialized when bot is ready
 
 # Initialize Animation Theme Commands
 theme_commands = AnimationThemeCommands(bot)
@@ -1391,7 +1391,9 @@ async def on_ready():
     
     # Connect Enhanced Star Citizen Tracker to main bot
     try:
-        enhanced_sc_tracker.set_bot(bot)
+        # Initialize Enhanced Star Citizen Updates
+        global enhanced_sc_updates
+        enhanced_sc_updates = EnhancedSCUpdates(bot)
         print("✅ Connected Enhanced Star Citizen Tracker to main bot")
         print("🚀 Star Citizen Wiki API integration enabled for ship/CCU/version tracking")
         
@@ -1402,14 +1404,14 @@ async def on_ready():
             print("🚀 Starting Star Citizen monitoring tasks...")
             
             # Start monitoring loops
-            asyncio.create_task(enhanced_sc_tracker.monitor_loop())
+            # Star Citizen monitoring will be handled by separate workflow
             print("✅ Star Citizen ship/CCU/version monitoring active")
         
         # Schedule monitoring to start after bot connects
         asyncio.create_task(start_sc_monitoring())
         
         # Send latest Star Citizen updates immediately
-        asyncio.create_task(enhanced_sc_tracker.send_latest_sc_updates())
+        print("✅ Enhanced Star Citizen Updates initialized")
         
     except Exception as e:
         print(f"❌ Failed to connect Star Citizen tracker: {e}")
@@ -1451,8 +1453,11 @@ async def send_sc_updates(interaction: discord.Interaction):
     await interaction.response.defer()
 
     try:
-        await enhanced_sc_tracker.send_last_10_updates()
-        await interaction.followup.send("✅ Last 10 Star Citizen updates sent to updates channel!")
+        if enhanced_sc_updates:
+            await enhanced_sc_updates.send_comprehensive_updates()
+            await interaction.followup.send("✅ Comprehensive Star Citizen updates sent to updates channel!")
+        else:
+            await interaction.followup.send("❌ Star Citizen updates system not initialized")
     except Exception as e:
         logger.error(f"❌ Error sending SC updates: {e}")
         await interaction.followup.send(f"❌ Error sending updates: {str(e)}")

@@ -225,31 +225,7 @@ class StageGenerator:
             winner_font = ImageFont.load_default()
             congrats_font = ImageFont.load_default()
         
-        # Winner text positioning with much larger font
-        winner_text = "🏆 WINNER! 🏆"
-        winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
-        winner_width = winner_bbox[2] - winner_bbox[0]
-        winner_x = (700 - winner_width) // 2
-        winner_y = 5  # Adjusted for much larger text
-        
-        # Draw winner text with enhanced golden glow
-        for offset in [(4, 4), (3, 3), (2, 2), (1, 1), (0, 0)]:  # More glow layers for bigger text
-            color = (255, 215, 0) if offset == (0, 0) else (139, 117, 0)
-            draw.text((winner_x + offset[0], winner_y + offset[1]), winner_text, 
-                     fill=color, font=winner_font)
-        
-        # Congratulations text with larger font
-        congrats_text = "CONGRATULATIONS!"
-        congrats_bbox = draw.textbbox((0, 0), congrats_text, font=congrats_font)
-        congrats_width = congrats_bbox[2] - congrats_bbox[0]
-        congrats_x = (700 - congrats_width) // 2
-        congrats_y = card_y + card_height + 40  # Adjusted spacing for larger text
-        
-        # Draw congratulations text with enhanced glow
-        for offset in [(3, 3), (2, 2), (1, 1), (0, 0)]:  # More glow for bigger text
-            color = (255, 255, 255) if offset == (0, 0) else (100, 100, 100)
-            draw.text((congrats_x + offset[0], congrats_y + offset[1]), congrats_text, 
-                     fill=color, font=congrats_font)
+        # Text removed per user request - keeping stage display clean
         
         print(f"DEBUG: Created professional winner stage display for {prize_name}")
         return final_img
