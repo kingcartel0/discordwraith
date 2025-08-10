@@ -36,6 +36,9 @@ from utils.crypto_wallet_views import WalletDashboardView
 from utils.crypto_gifting_views import GiftConfirmationView
 from utils.crypto_gift_drop_views import GiftDropClaimView
 
+# Import animation theme commands
+from utils.animation_theme_commands import AnimationThemeCommands
+
 # Server Splash Rotator Class
 class ServerSplashRotator:
     """Manages automatic server splash background image rotation"""
@@ -1346,6 +1349,9 @@ star_citizen_wiki = StarCitizenWikiAPI()
 # Initialize Enhanced Star Citizen Tracker
 star_citizen_tracker = EnhancedStarCitizenTracker()
 
+# Initialize Animation Theme Commands
+theme_commands = AnimationThemeCommands(bot)
+
 @bot.event
 async def on_ready():
     print(f'{bot.user} has connected to Discord!')
@@ -2176,7 +2182,7 @@ async def force_nickname_command(interaction: discord.Interaction, enabled: bool
 async def add_animation_theme_cmd(interaction: discord.Interaction, theme_name: str, background_image: str, overlay_opacity: float = 0.7):
     """Add custom animation theme"""
     try:
-        await theme_commands.add_animation_theme(interaction, theme_name, background_image, overlay_opacity)
+        await theme_commands.add_animation_theme_command(interaction, theme_name, background_image, overlay_opacity)
     except Exception as e:
         print(f"Add theme error: {e}")
         if not interaction.response.is_done():
@@ -2199,6 +2205,58 @@ async def view_animation_themes_cmd(interaction: discord.Interaction):
             await interaction.response.send_message("❌ Theme system error. Please try again.", ephemeral=True)
         else:
             await interaction.followup.send("❌ Theme system error. Please try again.", ephemeral=True)
+
+# Crawl animation themes command
+@bot.tree.command(name="crawl", description="🔍 Crawl Discord channels for animation themes")
+@app_commands.describe(
+    action="Action to perform",
+    channel_url="Discord channel URL to crawl (optional)",
+    theme_name="Specific theme name to search for (optional)"
+)
+async def crawl_animation_themes_cmd(interaction: discord.Interaction, action: str, channel_url: str = None, theme_name: str = None):
+    """Crawl Discord channels for animation themes"""
+    try:
+        if action.lower() == "animation themes" or action.lower() == "themes":
+            # Check permissions
+            if not interaction.user.guild_permissions.administrator:
+                await interaction.response.send_message(
+                    "❌ You need administrator permissions to use this command!", 
+                    ephemeral=True
+                )
+                return
+            
+            await interaction.response.defer()
+            
+            # Basic crawl functionality - this can be expanded
+            embed = discord.Embed(
+                title="🔍 Animation Themes Crawler",
+                description="Animation theme crawling functionality",
+                color=0x5865f2
+            )
+            
+            if channel_url:
+                embed.add_field(name="Target Channel", value=channel_url, inline=False)
+            if theme_name:
+                embed.add_field(name="Search Term", value=theme_name, inline=False)
+                
+            embed.add_field(
+                name="Available Actions", 
+                value="• `animation themes` - Crawl for animation themes\n• `themes` - Same as animation themes", 
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=embed)
+        else:
+            await interaction.response.send_message(
+                "❌ Unknown crawl action. Use `animation themes` or `themes`", 
+                ephemeral=True
+            )
+    except Exception as e:
+        print(f"Crawl animation themes error: {e}")
+        if not interaction.response.is_done():
+            await interaction.response.send_message("❌ Crawl system error. Please try again.", ephemeral=True)
+        else:
+            await interaction.followup.send("❌ Crawl system error. Please try again.", ephemeral=True)
 
 # Verification viewing commands
 @bot.tree.command(name="verified-users", description="📋 View all verified users")
@@ -2564,9 +2622,9 @@ async def starcitizen_command(interaction: discord.Interaction, info_type: app_c
 
 # Run the bot
 if __name__ == "__main__":
-    token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
+    token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN') or os.getenv('MAIN_BOT_TOKEN')
     if not token:
-        print("❌ DISCORD_TOKEN or DISCORD_BOT_TOKEN not found in environment variables")
+        print("❌ DISCORD_TOKEN, DISCORD_BOT_TOKEN, or MAIN_BOT_TOKEN not found in environment variables")
         exit(1)
 
     try:
