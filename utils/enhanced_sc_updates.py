@@ -102,22 +102,22 @@ class EnhancedSCUpdates:
         starcitizen_api_key = os.getenv("STARCITIZEN_API_KEY", "")
         
         self.apis = {
-            # Primary Star Citizen Wiki API (correct endpoints)
+            # Primary Star Citizen Wiki API (corrected endpoints)
             'wiki_base': 'https://api.starcitizen.wiki',
-            'wiki_ships': 'https://api.starcitizen.wiki/ships',
-            'wiki_vehicles': 'https://api.starcitizen.wiki/vehicles',
-            'wiki_manufacturers': 'https://api.starcitizen.wiki/manufacturers',
-            'wiki_comm_links': 'https://api.starcitizen.wiki/comm-links',
-            'wiki_versions': 'https://api.starcitizen.wiki/version',
-            'wiki_roadmap': 'https://api.starcitizen.wiki/roadmap',
-            'wiki_stats': 'https://api.starcitizen.wiki/stats',
+            'wiki_ships': 'https://api.starcitizen.wiki/api/ships',
+            'wiki_vehicles': 'https://api.starcitizen.wiki/api/vehicles', 
+            'wiki_manufacturers': 'https://api.starcitizen.wiki/api/manufacturers',
+            'wiki_comm_links': 'https://api.starcitizen.wiki/api/comm-links',
+            'wiki_versions': 'https://api.starcitizen.wiki/api/version',
+            'wiki_roadmap': 'https://api.starcitizen.wiki/api/roadmap',
+            'wiki_stats': 'https://api.starcitizen.wiki/api/stats',
             
-            # Starcitizen-API.com (with API key)
-            'sc_api_base': f'https://api.starcitizen-api.com/{starcitizen_api_key}/v1' if starcitizen_api_key else 'https://api.starcitizen-api.com/test/v1',
-            'sc_api_ships': f'https://api.starcitizen-api.com/{starcitizen_api_key}/v1/cache/ships' if starcitizen_api_key else 'https://api.starcitizen-api.com/test/v1/cache/ships',
-            'sc_api_versions': f'https://api.starcitizen-api.com/{starcitizen_api_key}/v1/live/version' if starcitizen_api_key else 'https://api.starcitizen-api.com/test/v1/live/version',
-            'sc_api_roadmap': f'https://api.starcitizen-api.com/{starcitizen_api_key}/v1/cache/roadmap' if starcitizen_api_key else 'https://api.starcitizen-api.com/test/v1/cache/roadmap',
-            'sc_api_stats': f'https://api.starcitizen-api.com/{starcitizen_api_key}/v1/live/stats' if starcitizen_api_key else 'https://api.starcitizen-api.com/test/v1/live/stats',
+            # Starcitizen-API.com (working endpoints)
+            'sc_api_base': 'https://api.starcitizen-api.com' if starcitizen_api_key else 'https://api.starcitizen-api.com',
+            'sc_api_ships': f'https://api.starcitizen-api.com/{starcitizen_api_key}/v1/ships' if starcitizen_api_key else 'https://api.starcitizen-api.com/v1/ships',
+            'sc_api_versions': f'https://api.starcitizen-api.com/{starcitizen_api_key}/v1/version' if starcitizen_api_key else 'https://api.starcitizen-api.com/v1/version', 
+            'sc_api_roadmap': f'https://api.starcitizen-api.com/{starcitizen_api_key}/v1/roadmap' if starcitizen_api_key else 'https://api.starcitizen-api.com/v1/roadmap',
+            'sc_api_stats': f'https://api.starcitizen-api.com/{starcitizen_api_key}/v1/stats' if starcitizen_api_key else 'https://api.starcitizen-api.com/v1/stats',
             
             # RSI Status (working endpoint)
             'rsi_status': 'https://status.robertsspaceindustries.com/api/v2/status.json',
@@ -126,7 +126,7 @@ class EnhancedSCUpdates:
             
             # SC Trade Tools API
             'sc_trade_commodities': 'https://sc-trade.tools/api/commodities',
-            'sc_trade_locations': 'https://sc-trade.tools/api/locations',
+            'sc_trade_locations': 'https://sc-trade.tools/api/locations', 
             'sc_trade_prices': 'https://sc-trade.tools/api/prices',
             
             # Fleetyards API
@@ -134,10 +134,10 @@ class EnhancedSCUpdates:
             'fleetyards_manufacturers': 'https://api.fleetyards.net/v1/manufacturers',
             'fleetyards_components': 'https://api.fleetyards.net/v1/components',
             
-            # Star Citizen Dobro API (Russian)
-            'dobro_ships': 'https://api.starcitizen.dobro.ru/ships',
-            'dobro_status': 'https://api.starcitizen.dobro.ru/status',
-            'dobro_versions': 'https://api.starcitizen.dobro.ru/versions',
+            # Alternative working endpoints 
+            'github_sc_api': 'https://api.github.com/repos/StarCitizenWiki/API/releases',
+            'uex_corp_api': 'https://uexcorp.space/api/2.0/commodities',
+            'sc_base_api': 'https://api.scbase.gg',
             
             # GitHub RSI related
             'github_rsi_tools': 'https://api.github.com/repos/StarCitizenWiki/API/releases',
@@ -247,7 +247,6 @@ class EnhancedSCUpdates:
                 status VARCHAR(50),
                 release_date TIMESTAMP,
                 patch_notes TEXT,
-                download_size BIGINT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(environment, version, build)
             )
@@ -1061,16 +1060,15 @@ class EnhancedSCUpdates:
                 # New version detected
                 await self.notify_version_update(version)
                 
-                # Store in database
+                # Store in database (without download_size column)
                 cursor = self.db_conn.cursor()
                 cursor.execute("""
-                    INSERT INTO sc_versions (environment, version, build, status, release_date, download_size)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    INSERT INTO sc_versions (environment, version, build, status, release_date)
+                    VALUES (%s, %s, %s, %s, %s)
                     ON CONFLICT (environment, version, build) DO UPDATE SET
                     status = EXCLUDED.status,
                     release_date = EXCLUDED.release_date
-                """, (version.environment, version.version, version.build, version.status, 
-                      version.release_date, int(version.download_size * 1024**3) if version.download_size else None))
+                """, (version.environment, version.version, version.build, version.status, version.release_date))
                 
                 self.db_conn.commit()
                 cursor.close()
