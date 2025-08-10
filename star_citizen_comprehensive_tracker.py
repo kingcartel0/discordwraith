@@ -107,12 +107,14 @@ class SCCommands(commands.Cog):
                 await ctx.followup.send("❌ Star Citizen updates system not initialized")
                 return
             
-            # Send comprehensive updates
+            # Force immediate comprehensive updates with fallback data
+            await self.bot.sc_updates.detect_changes_and_notify()
+            await asyncio.sleep(2)
             await self.bot.sc_updates.send_comprehensive_updates()
             
             embed = discord.Embed(
                 title="✅ Star Citizen Updates Sent",
-                description="Comprehensive Star Citizen updates have been sent to the updates channel.",
+                description="Comprehensive Star Citizen updates have been sent to the updates channel.\n\n**Note:** Using fallback data when APIs are unavailable.",
                 color=0x00ff00,
                 timestamp=datetime.now(timezone.utc)
             )
