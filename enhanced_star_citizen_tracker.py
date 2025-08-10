@@ -727,7 +727,7 @@ class EnhancedStarCitizenTracker:
                 await asyncio.sleep(30)  # Brief pause between monitors
                 
                 # Monitor version updates every 15 minutes  
-                await self.monitor_version_updates()
+                await self.monitor_version_changes()
                 await asyncio.sleep(30)  # Brief pause between monitors
                 
                 # Monitor CCU changes every 15 minutes (placeholder - will be implemented)
