@@ -17,9 +17,11 @@ import sys
 import os
 
 # Import military world map generator from utils
+WorldMapGenerator = None
 try:
     sys.path.append(os.path.dirname(__file__))
     from utils.base_map_overlay_generator import BaseMapOverlayGenerator
+    WorldMapGenerator = BaseMapOverlayGenerator
 except ImportError:
     # Fallback to AI realistic implementation
     try:
@@ -36,6 +38,7 @@ except ImportError:
                 from utils.world_map_generator import BasicWorldMapGenerator
                 WorldMapGenerator = BasicWorldMapGenerator
             except ImportError:
+                logger.warning("No world map generator available")
                 WorldMapGenerator = None
 
 # Load environment variables
@@ -183,8 +186,11 @@ class MainCityMonitor:
         self.animation_duration = 200  # Slower for smooth fade effect
         self.animation_cache = {}  # Cache for generated animations
         
-        # Initialize base map overlay generator  
-        self.world_map_generator = BaseMapOverlayGenerator()
+        # Initialize world map generator if available
+        if WorldMapGenerator:
+            self.world_map_generator = WorldMapGenerator()
+        else:
+            self.world_map_generator = None
 
         # Cities list (21 cities total) with complete data
         self.cities = [
@@ -526,7 +532,11 @@ class MainCityMonitor:
                         class_name = self.world_map_generator.__class__.__name__
                         if any(keyword in class_name for keyword in ['BaseMapOverlay', 'Military', 'AI', 'Crystal']):
                             # Use async method for advanced generators
-                            map_data = await self.world_map_generator.create_world_map(city['name'], is_daytime, weather_data)
+                            map_result = self.world_map_generator.create_world_map(city['name'], is_daytime, weather_data)
+                            if hasattr(map_result, '__await__'):
+                                map_data = await map_result
+                            else:
+                                map_data = map_result
                         else:
                             # Use sync method for basic generator
                             map_data = self.world_map_generator.create_world_map(city['name'], is_daytime)
