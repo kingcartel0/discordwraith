@@ -19,7 +19,7 @@ import logging
 import os
 from datetime import datetime, timezone
 from dotenv import load_dotenv
-from utils.enhanced_sc_updates import EnhancedSCUpdates
+from utils.comprehensive_sc_monitor import ComprehensiveSCMonitor
 import traceback
 
 load_dotenv()
@@ -46,18 +46,18 @@ class StarCitizenTracker(commands.Bot):
             help_command=None
         )
         
-        # Initialize enhanced Star Citizen updates system
-        self.sc_updates = None
+        # Initialize comprehensive Star Citizen monitor
+        self.sc_monitor = None
         
     async def setup_hook(self):
         """Setup hook called when bot starts"""
         logger.info("🚀 Setting up Star Citizen Update Tracker...")
         
-        # Initialize enhanced SC updates system
-        self.sc_updates = EnhancedSCUpdates(self)
+        # Initialize comprehensive SC monitor
+        self.sc_monitor = ComprehensiveSCMonitor(self)
         
-        # Start monitoring
-        self.sc_updates.start_monitoring()
+        # Start comprehensive monitoring
+        self.sc_monitor.start_monitoring()
         
         logger.info("✅ Star Citizen Update Tracker setup complete")
     
@@ -83,9 +83,9 @@ class StarCitizenTracker(commands.Bot):
     
     async def close(self):
         """Cleanup when bot shuts down"""
-        if self.sc_updates:
-            self.sc_updates.stop_monitoring()
-            await self.sc_updates.close_session()
+        if self.sc_monitor:
+            self.sc_monitor.stop_monitoring()
+            await self.sc_monitor.close_session()
         await super().close()
 
 # Add slash commands for manual testing
@@ -103,14 +103,12 @@ class SCCommands(commands.Cog):
         try:
             logger.info(f"🔄 Manual SC updates triggered by {ctx.author}")
             
-            if not self.bot.sc_updates:
-                await ctx.followup.send("❌ Star Citizen updates system not initialized")
+            if not self.bot.sc_monitor:
+                await ctx.followup.send("❌ Star Citizen monitor not initialized")
                 return
             
-            # Force immediate comprehensive updates with fallback data
-            await self.bot.sc_updates.detect_changes_and_notify()
-            await asyncio.sleep(2)
-            await self.bot.sc_updates.send_comprehensive_updates()
+            # Force immediate comprehensive monitoring cycle
+            await self.bot.sc_monitor.comprehensive_monitoring_cycle()
             
             embed = discord.Embed(
                 title="✅ Star Citizen Updates Sent",
@@ -160,8 +158,8 @@ class SCCommands(commands.Cog):
             )
             
             # Check if monitoring is active
-            if self.bot.sc_updates and self.bot.sc_updates.monitoring_task:
-                status = "🟢 Active" if not self.bot.sc_updates.monitoring_task.done() else "🔴 Stopped"
+            if self.bot.sc_monitor and self.bot.sc_monitor.monitoring_task:
+                status = "🟢 Active" if not self.bot.sc_monitor.monitoring_task.done() else "🔴 Stopped"
             else:
                 status = "🔴 Not Started"
             
@@ -177,30 +175,29 @@ class SCCommands(commands.Cog):
                 inline=True
             )
             
+            # Count monitoring sources
+            total_sources = len(self.bot.sc_monitor.github_repos) + len(self.bot.sc_monitor.api_endpoints) if self.bot.sc_monitor else 0
             embed.add_field(
                 name="📡 Data Sources",
-                value="6 APIs connected",
+                value=f"{total_sources} sources monitored",
                 inline=True
             )
             
-            # AI clients status
-            if self.bot.sc_updates:
-                ai_count = len(self.bot.sc_updates.ai_clients)
-                embed.add_field(
-                    name="🤖 AI Clients",
-                    value=f"{ai_count}/5 initialized",
-                    inline=True
-                )
+            embed.add_field(
+                name="🔄 GitHub Repos",
+                value=f"{len(self.bot.sc_monitor.github_repos)}/4 monitored" if self.bot.sc_monitor else "❌ Not initialized",
+                inline=True
+            )
             
             embed.add_field(
                 name="📝 Database",
-                value="✅ Connected" if self.bot.sc_updates and self.bot.sc_updates.get_db_connection() else "❌ Disconnected",
+                value="✅ Connected" if self.bot.sc_monitor and self.bot.sc_monitor.get_db_connection() else "❌ Disconnected",
                 inline=True
             )
             
             embed.add_field(
                 name="📍 Update Channel",
-                value=f"<#{self.bot.sc_updates.channels['updates']}>",
+                value=f"<#{self.bot.sc_monitor.updates_channel_id}>",
                 inline=True
             )
             
