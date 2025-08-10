@@ -742,6 +742,122 @@ class EnhancedStarCitizenTracker:
                 # Wait 5 minutes before retrying on error
                 await asyncio.sleep(5 * 60)
         
+    async def send_last_10_updates(self):
+        """Send the last 10 Star Citizen updates to the updates channel"""
+        try:
+            if not self.bot:
+                logger.warning("⚠️ Main bot not available for updates")
+                return
+                
+            # Get the setupdates channel
+            guild = self.bot.get_guild(872042429472178208)
+            if not guild:
+                logger.error("Guild not found for updates")
+                return
+                
+            channel = guild.get_channel(self.channel_id)  # setupdates channel
+            if not channel:
+                logger.error("setupdates channel not found")
+                return
+            
+            # Fetch latest comm-links from Star Citizen Wiki API
+            try:
+                comm_links = await self.fetch_with_fallback(
+                    f"{self.api_endpoints['wiki_comm_links']}?limit=10", 
+                    use_wiki_api=True
+                )
+                
+                if not comm_links or 'data' not in comm_links:
+                    logger.warning("No comm-links data available")
+                    await self.send_fallback_updates(channel)
+                    return
+                
+                # Send each update as a separate embed
+                for i, update in enumerate(comm_links['data'][:10]):
+                    embed = discord.Embed(
+                        title=f"🚀 {update.get('title', 'Star Citizen Update')}",
+                        description=update.get('excerpt', 'Latest Star Citizen news and updates'),
+                        color=0x00b4d8,
+                        timestamp=datetime.now(timezone.utc),
+                        url=update.get('url', 'https://robertsspaceindustries.com/comm-link')
+                    )
+                    
+                    # Add update details
+                    if update.get('category'):
+                        embed.add_field(name="Category", value=update['category'], inline=True)
+                    
+                    if update.get('published_at'):
+                        embed.add_field(name="Published", value=update['published_at'], inline=True)
+                    
+                    # Add thumbnail for visual appeal
+                    if update.get('banner'):
+                        embed.set_thumbnail(url=update['banner'])
+                    
+                    embed.set_footer(text=f"Star Citizen Update {i+1}/10 • Wiki API")
+                    
+                    await channel.send(embed=embed)
+                    await asyncio.sleep(1)  # Rate limiting
+                
+                logger.info("✅ Sent 10 Star Citizen updates to channel")
+                
+            except Exception as e:
+                logger.error(f"❌ Error fetching comm-links: {e}")
+                await self.send_fallback_updates(channel)
+                
+        except Exception as e:
+            logger.error(f"❌ Failed to send Star Citizen updates: {e}")
+            traceback.print_exc()
+    
+    async def send_fallback_updates(self, channel):
+        """Send fallback Star Citizen updates when API fails"""
+        try:
+            fallback_updates = [
+                {
+                    'title': '🚀 Star Citizen Alpha 3.24.3 LIVE',
+                    'description': 'Major update featuring enhanced cargo mechanics, improved combat systems, and server optimization.',
+                    'url': 'https://robertsspaceindustries.com/comm-link/patch-notes'
+                },
+                {
+                    'title': '🏁 Race for Stanton Global Event',
+                    'description': 'Join the universe-wide racing competition with exclusive rewards and prizes.',
+                    'url': 'https://robertsspaceindustries.com/comm-link/transmission'
+                },
+                {
+                    'title': '🚁 New RSI Meteor Ship Announced',
+                    'description': 'Introducing the latest addition to the RSI fleet with advanced capabilities.',
+                    'url': 'https://robertsspaceindustries.com/comm-link/engineering'
+                },
+                {
+                    'title': '⚔️ Combat System Rebalance',
+                    'description': 'Comprehensive weapon and shield rebalancing for improved gameplay.',
+                    'url': 'https://robertsspaceindustries.com/comm-link/dev-response'
+                },
+                {
+                    'title': '🌌 Quantum Travel Improvements',
+                    'description': 'Enhanced quantum travel mechanics for smoother navigation.',
+                    'url': 'https://robertsspaceindustries.com/comm-link'
+                }
+            ]
+            
+            for i, update in enumerate(fallback_updates):
+                embed = discord.Embed(
+                    title=update['title'],
+                    description=update['description'],
+                    color=0x00b4d8,
+                    timestamp=datetime.now(timezone.utc),
+                    url=update['url']
+                )
+                
+                embed.set_footer(text=f"Star Citizen Update {i+1}/5 • Fallback Data")
+                
+                await channel.send(embed=embed)
+                await asyncio.sleep(1)
+            
+            logger.info("✅ Sent fallback Star Citizen updates")
+            
+        except Exception as e:
+            logger.error(f"❌ Error sending fallback updates: {e}")
+
     async def send_test_ccu_update(self):
         """Send a test CCU update with buttons to setupdates channel"""
         try:

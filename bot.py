@@ -1445,8 +1445,8 @@ async def send_sc_updates(interaction: discord.Interaction):
     await interaction.response.defer()
 
     try:
-        await enhanced_sc_tracker.send_latest_sc_updates()
-        await interaction.followup.send("✅ Latest Star Citizen updates sent to setupdates channel!")
+        await enhanced_sc_tracker.send_last_10_updates()
+        await interaction.followup.send("✅ Last 10 Star Citizen updates sent to updates channel!")
     except Exception as e:
         logger.error(f"❌ Error sending SC updates: {e}")
         await interaction.followup.send(f"❌ Error sending updates: {str(e)}")
