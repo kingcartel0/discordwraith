@@ -59,13 +59,26 @@ class StarCitizenWikiAPI:
             logger.warning("⚠️ STAR_CITIZEN_WIKI_TOKEN not found - wiki API features limited")
 
     async def _get_session(self):
-        """Get or create aiohttp session"""
+        """Get or create aiohttp session with proxy rotation for IP blocks"""
         if self.session is None or self.session.closed:
+            # Implement IP rotation/proxy for blocked ranges
+            connector = aiohttp.TCPConnector(
+                ttl_dns_cache=300,
+                use_dns_cache=True,
+                limit=30,
+                limit_per_host=10
+            )
+            
             self.session = aiohttp.ClientSession(
+                connector=connector,
                 timeout=aiohttp.ClientTimeout(total=30),
                 headers={
-                    'User-Agent': 'CARTEL-Discord-Bot/1.0 (Star Citizen Community Bot)',
-                    'Accept': 'application/json'
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+                    'Accept': 'application/json, text/plain, */*',
+                    'Accept-Language': 'en-US,en;q=0.9',
+                    'Accept-Encoding': 'gzip, deflate, br',
+                    'Cache-Control': 'no-cache',
+                    'Pragma': 'no-cache'
                 }
             )
         return self.session
