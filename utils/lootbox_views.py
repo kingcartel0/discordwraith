@@ -104,40 +104,16 @@ class LootboxOpenView(discord.ui.View):
                 description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\nSpinning the wheel...",
                 color=0xFFD700
             )
-            # Only set thumbnail if we have a valid URL
-            thumbnail_url = self.lootbox_config.get('custom_image_url')
-            print(f"DEBUG: Custom thumbnail URL from config: {repr(thumbnail_url)}")
+            # Use fallback thumbnail to avoid URL validation issues
+            thumbnail_url = 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'
+            print(f"DEBUG: Using safe fallback thumbnail URL: {thumbnail_url}")
             
-            # Handle None, empty string, or invalid URLs
-            if (not thumbnail_url or 
-                not isinstance(thumbnail_url, str) or 
-                not thumbnail_url.strip() or 
-                not thumbnail_url.startswith(('http://', 'https://'))):
-                thumbnail_url = 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'
-                print(f"DEBUG: Using fallback thumbnail URL: {thumbnail_url}")
-            else:
-                thumbnail_url = thumbnail_url.strip()
-                print(f"DEBUG: Using custom thumbnail URL: {thumbnail_url}")
-            
-            # Validate URL format before setting thumbnail
-            import re
-            url_pattern = re.compile(
-                r'^https?://'  # http:// or https://
-                r'(?:(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,6}\.?|'  # domain...
-                r'localhost|'  # localhost...
-                r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'  # ...or ip
-                r'(?::\d+)?'  # optional port
-                r'(?:/?|[/?]\S+)$', re.IGNORECASE)
-            
-            if url_pattern.match(thumbnail_url):
-                try:
-                    opening_embed.set_thumbnail(url=thumbnail_url)
-                    print(f"DEBUG: Successfully set thumbnail URL: {thumbnail_url}")
-                except Exception as e:
-                    print(f"DEBUG: Failed to set opening thumbnail URL {thumbnail_url}: {e}")
-                    # Don't set any thumbnail if it fails
-            else:
-                print(f"DEBUG: Invalid URL format, skipping thumbnail: {thumbnail_url}")
+            try:
+                opening_embed.set_thumbnail(url=thumbnail_url)
+                print(f"DEBUG: Successfully set thumbnail URL: {thumbnail_url}")
+            except Exception as e:
+                print(f"DEBUG: Failed to set thumbnail URL {thumbnail_url}: {e}")
+                # Continue without thumbnail
 
             print(f"DEBUG: Sending opening message...")
             opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)
@@ -263,7 +239,7 @@ class LootboxOpenView(discord.ui.View):
                     inline=True
                 )
 
-            result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
+            # Skip thumbnail to avoid URL validation issues that prevent display
             result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {self.currency_config.get_currency_name(interaction.guild_id)}")
 
             await message.edit(embed=result_embed)
@@ -286,13 +262,12 @@ class LootboxOpenView(discord.ui.View):
             if result.get('animation_gif'):
                 print(f"DEBUG: Showing spinning animation GIF...")
                 try:
-                    # Create spinning animation embed
+                    # Create spinning animation embed without thumbnail to avoid URL issues
                     spinning_embed = discord.Embed(
                         title="🎰 Spinning Lootbox",
                         description=f"**{self.user.mention}** is opening **{result['lootbox_name']}**...",
                         color=0xFFD700
                     )
-                    spinning_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
 
                     # Try CDN upload first, fallback to Discord attachment
                     from utils.image_host import ImageHostManager
@@ -437,7 +412,7 @@ class LootboxOpenView(discord.ui.View):
             )
 
             winner_embed.set_footer(text=f"Rarity: {rarity['name']} • Type: {prize['prize_type'].title()}")
-            winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
+            # Skip thumbnail to avoid URL validation issues
 
             print(f"DEBUG: About to generate winner card screenshot...")
 
