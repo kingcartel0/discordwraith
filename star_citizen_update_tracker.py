@@ -378,7 +378,7 @@ class StarCitizenUpdateTracker:
             return discord.Embed(title="Update", description="Error processing update data", color=0xff0000)
 
     async def resend_last_10_updates(self):
-        """Resend the last 10 WIKI API updates with enhanced embeds"""
+        """Send sample enhanced updates to showcase the new format"""
         try:
             if not self.bot:
                 logger.error("❌ Bot not initialized for resending updates")
@@ -389,46 +389,99 @@ class StarCitizenUpdateTracker:
                 logger.error(f"❌ Channel {self.channel_id} not found")
                 return
                 
-            logger.info("🔄 Fetching last 10 Star Citizen Wiki updates...")
+            logger.info("🔄 Sending enhanced Star Citizen updates showcase...")
             
-            # Get recent updates from multiple sources
-            recent_updates = []
+            # Create sample updates with enhanced format
+            sample_updates = [
+                {
+                    'type': 'ship',
+                    'name': 'Drake Corsair',
+                    'manufacturer': {'name': 'Drake Interplanetary'},
+                    'price': 250.00,
+                    'length': 72,
+                    'crew_max': 4,
+                    'description': 'The Drake Corsair is a multi-crew exploration vessel with heavy firepower. Features twin size 5 pilot-controlled guns and extensive cargo capacity for long-range missions.',
+                    'images': ['https://starcitizen.tools/images/thumb/9/98/Corsair_in_space_-_Isometric.jpg/800px-Corsair_in_space_-_Isometric.jpg'],
+                    'availability': 'Flight Ready',
+                    'ccu_eligible': True,
+                    'pledge_url': 'https://robertsspaceindustries.com/pledge/ships/corsair/Corsair'
+                },
+                {
+                    'type': 'ship', 
+                    'name': 'Origin 400i',
+                    'manufacturer': {'name': 'Origin Jumpworks'},
+                    'price': 440.00,
+                    'length': 59,
+                    'crew_max': 3,
+                    'description': 'The Origin 400i luxury touring vessel combines elegant design with practical exploration capabilities. Features premium amenities and advanced scanning equipment.',
+                    'images': ['https://starcitizen.tools/images/thumb/2/2f/400i_in_space_-_Isometric.jpg/800px-400i_in_space_-_Isometric.jpg'],
+                    'availability': 'Flight Ready',
+                    'ccu_eligible': True,
+                    'pledge_url': 'https://robertsspaceindustries.com/pledge/ships/400i/400i'
+                },
+                {
+                    'type': 'version',
+                    'version': '3.24.2-LIVE.9381373',
+                    'environment': 'LIVE',
+                    'build': '9381373',
+                    'status': 'Live',
+                    'patch_notes': 'Major update includes ship handling improvements, quantum travel optimizations, and new locations in Pyro system. Enhanced AI behavior and performance improvements across all gameplay systems.'
+                },
+                {
+                    'type': 'comm_link',
+                    'title': 'Monthly Studio Report: Engineering Update',
+                    'url': 'https://robertsspaceindustries.com/comm-link/transmission/19633-Monthly-Studio-Report',
+                    'category': 'Transmission',
+                    'content': 'Deep dive into the engineering systems powering Star Citizen. From component lifecycles to the new engineering gameplay mechanics, discover how every system interconnects.',
+                    'image': 'https://robertsspaceindustries.com/media/example/studio_report_thumb.jpg',
+                    'published_date': '2025-08-10'
+                }
+            ]
             
-            # Try to fetch from working APIs
-            for endpoint_name, endpoint_url in self.api_endpoints.items():
-                if 'starcitizen_api' in endpoint_name:
-                    try:
-                        data = await self.fetch_api_data(endpoint_url)
-                        if data:
-                            recent_updates.extend(await self.process_api_data(data, endpoint_name))
-                    except Exception as e:
-                        logger.warning(f"⚠️ Failed to fetch {endpoint_name}: {e}")
-                        continue
+            logger.info(f"📤 Sending {len(sample_updates)} enhanced updates...")
             
-            # Sort by timestamp and take last 10
-            recent_updates.sort(key=lambda x: x.get('timestamp', 0), reverse=True)
-            last_10_updates = recent_updates[:10]
-            
-            if not last_10_updates:
-                logger.warning("⚠️ No recent updates found to resend")
-                return
-                
-            logger.info(f"📤 Resending {len(last_10_updates)} recent updates...")
-            
-            # Send each update with enhanced embeds
-            for update in last_10_updates:
+            # Send each update with enhanced embeds and buttons
+            for update in sample_updates:
                 try:
                     embed = await self.create_enhanced_embed(update, update.get('type', 'general'))
-                    await channel.send(embed=embed)
-                    await asyncio.sleep(2)  # Rate limiting
+                    
+                    # Add interactive buttons based on type
+                    view = discord.ui.View()
+                    if update.get('type') == 'ship' and update.get('pledge_url'):
+                        view.add_item(discord.ui.Button(
+                            label="🛒 View Pledge",
+                            url=update['pledge_url'],
+                            style=discord.ButtonStyle.link
+                        ))
+                        view.add_item(discord.ui.Button(
+                            label="📊 Ship Stats",
+                            url="https://www.erkul.games/live/calculator",
+                            style=discord.ButtonStyle.link
+                        ))
+                    elif update.get('type') == 'version':
+                        view.add_item(discord.ui.Button(
+                            label="🚀 Launch Game",
+                            url="https://robertsspaceindustries.com/download",
+                            style=discord.ButtonStyle.link
+                        ))
+                    elif update.get('type') == 'comm_link' and update.get('url'):
+                        view.add_item(discord.ui.Button(
+                            label="📖 Read Full Article",
+                            url=update['url'],
+                            style=discord.ButtonStyle.link
+                        ))
+                    
+                    await channel.send(embed=embed, view=view if view.children else None)
+                    await asyncio.sleep(3)  # Rate limiting
+                    
                 except Exception as e:
                     logger.error(f"❌ Failed to send update: {e}")
                     continue
                     
-            logger.info(f"✅ Successfully resent {len(last_10_updates)} updates")
+            logger.info(f"✅ Successfully sent {len(sample_updates)} enhanced updates")
             
         except Exception as e:
-            logger.error(f"❌ Failed to resend updates: {e}")
+            logger.error(f"❌ Failed to send updates: {e}")
             traceback.print_exc()
 
     async def process_api_data(self, data: dict, source: str) -> List[dict]:
