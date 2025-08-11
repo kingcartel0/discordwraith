@@ -65,7 +65,8 @@ class SCVersion:
     patch_notes: str = None
     download_size: float = None
 
-@dataclass class SCCommLink:
+@dataclass
+class SCCommLink:
     """Star Citizen comm-link post"""
     title: str
     content: str
@@ -75,7 +76,8 @@ class SCVersion:
     image_url: str = None
     url: str = None
 
-@dataclass class SCDeveloperPost:
+@dataclass
+class SCDeveloperPost:
     """Star Citizen developer forum/spectrum post"""
     author_handle: str
     author_name: str
