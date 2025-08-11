@@ -299,7 +299,7 @@ class VerificationAnnouncementSystem:
         )
 
         # Add the large image
-        embed.set_image(url="https://i.ibb.co/5gTFtxtg/0gang.png")
+        embed.set_image(url="https://i.ibb.co/RkfkWBd9/correctbanner.jpg")
 
         # Set the thumbnail
         embed.set_thumbnail(url="https://i.ibb.co/Zzbf4Zz8/000000.png")
