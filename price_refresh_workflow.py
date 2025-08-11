@@ -27,15 +27,22 @@ class PriceRefreshWorkflow:
         self.refresh_interval = 180  # 3 minutes
         self.session = None
         
-        # Cryptocurrency mapping for CoinGecko API
+        # Cryptocurrency mapping for CoinGecko API (supports both symbols and full names)
         self.crypto_ids = {
             'btc': 'bitcoin',
+            'bitcoin': 'bitcoin',
             'eth': 'ethereum', 
+            'ethereum': 'ethereum',
             'ltc': 'litecoin',
+            'litecoin': 'litecoin',
             'xmr': 'monero',
+            'monero': 'monero',
             'sol': 'solana',
+            'solana': 'solana',
             'ada': 'cardano',
-            'dot': 'polkadot'
+            'cardano': 'cardano',
+            'dot': 'polkadot',
+            'polkadot': 'polkadot'
         }
     
     async def create_session(self):
