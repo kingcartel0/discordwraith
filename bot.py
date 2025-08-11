@@ -1800,9 +1800,96 @@ class SCBotVerifyView(discord.ui.View):
                         cursor.close()
                         conn.close()
 
-                        # Send success message
+                        # Get guild verification role and assign it
+                        verification_role = None
+                        role_assigned = False
+                        try:
+                            guild_config = verification_db.get_guild_organization(interaction.guild.id)
+                            if guild_config and guild_config.get('verification_role_id'):
+                                verification_role = interaction.guild.get_role(guild_config['verification_role_id'])
+                                if verification_role:
+                                    await interaction.user.add_roles(verification_role, reason=f"Star Citizen verification completed for @{self.rsi_handle}")
+                                    role_assigned = True
+                                    print(f"✅ Assigned verification role {verification_role.name} to {interaction.user}")
+                        except Exception as role_error:
+                            print(f"❌ Error assigning verification role: {role_error}")
+
+                        # Update Discord nickname to RSI handle with display title if available
+                        nickname_updated = False
+                        try:
+                            # Extract display title from profile data if available
+                            display_title = ""
+                            if profile_data and isinstance(profile_data, dict):
+                                # Look for title in various possible keys
+                                title_keys = ['title', 'display_title', 'role', 'occupation', 'badge']
+                                for key in title_keys:
+                                    if key in profile_data and profile_data[key]:
+                                        display_title = profile_data[key]
+                                        break
+                            
+                            # Create nickname with title if available
+                            if display_title and display_title.strip():
+                                new_nickname = f"{self.rsi_handle} | {display_title}"
+                            else:
+                                new_nickname = self.rsi_handle
+                            
+                            # Apply nickname if bot has permissions
+                            if interaction.guild.me.guild_permissions.manage_nicknames:
+                                await interaction.user.edit(nick=new_nickname, reason=f"Star Citizen verification: @{self.rsi_handle}")
+                                nickname_updated = True
+                                print(f"✅ Updated nickname to: {new_nickname}")
+                        except Exception as nick_error:
+                            print(f"❌ Error updating nickname: {nick_error}")
+
+                        # Send verification notification to lifecycle channel
+                        try:
+                            lifecycle_channel = bot.get_channel(1328948377810894858)  # council-decrees channel
+                            if lifecycle_channel:
+                                notif_embed = discord.Embed(
+                                    title="🔐 Star Citizen Verification Complete",
+                                    color=0x00ff00
+                                )
+                                notif_embed.add_field(
+                                    name="User",
+                                    value=f"{interaction.user.mention} ({interaction.user})",
+                                    inline=True
+                                )
+                                notif_embed.add_field(
+                                    name="RSI Handle",
+                                    value=f"[@{self.rsi_handle}](https://robertsspaceindustries.com/citizens/{self.rsi_handle})",
+                                    inline=True
+                                )
+                                if verification_role and role_assigned:
+                                    notif_embed.add_field(
+                                        name="Role Assigned",
+                                        value=verification_role.mention,
+                                        inline=True
+                                    )
+                                if nickname_updated:
+                                    notif_embed.add_field(
+                                        name="Nickname Updated",
+                                        value=f"`{new_nickname}`",
+                                        inline=True
+                                    )
+                                notif_embed.timestamp = datetime.now()
+                                await lifecycle_channel.send(embed=notif_embed)
+                                print(f"✅ Sent verification notification to lifecycle channel")
+                        except Exception as notif_error:
+                            print(f"❌ Error sending lifecycle notification: {notif_error}")
+
+                        # Send success message to user
+                        success_description = f"✅ **Verification Complete!**\n\nYou have been successfully verified with Star Citizen handle: **@{self.rsi_handle}**"
+                        
+                        if role_assigned and verification_role:
+                            success_description += f"\n\n🎖️ **Role Assigned:** {verification_role.mention}"
+                        
+                        if nickname_updated:
+                            success_description += f"\n\n📝 **Nickname Updated:** `{new_nickname}`"
+                        
+                        success_description += "\n\nYou can now remove the verification code from your RSI profile bio."
+                        
                         success_embed = discord.Embed(
-                            description="✅ **Verification Complete!**\n\nYou have been successfully verified with Star Citizen handle: **@{}**\n\nYou can now remove the verification code from your RSI profile bio.".format(self.rsi_handle),
+                            description=success_description,
                             color=0x00ff00
                         )
                         await interaction.followup.send(embed=success_embed, ephemeral=True)
@@ -2198,6 +2285,142 @@ async def force_nickname_command(interaction: discord.Interaction, enabled: bool
     except Exception as e:
         print(f"Force nickname error: {e}")
         await interaction.response.send_message("❌ Error updating nickname settings.", ephemeral=True)
+
+@bot.tree.command(name="unverify", description="Remove Star Citizen verification from a user")
+@app_commands.describe(user="User to unverify")
+async def unverify_command(interaction: discord.Interaction, user: discord.Member):
+    """Remove verification from a user (Bot managers only)"""
+    # Check if user has administrator permissions or manage_roles permission
+    member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
+    if not member or not (member.guild_permissions.administrator or member.guild_permissions.manage_roles):
+        await interaction.response.send_message("❌ Administrator or Manage Roles permissions required.", ephemeral=True)
+        return
+
+    if not interaction.guild:
+        await interaction.response.send_message("❌ This command can only be used in a server.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        # Check if user is verified
+        import psycopg2
+        import os
+        from dotenv import load_dotenv
+        load_dotenv()
+
+        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        cursor = conn.cursor()
+
+        # Get current verification info
+        cursor.execute("SELECT sc_handle FROM verified_users WHERE discord_id = %s AND is_active = TRUE", (user.id,))
+        verification_record = cursor.fetchone()
+
+        if not verification_record:
+            await interaction.followup.send(f"❌ {user.mention} is not currently verified.", ephemeral=True)
+            cursor.close()
+            conn.close()
+            return
+
+        sc_handle = verification_record[0]
+
+        # Deactivate verification
+        cursor.execute("""
+            UPDATE verified_users 
+            SET is_active = FALSE, unverified_at = NOW(), unverified_by = %s
+            WHERE discord_id = %s
+        """, (interaction.user.id, user.id))
+
+        conn.commit()
+        cursor.close()
+        conn.close()
+
+        # Remove verification role if configured
+        role_removed = False
+        verification_role = None
+        try:
+            guild_config = verification_db.get_guild_organization(interaction.guild.id)
+            if guild_config and guild_config.get('verification_role_id'):
+                verification_role = interaction.guild.get_role(guild_config['verification_role_id'])
+                if verification_role and verification_role in user.roles:
+                    await user.remove_roles(verification_role, reason=f"Verification removed by {interaction.user}")
+                    role_removed = True
+                    print(f"✅ Removed verification role {verification_role.name} from {user}")
+        except Exception as role_error:
+            print(f"❌ Error removing verification role: {role_error}")
+
+        # Reset nickname if it matches RSI handle
+        nickname_reset = False
+        try:
+            if user.nick and (sc_handle.lower() in user.nick.lower() or user.nick.lower().startswith(sc_handle.lower())):
+                await user.edit(nick=None, reason=f"Verification removed by {interaction.user}")
+                nickname_reset = True
+                print(f"✅ Reset nickname for {user}")
+        except Exception as nick_error:
+            print(f"❌ Error resetting nickname: {nick_error}")
+
+        # Send notification to lifecycle channel
+        try:
+            lifecycle_channel = bot.get_channel(1328948377810894858)  # council-decrees channel
+            if lifecycle_channel:
+                notif_embed = discord.Embed(
+                    title="🔓 Star Citizen Verification Removed",
+                    color=0xff9900
+                )
+                notif_embed.add_field(
+                    name="User",
+                    value=f"{user.mention} ({user})",
+                    inline=True
+                )
+                notif_embed.add_field(
+                    name="Previous RSI Handle",
+                    value=f"[@{sc_handle}](https://robertsspaceindustries.com/citizens/{sc_handle})",
+                    inline=True
+                )
+                notif_embed.add_field(
+                    name="Removed By",
+                    value=f"{interaction.user.mention}",
+                    inline=True
+                )
+                if role_removed and verification_role:
+                    notif_embed.add_field(
+                        name="Role Removed",
+                        value=verification_role.mention,
+                        inline=True
+                    )
+                if nickname_reset:
+                    notif_embed.add_field(
+                        name="Nickname Reset",
+                        value="✅ Reset to default",
+                        inline=True
+                    )
+                notif_embed.timestamp = datetime.now()
+                await lifecycle_channel.send(embed=notif_embed)
+                print(f"✅ Sent unverification notification to lifecycle channel")
+        except Exception as notif_error:
+            print(f"❌ Error sending lifecycle notification: {notif_error}")
+
+        # Send success response
+        success_description = f"✅ **Verification Removed**\n\nRemoved Star Citizen verification from {user.mention}\n**Previous Handle:** @{sc_handle}"
+        
+        if role_removed and verification_role:
+            success_description += f"\n\n🎖️ **Role Removed:** {verification_role.mention}"
+        
+        if nickname_reset:
+            success_description += f"\n\n📝 **Nickname Reset:** Default nickname restored"
+        
+        success_description += f"\n\n**Removed By:** {interaction.user.mention}"
+
+        success_embed = discord.Embed(
+            description=success_description,
+            color=0xff9900
+        )
+        await interaction.followup.send(embed=success_embed)
+        print(f"✅ Unverification completed for {user} (handle: {sc_handle}) by {interaction.user}")
+
+    except Exception as e:
+        print(f"❌ Unverify error: {e}")
+        await interaction.followup.send("❌ Error removing verification. Please try again.", ephemeral=True)
 
 # Animation theme system
 @bot.tree.command(name="add-animation-theme", description="🎨 Add custom animation theme")

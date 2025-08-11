@@ -259,6 +259,58 @@ class WorkingSCVerifier:
                 else:
                     profile_data['organization'] = None
 
+                # Extract Rank/Title/Role information - comprehensive patterns for RSI website
+                title_patterns = [
+                    # Common RSI profile title patterns
+                    r'<span[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</span>',
+                    r'<div[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</div>',
+                    r'<p[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</p>',
+                    r'Title[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
+                    r'Rank[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
+                    r'Role[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
+                    r'Position[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
+                    r'Occupation[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
+                    # Star Citizen specific titles
+                    r'(Bounty Hunter|Merchant|Explorer|Pilot|Captain|Commander|Admiral|Lieutenant|Sergeant|Corporal|Private|Citizen|Freelancer|Smuggler|Pirate|Trader|Miner|Engineer|Medic|Security|Fighter|Scout)',
+                    # Organization rank patterns
+                    r'<span[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</span>',
+                    r'<div[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</div>',
+                    r'Org\s*Rank[:\s]*<[^>]*>([^<]+)',
+                    r'Organization\s*Rank[:\s]*<[^>]*>([^<]+)',
+                ]
+                
+                for pattern in title_patterns:
+                    title_match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
+                    if title_match:
+                        title = re.sub(r'<[^>]+>', '', title_match.group(1)).strip()
+                        # Clean up whitespace and newlines
+                        title = re.sub(r'\s+', ' ', title).strip()
+                        if title and title != "Unknown" and title != "N/A" and len(title) > 2 and len(title) < 50:
+                            # Filter out common non-title text
+                            skip_titles = ['select', 'click', 'view', 'edit', 'update', 'save', 'cancel', 'submit', 'loading', 'error']
+                            if not any(skip in title.lower() for skip in skip_titles):
+                                profile_data['title'] = title
+                                profile_data['display_title'] = title  # Also set as display_title for compatibility
+                                break
+                else:
+                    # Try to extract from organization context if no direct title found
+                    org_title_patterns = [
+                        r'Member[:\s]*([A-Za-z\s]+)',
+                        r'([A-Za-z\s]*)\s*-\s*Member',
+                        r'Affiliation[:\s]*([A-Za-z\s]+)',
+                    ]
+                    
+                    for pattern in org_title_patterns:
+                        org_title_match = re.search(pattern, html, re.IGNORECASE)
+                        if org_title_match:
+                            org_title = org_title_match.group(1).strip()
+                            if org_title and len(org_title) > 2 and len(org_title) < 30:
+                                profile_data['title'] = org_title
+                                profile_data['display_title'] = org_title
+                                break
+                    else:
+                        profile_data['title'] = None
+                        profile_data['display_title'] = None
 
                 return profile_data
 
