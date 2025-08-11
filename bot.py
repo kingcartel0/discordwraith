@@ -1277,9 +1277,7 @@ class SCBotVerifyView(EnhancedView):
             print(f"✅ Verification completed for {self.rsi_handle} ({interaction.user})")
 
         except Exception as e:
-            print(f"❌ Verification error: {e}")
-            import traceback
-            traceback.print_exc()
+            print(f"SCBot verification error: {e}")
 
             # Generate a new verification code for retry (shorter)
             import hashlib
@@ -1383,7 +1381,7 @@ async def on_ready():
         print("✅ Started server splash rotation system")
     except Exception as e:
         print(f"❌ Failed to start splash rotator: {e}")
-    
+
     # Connect Enhanced Star Citizen Tracker to main bot
     try:
         # Initialize Enhanced Star Citizen Updates
@@ -1391,23 +1389,23 @@ async def on_ready():
         enhanced_sc_updates = EnhancedSCUpdates(bot)
         print("✅ Connected Enhanced Star Citizen Tracker to main bot")
         print("🚀 Star Citizen Wiki API integration enabled for ship/CCU/version tracking")
-        
+
         # Start Star Citizen monitoring tasks
         async def start_sc_monitoring():
             """Start all Star Citizen monitoring tasks"""
             await asyncio.sleep(10)  # Wait for bot to fully start
             print("🚀 Starting Star Citizen monitoring tasks...")
-            
+
             # Start monitoring loops
             # Star Citizen monitoring will be handled by separate workflow
             print("✅ Star Citizen ship/CCU/version monitoring active")
-        
+
         # Schedule monitoring to start after bot connects
         asyncio.create_task(start_sc_monitoring())
-        
+
         # Send latest Star Citizen updates immediately
         print("✅ Enhanced Star Citizen Updates initialized")
-        
+
     except Exception as e:
         print(f"❌ Failed to connect Star Citizen tracker: {e}")
 
@@ -1594,7 +1592,6 @@ class VerificationStepView(EnhancedView):
     @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:0btn:1403283903648764001>")
     @safe_button_interaction
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-
         try:
             from utils.working_sc_verification import WorkingSCVerifier
 
@@ -1739,7 +1736,7 @@ class SCBotVerifyView(discord.ui.View):
             print(f"🔍 Verification code found in profile: {code_found}")
 
             if code_found:
-                # Get RSI profile data for confirmation embed
+                # Get RSI profile data for confirmation
                 profile_data = await sc_verifier.get_profile_data(self.rsi_handle)
 
                 # Create SCBot-style confirmation embed
@@ -1874,10 +1871,10 @@ class SCBotVerifyView(discord.ui.View):
 
                 # RSI profile pictures removed per user request
 
-                # Create Yes/No view
+                # Create Yes/No confirmation view
                 view = SCBotConfirmView(self.rsi_handle, self.verification_code, self.user_id)
 
-                await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+                await interaction.followup.send(embeds=[embed], view=view, ephemeral=True)
 
             else:
                 # Code not found - Send both embeds in same message
@@ -1910,32 +1907,42 @@ class SCBotVerifyView(discord.ui.View):
         except Exception as e:
             print(f"SCBot verification error: {e}")
 
-            # Send both embeds in same message
+            # Generate a new shorter verification code (8 characters)
+            import hashlib
+            hash_part = hashlib.md5(f"{self.rsi_handle}_{interaction.user.id}_{datetime.now().isoformat()}".encode()).hexdigest()[:8]  # 8 characters
+            new_verification_code = f"SCVER-{hash_part}"
+            self.verification_code = new_verification_code
+
+            # Update the verification attempt in database with new code
+            await sc_verifier.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
+            print(f"🔐 Generated new verification code for retry: {new_verification_code}")
+
+            # Create error embed
             error_embed = discord.Embed(
                 description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                 color=0xff0000
             )
 
-            # Create profile embed for retry
+            # Create profile embed with NEW code
             profile_embed = discord.Embed(
                 description="Add the following text to your Star Citizen bio and click verify:",
                 color=0x2b2d31
             )
+            profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
+            profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
 
-            # Add verification code field
+            # Add NEW verification code field
             profile_embed.add_field(
                 name="",
-                value=f"```{self.verification_code}```",
+                value=f"```{new_verification_code}```",
                 inline=False
             )
 
-            # RSI profile pictures removed per user request
+            # Create verify button view with NEW code
+            new_view = SCBotVerifyView(self.rsi_handle, new_verification_code, self.user_id)
 
-            # Create verify button view for retry
-            view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
-
-            # Send both embeds in same message (error embed above profile embed)
-            await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
+            # Edit the ORIGINAL message with both embeds and new code
+            await interaction.edit_original_response(embeds=[error_embed, profile_embed], view=new_view)
 
     async def on_timeout(self):
         for item in self.children:
@@ -2224,27 +2231,27 @@ async def crawl_animation_themes_cmd(interaction: discord.Interaction, action: s
                     ephemeral=True
                 )
                 return
-            
+
             await interaction.response.defer()
-            
+
             # Basic crawl functionality - this can be expanded
             embed = discord.Embed(
                 title="🔍 Animation Themes Crawler",
                 description="Animation theme crawling functionality",
                 color=0x5865f2
             )
-            
+
             if channel_url:
                 embed.add_field(name="Target Channel", value=channel_url, inline=False)
             if theme_name:
                 embed.add_field(name="Search Term", value=theme_name, inline=False)
-                
+
             embed.add_field(
                 name="Available Actions", 
                 value="• `animation themes` - Crawl for animation themes\n• `themes` - Same as animation themes", 
                 inline=False
             )
-            
+
             await interaction.followup.send(embed=embed)
         else:
             await interaction.response.send_message(
@@ -2425,10 +2432,10 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
 async def ship_command(interaction: discord.Interaction, ship_name: str):
     """Get detailed ship information from Star Citizen Wiki"""
     await interaction.response.defer()
-    
+
     try:
         ship_data = await star_citizen_wiki.get_ship_info(ship_name)
-        
+
         if not ship_data:
             embed = discord.Embed(
                 title="🔍 Ship Not Found",
@@ -2437,14 +2444,14 @@ async def ship_command(interaction: discord.Interaction, ship_name: str):
             )
             await interaction.followup.send(embed=embed)
             return
-        
+
         embed = discord.Embed(
             title=f"🚀 {ship_data.get('name', ship_name)}",
             description=ship_data.get('description', 'No description available'),
             color=0x00ff7f,
             url=ship_data.get('wiki_url', '')
         )
-        
+
         # Add ship specifications
         if ship_data.get('manufacturer'):
             embed.add_field(name="Manufacturer", value=ship_data['manufacturer'], inline=True)
@@ -2458,13 +2465,13 @@ async def ship_command(interaction: discord.Interaction, ship_name: str):
             embed.add_field(name="Price", value=f"${ship_data['price']:,}", inline=True)
         if ship_data.get('status'):
             embed.add_field(name="Status", value=ship_data['status'], inline=True)
-        
+
         if ship_data.get('image_url'):
             embed.set_image(url=ship_data['image_url'])
-            
+
         embed.set_footer(text="Data from Star Citizen Wiki")
         await interaction.followup.send(embed=embed)
-        
+
     except Exception as e:
         print(f"Ship command error: {e}")
         embed = discord.Embed(
@@ -2489,7 +2496,7 @@ async def ship_command(interaction: discord.Interaction, ship_name: str):
 async def universe_command(interaction: discord.Interaction, query_type: app_commands.Choice[str], search_term: str = None):
     """Get Star Citizen universe information"""
     await interaction.response.defer()
-    
+
     try:
         if query_type.value == "planets":
             data = await star_citizen_wiki.get_planet_info(search_term)
@@ -2504,7 +2511,7 @@ async def universe_command(interaction: discord.Interaction, query_type: app_com
         else:
             await interaction.followup.send("❌ Invalid query type selected.")
             return
-            
+
         if not data:
             embed = discord.Embed(
                 title="🔍 No Results Found",
@@ -2513,7 +2520,7 @@ async def universe_command(interaction: discord.Interaction, query_type: app_com
             )
             await interaction.followup.send(embed=embed)
             return
-        
+
         # Handle different data types
         if query_type.value == "news" and isinstance(data, list):
             # Display latest news
@@ -2521,14 +2528,14 @@ async def universe_command(interaction: discord.Interaction, query_type: app_com
                 title="📰 Latest Star Citizen News",
                 color=0x00ff7f
             )
-            
+
             for i, article in enumerate(data[:5]):  # Show top 5 articles
                 embed.add_field(
                     name=f"{i+1}. {article.get('title', 'No Title')}",
                     value=f"{article.get('summary', 'No summary available')[:100]}..." if len(article.get('summary', '')) > 100 else article.get('summary', 'No summary available'),
                     inline=False
                 )
-                
+
         else:
             # Single item display
             embed = discord.Embed(
@@ -2537,18 +2544,18 @@ async def universe_command(interaction: discord.Interaction, query_type: app_com
                 color=0x00ff7f,
                 url=data.get('wiki_url', '')
             )
-            
+
             # Add relevant fields based on data type
             for key, value in data.items():
                 if key not in ['name', 'description', 'wiki_url', 'image_url'] and value:
                     embed.add_field(name=key.title(), value=str(value), inline=True)
-            
+
             if data.get('image_url'):
                 embed.set_image(url=data['image_url'])
-        
+
         embed.set_footer(text="Data from Star Citizen Wiki")
         await interaction.followup.send(embed=embed)
-        
+
     except Exception as e:
         print(f"Universe command error: {e}")
         embed = discord.Embed(
@@ -2570,7 +2577,7 @@ async def universe_command(interaction: discord.Interaction, query_type: app_com
 async def starcitizen_command(interaction: discord.Interaction, info_type: app_commands.Choice[str]):
     """Get general Star Citizen game information"""
     await interaction.response.defer()
-    
+
     try:
         if info_type.value == "status":
             data = await star_citizen_wiki.get_game_status()
@@ -2585,7 +2592,7 @@ async def starcitizen_command(interaction: discord.Interaction, info_type: app_c
         else:
             await interaction.followup.send("❌ Invalid information type selected.")
             return
-            
+
         if not data:
             embed = discord.Embed(
                 title="❌ No Data Available",
@@ -2594,12 +2601,12 @@ async def starcitizen_command(interaction: discord.Interaction, info_type: app_c
             )
             await interaction.followup.send(embed=embed)
             return
-        
+
         embed = discord.Embed(
             title=f"🌟 Star Citizen {info_type.name}",
             color=0x00ff7f
         )
-        
+
         # Format the data based on type
         if isinstance(data, dict):
             for key, value in data.items():
@@ -2607,10 +2614,10 @@ async def starcitizen_command(interaction: discord.Interaction, info_type: app_c
                     embed.add_field(name=key.replace('_', ' ').title(), value=str(value), inline=True)
         else:
             embed.description = str(data)
-        
+
         embed.set_footer(text="Data from Star Citizen APIs")
         await interaction.followup.send(embed=embed)
-        
+
     except Exception as e:
         print(f"Star Citizen command error: {e}")
         embed = discord.Embed(
