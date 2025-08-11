@@ -1359,7 +1359,7 @@ class LootboxSystem:
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress}")
                         banner_height = 30  # Taller banner
                         banner_y = card_y - banner_height - 8
-                        banner_x = card_x
+                        banner_x = card_x  # Use same card_x as the border
                         banner_width = card_width
 
                         # Draw banner background
