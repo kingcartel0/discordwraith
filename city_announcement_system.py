@@ -43,9 +43,9 @@ class GiveawayView(ui.View):
             # Create multiple embeds for each giveaway category
             embeds = []
 
-            # Calculate current totals: BF6 ($139.98) + Crew ($119.99) + Nitro 7x ($69.93) + Nameplates ($9.98) = $339.88
-            # Plus new Nitro mentioned in verification = additional value
-            total_value = 139.98 + 119.99 + 69.93 + 9.98  # $339.88
+            # Calculate current totals: BF6 ($139.98) + Crew ($119.99) + Nitro 7x ($69.93) + Nameplates ($15.97) = $345.87
+            # Updated with Mini Goku Nameplate ($5.99)
+            total_value = 139.98 + 119.99 + 69.93 + 15.97  # $345.87
             
             # Overview embed
             overview_embed = discord.Embed(
@@ -55,7 +55,7 @@ class GiveawayView(ui.View):
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7+ subscriptions worth $69.93+\n• Discord Nameplates: 2 exclusive items worth $9.98",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7+ subscriptions worth $69.93+\n• Discord Nameplates: 3 exclusive items worth $15.97",
                 inline=False
             )
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
@@ -148,19 +148,19 @@ class GiveawayView(ui.View):
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
                 title="🎭 Discord Profile Nameplates",
-                description="**2x exclusive Discord nameplates given away ($9.98 total value)**\nCustomizable name displays for your Discord profile",
+                description="**3x exclusive Discord nameplates given away ($15.97 total value)**\nCustomizable name displays for your Discord profile",
                 color=0x5865f2
             )
 
-            # Set specific Discord nameplate image
-            discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
+            # Set local Discord nameplate image
+            discord_nameplate_embed.set_image(url="https://a55d1a42-bb53-4b4c-a3e9-6d553aa5e9e5-00-7x4fn4gc2b9c.kirk.replit.dev/static/discord_nameplate.png")
 
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
 
             discord_nameplate_embed.add_field(
                 name="Items Details",
-                value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• Premium Discord cosmetic items",
+                value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• 1x Mini Goku Nameplate ($5.99)\n• Premium Discord cosmetic items",
                 inline=False
             )
             discord_nameplate_embed.add_field(
