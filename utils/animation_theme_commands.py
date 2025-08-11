@@ -144,9 +144,157 @@ class AnimationThemeCommands:
             # Create embed showing all themes
             embed = discord.Embed(
                 title="🎨 Available Animation Themes",
-                description="Here are all the available animation themes:",
-                color=0x9b59b6
+                description=f"Found {len(themes)} theme(s) for this server",
+                color=0x7289da
             )
+            
+            for i, theme in enumerate(themes):
+                theme_name = theme.get('theme_name', 'Unknown')
+                opacity = theme.get('overlay_opacity', 0.7)
+                bg_color = theme.get('background_color', '40,40,50,255')
+                
+                embed.add_field(
+                    name=f"🎨 {theme_name}",
+                    value=f"Opacity: {opacity:.1f}\nColor: {bg_color}",
+                    inline=True
+                )
+                
+                if i >= 24:  # Discord embed limit
+                    break
+                    
+            embed.set_footer(text="Use /lootbox_theme to manage themes")
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            print(f"❌ Error viewing themes: {e}")
+            await interaction.followup.send("❌ Error loading themes. Please try again.", ephemeral=True)
+    
+    async def handle_theme_command(self, interaction: discord.Interaction, action: str, theme: str = None):
+        """Handle theme command from lootbox bot"""
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True)
+                
+            if action == "list":
+                await self.view_animation_themes_internal(interaction)
+            elif action == "set":
+                if not theme:
+                    await interaction.followup.send("❌ Please specify a theme name to set.", ephemeral=True)
+                    return
+                await self.set_theme(interaction, theme)
+            elif action == "current":
+                await self.show_current_theme(interaction)
+            elif action == "reset":
+                await self.reset_theme(interaction)
+            else:
+                await interaction.followup.send(f"❌ Unknown action: {action}", ephemeral=True)
+                
+        except Exception as e:
+            print(f"❌ Error in handle_theme_command: {e}")
+            await interaction.followup.send("❌ Theme system error. Please try again.", ephemeral=True)
+    
+    async def view_animation_themes_internal(self, interaction: discord.Interaction):
+        """Internal method for viewing themes (already deferred)"""
+        try:
+            # Get all available themes
+            themes = await self.theme_manager.get_guild_themes(interaction.guild_id)
+            
+            if not themes:
+                embed = discord.Embed(
+                    title="🎨 No Animation Themes",
+                    description="No animation themes are currently available.",
+                    color=0xff6b6b
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Create embed showing all themes
+            embed = discord.Embed(
+                title="🎨 Available Animation Themes", 
+                description=f"Found {len(themes)} theme(s) for this server",
+                color=0x7289da
+            )
+            
+            for i, theme in enumerate(themes):
+                theme_name = theme.get('theme_name', 'Unknown')
+                opacity = theme.get('overlay_opacity', 0.7)
+                bg_color = theme.get('background_color', '40,40,50,255')
+                
+                embed.add_field(
+                    name=f"🎨 {theme_name}",
+                    value=f"Opacity: {opacity:.1f}\nColor: {bg_color}",
+                    inline=True
+                )
+                
+                if i >= 24:  # Discord embed limit
+                    break
+                    
+            embed.set_footer(text="Use /lootbox_theme to manage themes")
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            print(f"❌ Error viewing themes: {e}")
+            await interaction.followup.send("❌ Error loading themes. Please try again.", ephemeral=True)
+            
+    async def set_theme(self, interaction: discord.Interaction, theme_name: str):
+        """Set active theme"""
+        try:
+            success = await self.theme_manager.set_active_theme(
+                guild_id=interaction.guild_id,
+                theme_name=theme_name
+            )
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Theme Activated",
+                    description=f"Successfully activated theme **{theme_name}**",
+                    color=0x00ff00
+                )
+                await interaction.followup.send(embed=embed)
+            else:
+                await interaction.followup.send(f"❌ Theme '{theme_name}' not found.", ephemeral=True)
+        except Exception as e:
+            print(f"❌ Error setting theme: {e}")
+            await interaction.followup.send("❌ Error setting theme.", ephemeral=True)
+    
+    async def show_current_theme(self, interaction: discord.Interaction):
+        """Show current active theme"""
+        try:
+            current = await self.theme_manager.get_active_theme(interaction.guild_id)
+            if current:
+                embed = discord.Embed(
+                    title="🎨 Current Theme",
+                    description=f"Active theme: **{current.get('theme_name', 'Unknown')}**",
+                    color=0x7289da
+                )
+            else:
+                embed = discord.Embed(
+                    title="🎨 No Active Theme",
+                    description="No theme is currently active (using default)",
+                    color=0xff6b6b
+                )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except Exception as e:
+            print(f"❌ Error getting current theme: {e}")
+            await interaction.followup.send("❌ Error getting current theme.", ephemeral=True)
+    
+    async def reset_theme(self, interaction: discord.Interaction):
+        """Reset to default theme"""
+        try:
+            success = await self.theme_manager.set_active_theme(
+                guild_id=interaction.guild_id,
+                theme_name=None  # Reset to default
+            )
+            
+            embed = discord.Embed(
+                title="🔄 Theme Reset",
+                description="Reset to default animation theme",
+                color=0x7289da
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except Exception as e:
+            print(f"❌ Error resetting theme: {e}")
+            await interaction.followup.send("❌ Error resetting theme.", ephemeral=True)
             
             for theme in themes:
                 theme_name = theme.get('name', 'Unknown Theme')
