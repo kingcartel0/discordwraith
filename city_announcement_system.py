@@ -58,6 +58,11 @@ class GiveawayView(ui.View):
                 value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7+ subscriptions worth $69.93+\n• Discord Nameplates: 3 exclusive items worth $15.97",
                 inline=False
             )
+            overview_embed.add_field(
+                name="📅 Giveaway Period",
+                value="Since <t:1722470400:D>",
+                inline=False
+            )
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
             embeds.append(overview_embed)
 

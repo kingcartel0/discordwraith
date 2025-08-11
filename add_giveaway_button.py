@@ -55,6 +55,12 @@ class GiveawayView(ui.View):
             inline=False
         )
         
+        embed.add_field(
+            name="📅 Giveaway Period",
+            value="Since <t:1722470400:D>",
+            inline=False
+        )
+        
         # Add Discord nameplate showcase image
         embed.set_image(url="https://a55d1a42-bb53-4b4c-a3e9-6d553aa5e9e5-00-7x4fn4gc2b9c.kirk.replit.dev/static/discord_nameplates.png")
         embed.set_thumbnail(url="https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a6918e57475a843f59f_icon_clyde_black_RGB.svg")  # Discord logo
