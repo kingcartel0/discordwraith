@@ -566,7 +566,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
     rsi_handle = discord.ui.TextInput(
         label="Star Citizen Handle",
-        placeholder="dreadxviii",
+        placeholder="@username",
         required=True,
         max_length=50
     )
