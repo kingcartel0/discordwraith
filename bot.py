@@ -1014,7 +1014,7 @@ class SCBotConfirmView(EnhancedView):
             import hashlib
             import random
             unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
-            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:8]  # Only use first 8 characters
+            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:6]  # Only use first 6 characters
             new_verification_code = f"SCVER-{hash_part}"
 
             print(f"🔐 Generated new verification code: {new_verification_code}")
@@ -1106,10 +1106,10 @@ class SCBotVerifyView(EnhancedView):
             if not code_found:
                 print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
 
-                # Generate a new verification code (shorter)
+                # Generate a new verification code (shorter - 6 characters instead of 8)
                 import hashlib
                 unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
-                hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:8]  # Only use first 8 characters
+                hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:6]  # Only use first 6 characters
                 new_verification_code = f"SCVER-{hash_part}"
                 self.verification_code = new_verification_code
 
@@ -1279,11 +1279,11 @@ class SCBotVerifyView(EnhancedView):
         except Exception as e:
             print(f"SCBot verification error: {e}")
 
-            # Generate a new verification code for retry (shorter)
+            # Generate a new verification code for retry (shorter - 6 characters)
             import hashlib
             import random
             unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
-            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:8]  # Only use first 8 characters
+            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:6]  # Only use first 6 characters
             new_verification_code = f"SCVER-{hash_part}"
             self.verification_code = new_verification_code
 
