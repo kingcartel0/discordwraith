@@ -403,12 +403,12 @@ class GiveawayView(EnhancedView):
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
-                description="We've given away **$329.89** worth of prizes to our community members!",
+                description="We've given away **$345.87** worth of prizes to our community members!",
                 color=0x7289da
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7 subscriptions worth $69.93\n• Discord Nameplates: 2 exclusive items worth $9.98",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7 subscriptions worth $69.93\n• Discord Nameplates: 3 exclusive items worth $15.97",
                 inline=False
             )
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
@@ -496,43 +496,31 @@ class GiveawayView(EnhancedView):
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
                 title="🎭 Discord Profile Nameplates",
-                description="**2x exclusive Discord nameplates given away ($9.98 total value)**\nCustomizable name displays for your Discord profile",
+                description="**3x exclusive Discord nameplates given away ($15.97 total value)**\nCustomizable name displays for your Discord profile",
                 color=0x5865f2
             )
 
-            # Set specific Discord nameplate image (local file - will be attached)
-            discord_nameplate_embed.set_image(url="attachment://discord_nameplates.png")
+            # Set specific Discord nameplate image using the correct image URL
+            discord_nameplate_embed.set_image(url="https://a55d1a42-bb53-4b4c-a3e9-6d553aa5e9e5-00-7x4fn4gc2b9c.kirk.replit.dev/static/discord_nameplates.png")
 
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
 
             discord_nameplate_embed.add_field(
                 name="Items Details",
-                value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• Premium Discord cosmetic items",
+                value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• 1x Mini Goku Nameplate ($5.99)",
                 inline=False
             )
             discord_nameplate_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-pKef0PT)",
                 inline=False
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
             embeds.append(discord_nameplate_embed)
 
-            # Create file attachment for local nameplate image
-            import os
-            nameplate_path = 'attached_assets/0dnameplates_1754778535265.png'
-            
-            # Check if file exists and create attachment
-            if os.path.exists(nameplate_path):
-                nameplate_file = discord.File(nameplate_path, filename='discord_nameplates.png')
-                # Send all embeds as follow-up (since we already deferred) with the file attachment
-                await interaction.followup.send(embeds=embeds, file=nameplate_file, ephemeral=True)
-            else:
-                # Fallback to external URL if local file not found
-                discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
-                # Send all embeds without file attachment
-                await interaction.followup.send(embeds=embeds, ephemeral=True)
+            # Send all embeds as follow-up (since we already deferred)
+            await interaction.followup.send(embeds=embeds, ephemeral=True)
 
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):

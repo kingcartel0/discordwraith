@@ -33,7 +33,7 @@ class GiveawayView(ui.View):
         # Add giveaway items
         embed.add_field(
             name="🎭 Discord Profile Nameplates",
-            value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)",
+            value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• 1x Mini Goku Nameplate ($5.99)",
             inline=False
         )
         
@@ -45,23 +45,23 @@ class GiveawayView(ui.View):
         
         embed.add_field(
             name="💎 Discord Nitro",
-            value="• 6x Discord Nitro ($9.99 each) - Total: $59.94",
+            value="• 7x Discord Nitro ($9.99 each) - Total: $69.93",
             inline=False
         )
         
         embed.add_field(
             name="💰 Total Value",
-            value="**$329.89** in prizes given away!",
+            value="**$345.87** in prizes given away!",
             inline=False
         )
         
-        # Add game covers and proof
-        embed.set_image(url="https://cdn.akamai.steamstatic.com/steam/apps/1238820/header.jpg")  # Battlefield 6 cover
+        # Add Discord nameplate showcase image
+        embed.set_image(url="https://a55d1a42-bb53-4b4c-a3e9-6d553aa5e9e5-00-7x4fn4gc2b9c.kirk.replit.dev/static/discord_nameplates.png")
         embed.set_thumbnail(url="https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a6918e57475a843f59f_icon_clyde_black_RGB.svg")  # Discord logo
         
         embed.add_field(
             name="📸 Proof Screenshots",
-            value="[View Giveaway Proof #1](https://i.imgur.com/proof1) • [View Giveaway Proof #2](https://i.imgur.com/proof2) • [View Giveaway Proof #3](https://i.imgur.com/proof3)",
+            value="[Discord Nameplate Giveaway Proof](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-pKef0PT) • [Gaming Giveaway Proof](https://i.imgur.com/proof2) • [Nitro Giveaway Proof](https://i.imgur.com/proof3)",
             inline=False
         )
         
