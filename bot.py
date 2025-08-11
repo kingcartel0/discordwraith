@@ -612,11 +612,11 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             profile_data = await sc_verifier.get_profile_data(handle)
             print(f"✅ Profile data retrieved: {profile_data is not None}")
 
-            # Generate SCBot-style verification code first
+            # Generate SCBot-style verification code first (shorter)
             print(f"🔐 Generating verification code...")
             import hashlib
             unique_string = f"{interaction.user.id}{handle}{random.randint(1000, 9999)}"
-            hash_part = hashlib.md5(unique_string.encode()).hexdigest()
+            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:8]  # Only use first 8 characters
             verification_code = f"SCVER-{hash_part}"
             print(f"✅ Generated code: {verification_code}")
 
@@ -1010,11 +1010,11 @@ class SCBotConfirmView(EnhancedView):
         print(f"✅ Yes button clicked by {interaction.user} for {self.rsi_handle}")
 
         try:
-            # Generate fresh verification code and show "Add to bio" step
+            # Generate fresh verification code and show "Add to bio" step (shorter)
             import hashlib
             import random
             unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
-            hash_part = hashlib.md5(unique_string.encode()).hexdigest()
+            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:8]  # Only use first 8 characters
             new_verification_code = f"SCVER-{hash_part}"
 
             print(f"🔐 Generated new verification code: {new_verification_code}")
@@ -1106,10 +1106,10 @@ class SCBotVerifyView(EnhancedView):
             if not code_found:
                 print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
 
-                # Generate a new verification code
+                # Generate a new verification code (shorter)
                 import hashlib
                 unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
-                hash_part = hashlib.md5(unique_string.encode()).hexdigest()
+                hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:8]  # Only use first 8 characters
                 new_verification_code = f"SCVER-{hash_part}"
                 self.verification_code = new_verification_code
 
@@ -1281,11 +1281,11 @@ class SCBotVerifyView(EnhancedView):
             import traceback
             traceback.print_exc()
 
-            # Generate a new verification code for retry
+            # Generate a new verification code for retry (shorter)
             import hashlib
             import random
             unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
-            hash_part = hashlib.md5(unique_string.encode()).hexdigest()
+            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:8]  # Only use first 8 characters
             new_verification_code = f"SCVER-{hash_part}"
             self.verification_code = new_verification_code
 
@@ -1304,6 +1304,8 @@ class SCBotVerifyView(EnhancedView):
                 description="Add the following text to your Star Citizen bio and click verify:",
                 color=0x2b2d31
             )
+            profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
+            profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
 
             # Add NEW verification code field
             profile_embed.add_field(
