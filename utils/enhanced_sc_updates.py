@@ -54,7 +54,8 @@ class SCShip:
     ccu_eligible: bool = True
     last_updated: datetime = None
 
-@dataclass class SCVersion:
+@dataclass
+class SCVersion:
     """Star Citizen version information"""
     environment: str  # LIVE, PTU, EPTU
     version: str
