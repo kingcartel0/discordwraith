@@ -55,6 +55,7 @@ async def send_verification_panel():
                 value="Exploration.",
                 inline=False
             )
+            embed.set_image(url="https://i.ibb.co/RkfkWBd9/correctbanner.jpg")
             
             # Send with persistent verification button
             view = SCBotVerificationView()
