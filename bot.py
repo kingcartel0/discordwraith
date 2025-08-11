@@ -37,6 +37,7 @@ from utils.crypto_gifting_views import GiftConfirmationView
 from utils.crypto_gift_drop_views import GiftDropClaimView
 
 # Animation theme commands moved to isolated lootbox bot
+from utils.animation_theme_commands import AnimationThemeCommands
 
 # Server Splash Rotator Class
 class ServerSplashRotator:
@@ -504,8 +505,19 @@ class GiveawayView(EnhancedView):
                 color=0x5865f2
             )
 
-            # Set specific Discord nameplate image using the correct image URL
-            discord_nameplate_embed.set_image(url="https://a55d1a42-bb53-4b4c-a3e9-6d553aa5e9e5-00-7x4fn4gc2b9c.kirk.replit.dev/static/discord_nameplates.png")
+            # Set specific Discord nameplate image using the correct image URL  
+            import os
+            replit_domain = os.getenv('REPLIT_DOMAINS') or os.getenv('REPLIT_DEV_DOMAIN') or os.getenv('REPLIT_URL')
+            if replit_domain:
+                if replit_domain.startswith(('http://', 'https://')):
+                    domain = replit_domain.split('://', 1)[1]
+                else:
+                    domain = replit_domain
+                nameplate_url = f"https://{domain}/static/discord_nameplates.png"
+                discord_nameplate_embed.set_image(url=nameplate_url)
+            else:
+                # Fallback to direct file URL
+                discord_nameplate_embed.set_image(url="attachment://discord_nameplates.png")
 
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
