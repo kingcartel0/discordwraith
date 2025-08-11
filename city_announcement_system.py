@@ -540,6 +540,34 @@ class VerificationAnnouncementSystem:
         except Exception as e:
             logger.error(f"❌ Error storing announcement: {e}")
 
+    async def update_existing_announcement_image(self):
+        """Update the existing announcement message with new banner image"""
+        try:
+            # Target the specific message ID provided by the user
+            target_message_id = 1404333688623206504
+            guild = self.bot.get_guild(self.guild_id)
+            if guild:
+                channel = guild.get_channel(self.channel_id)
+                if channel:
+                    try:
+                        message = await channel.fetch_message(target_message_id)
+                        
+                        # Create updated embed with new image
+                        embed = await self.create_verification_announcement()
+                        view = GiveawayView()
+                        
+                        # Edit the existing message
+                        await message.edit(embed=embed, view=view)
+                        logger.info(f"✅ Updated existing announcement image (Message ID: {target_message_id})")
+                        
+                    except discord.NotFound:
+                        logger.error(f"Message {target_message_id} not found")
+                    except Exception as e:
+                        logger.error(f"Error updating message: {e}")
+                        
+        except Exception as e:
+            logger.error(f"Error updating existing announcement: {e}")
+
     async def add_persistent_view_to_existing_message(self):
         """Add the giveaway button to existing verification announcement"""
         try:
@@ -681,6 +709,9 @@ async def run_verification_announcements():
 
             # Initialize announcement system
             announcer = VerificationAnnouncementSystem(bot)
+
+            # Update the existing message with new image first
+            await announcer.update_existing_announcement_image()
 
             # Start announcement loop
             await announcer.start_announcements()
