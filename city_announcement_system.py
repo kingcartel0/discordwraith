@@ -153,19 +153,19 @@ class GiveawayView(ui.View):
             )
 
             # Set local Discord nameplate image
-            discord_nameplate_embed.set_image(url="https://a55d1a42-bb53-4b4c-a3e9-6d553aa5e9e5-00-7x4fn4gc2b9c.kirk.replit.dev/static/discord_nameplate.png")
+            discord_nameplate_embed.set_image(url="https://a55d1a42-bb53-4b4c-a3e9-6d553aa5e9e5-00-7x4fn4gc2b9c.kirk.replit.dev/static/discord_nameplates.png")
 
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
 
             discord_nameplate_embed.add_field(
                 name="Items Details",
-                value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• 1x Mini Goku Nameplate ($5.99)\n• Premium Discord cosmetic items",
+                value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• 1x Mini Goku Nameplate ($5.99)",
                 inline=False
             )
             discord_nameplate_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-pKef0PT)",
                 inline=False
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
