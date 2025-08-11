@@ -559,7 +559,7 @@ class MainCityMonitor:
                         b64_data = base64.b64encode(map_data).decode('utf-8')
                         data_url = f"data:image/png;base64,{b64_data}"
                         
-                        # Discord has a limit on data URLs, so let's try the web URL first
+                        # Always use web URL for Discord compatibility (data URLs are too long)
                         replit_domain = os.getenv('REPLIT_DOMAINS') or os.getenv('REPLIT_DEV_DOMAIN') or os.getenv('REPLIT_URL')
                         if replit_domain:
                             # Remove any protocol and ensure https
@@ -567,16 +567,19 @@ class MainCityMonitor:
                                 domain = replit_domain.split('://', 1)[1]
                             else:
                                 domain = replit_domain
-                            map_url = f"https://{domain}/maps/{map_filename}?t={int(datetime.now().timestamp())}"
+                            # Use random parameter for aggressive cache busting to force Discord refresh
+                            import random
+                            cache_bust = f"{int(datetime.now().timestamp())}{random.randint(1000,9999)}"
+                            map_url = f"https://{domain}/maps/{map_filename}?v={cache_bust}"
                             embed.set_image(url=map_url)
                             logger.info(f"✅ Generated world map for {city['name']} ({'day' if is_daytime else 'night'}) at {map_url}")
                         else:
-                            # Fallback: Use data URL if size is reasonable (Discord limit ~8MB for embeds)
-                            if len(map_data) < 1000000:  # 1MB limit for safety
+                            # Only use data URL for very small images (under 50KB to stay under Discord URL limit)
+                            if len(map_data) < 50000:
                                 embed.set_image(url=data_url)
-                                logger.info(f"✅ Generated world map for {city['name']} ({'day' if is_daytime else 'night'}) using data URL ({len(map_data)} bytes)")
+                                logger.info(f"✅ Generated world map for {city['name']} ({'day' if is_daytime else 'night'}) using small data URL ({len(map_data)} bytes)")
                             else:
-                                logger.warning(f"❌ World map too large for data URL: {len(map_data)} bytes")
+                                logger.warning(f"❌ World map too large ({len(map_data)} bytes) and no domain available")
                     else:
                         logger.warning(f"❌ Failed to generate world map for {city['name']}")
                 except Exception as e:
