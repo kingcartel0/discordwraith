@@ -63,7 +63,7 @@ class IsolatedLootboxBot(commands.Bot):
     async def setup_slash_commands(self):
         """Setup all lootbox slash commands"""
         
-        @app_commands.command(name="lootbox", description="🎁 Open lootboxes and manage prizes")
+        @self.tree.command(name="lootbox", description="🎁 Open lootboxes and manage prizes")
         @app_commands.describe(
             action="Choose what to do with lootboxes",
             lootbox_name="Name of the lootbox to open (optional)"
@@ -84,8 +84,23 @@ class IsolatedLootboxBot(commands.Bot):
             else:
                 await interaction.response.send_message("❌ Lootbox system not initialized", ephemeral=True)
         
+        # Sync commands manually (for debugging)
+        @self.tree.command(name="sync_lootbox_commands", description="🔄 Force sync lootbox commands")
+        async def sync_commands(interaction: discord.Interaction):
+            """Force sync all lootbox commands"""
+            await interaction.response.defer(ephemeral=True)
+            try:
+                target_guild_id = 872042429472178208
+                guild = discord.Object(id=target_guild_id)
+                synced = await self.tree.sync(guild=guild)
+                await interaction.followup.send(f"✅ Force synced {len(synced)} commands to guild!", ephemeral=True)
+                logger.info(f"🔄 Force synced {len(synced)} commands to guild {target_guild_id}")
+            except Exception as e:
+                await interaction.followup.send(f"❌ Sync failed: {str(e)}", ephemeral=True)
+                logger.error(f"❌ Force sync failed: {e}")
+
         # Animation theme commands
-        @app_commands.command(name="lootbox_theme", description="🎨 Customize lootbox animation themes")
+        @self.tree.command(name="lootbox_theme", description="🎨 Customize lootbox animation themes")
         @app_commands.describe(
             action="Choose theme action",
             theme="Theme name (optional)"
@@ -103,12 +118,26 @@ class IsolatedLootboxBot(commands.Bot):
             else:
                 await interaction.response.send_message("❌ Animation theme system not initialized", ephemeral=True)
         
-        # Sync commands to Discord
+        # Sync commands to Discord - guild first, then global
+        target_guild_id = 872042429472178208
         try:
-            synced = await self.tree.sync()
-            logger.info(f"✅ Synced {len(synced)} slash commands")
+            # Clear guild-specific commands first, then sync fresh
+            guild = discord.Object(id=target_guild_id)
+            self.tree.clear_commands(guild=guild)
+            
+            # Copy global commands to guild for immediate availability
+            self.tree.copy_global_to(guild=guild)
+            synced_guild = await self.tree.sync(guild=guild)
+            logger.info(f"✅ Synced {len(synced_guild)} slash commands to guild {target_guild_id}")
+            
+            # Also sync globally for other servers
+            synced_global = await self.tree.sync()
+            logger.info(f"✅ Synced {len(synced_global)} slash commands globally")
+            
         except Exception as e:
             logger.error(f"❌ Failed to sync commands: {e}")
+            import traceback
+            traceback.print_exc()
     
     async def on_ready(self):
         """Called when bot is ready"""
