@@ -32,8 +32,8 @@ class BaseMapOverlayGenerator:
     
     def __init__(self):
         # Base map configuration
-        self.base_map_path = "attached_assets/Black World Map Wallpaper HD In Travel N_1754783424205.jpg"
-        self.fallback_map_path = "attached_assets/Black World Map Wallpaper HD In Travel N_1754783339979.jpg"
+        self.base_map_path = "assets/new_world_map.png"
+        self.fallback_map_path = "attached_assets/Black World Map Wallpaper HD In Travel N_1754783424205.jpg"
         
         # Initialize AI clients
         self.ai_clients = {}
@@ -169,22 +169,43 @@ class BaseMapOverlayGenerator:
         return None
     
     def lat_lon_to_pixel(self, lat: float, lon: float, img_width: int, img_height: int) -> Tuple[int, int]:
-        """Convert geographic coordinates to pixel coordinates with precision"""
+        """Convert geographic coordinates to pixel coordinates with precision for new map (1024x573)"""
         
-        # Standard Mercator projection with higher precision
-        # Longitude: -180 to 180 maps to 0 to width
-        x = int(round((lon + 180) * img_width / 360))
+        # For the new map (1024x573), calibrated for accurate positioning
+        # This appears to be an equirectangular projection with border padding
         
-        # Latitude: 90 to -90 maps to 0 to height (simple equirectangular)
-        y = int(round((90 - lat) * img_height / 180))
+        # Map boundaries adjustment for the new 1024x573 map
+        # Account for decorative borders and actual world map area
+        
+        # Longitude: -180 to 180 maps to approximately 15 to 1009 (accounting for border)
+        map_left_margin = 15  # pixels
+        map_right_margin = 15  # pixels
+        usable_width = img_width - map_left_margin - map_right_margin
+        x = int(round(map_left_margin + (lon + 180) * usable_width / 360))
+        
+        # Latitude: 90 to -90 maps to approximately 25 to 548 (accounting for border)
+        map_top_margin = 25  # pixels  
+        map_bottom_margin = 25  # pixels
+        usable_height = img_height - map_top_margin - map_bottom_margin
+        y = int(round(map_top_margin + (90 - lat) * usable_height / 180))
         
         # Ensure coordinates are within image bounds
         x = max(0, min(img_width - 1, x))
         y = max(0, min(img_height - 1, y))
         
-        # Debug log for Paris specifically
+        # Debug log for major cities to verify positioning
+        city_name = ""
         if abs(lat - 48.8566) < 0.001 and abs(lon - 2.3522) < 0.001:
-            logger.info(f"🗼 Paris coordinate conversion: ({lat}, {lon}) -> ({x}, {y}) on {img_width}x{img_height}")
+            city_name = "Paris"
+        elif abs(lat - 40.7128) < 0.001 and abs(lon + 74.0060) < 0.001:
+            city_name = "New York"
+        elif abs(lat - 51.5074) < 0.001 and abs(lon + 0.1278) < 0.001:
+            city_name = "London"
+        elif abs(lat - 35.6762) < 0.001 and abs(lon - 139.6503) < 0.001:
+            city_name = "Tokyo"
+        
+        if city_name:
+            logger.info(f"📍 {city_name} positioned: ({lat}, {lon}) -> pixel ({x}, {y}) scale {img_width/1024:.1f}")
         
         return x, y
     

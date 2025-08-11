@@ -7,6 +7,7 @@ const port = process.env.PORT || 5000;
 // Basic middleware
 app.use(express.json());
 app.use(express.static('public'));
+app.use('/static', express.static('static'));
 
 // Serve world maps with proper headers
 app.use('/maps', express.static('public/maps', {
