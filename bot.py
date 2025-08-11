@@ -1014,7 +1014,7 @@ class SCBotConfirmView(EnhancedView):
             import hashlib
             import random
             unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
-            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:6]  # Only use first 6 characters
+            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:5]  # Only use first 5 characters
             new_verification_code = f"SCVER-{hash_part}"
 
             print(f"🔐 Generated new verification code: {new_verification_code}")
@@ -1106,10 +1106,10 @@ class SCBotVerifyView(EnhancedView):
             if not code_found:
                 print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
 
-                # Generate a new verification code (shorter - 6 characters instead of 8)
+                # Generate a new verification code (shorter - 5 characters)
                 import hashlib
                 unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
-                hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:6]  # Only use first 6 characters
+                hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:5]  # Only use first 5 characters
                 new_verification_code = f"SCVER-{hash_part}"
                 self.verification_code = new_verification_code
 
@@ -1138,11 +1138,15 @@ class SCBotVerifyView(EnhancedView):
                     inline=False
                 )
 
-                # Create verify button view with NEW code
-                new_view = SCBotVerifyView(self.rsi_handle, new_verification_code, self.user_id)
+                # Update this view's verification code and keep the same view instance
+                self.verification_code = new_verification_code
 
-                # Edit the ORIGINAL message with both embeds and new code
-                await interaction.edit_original_response(embeds=[error_embed, profile_embed], view=new_view)
+                # Edit the current message (not create new one) and stay in same ephemeral message
+                try:
+                    await interaction.edit_original_response(embeds=[error_embed, profile_embed], view=self)
+                except:
+                    # Fallback to followup if edit fails
+                    await interaction.followup.send(embeds=[error_embed, profile_embed], view=self, ephemeral=True)
                 return
 
             print(f"✅ Verification code found in {self.rsi_handle}'s bio")
@@ -1279,11 +1283,11 @@ class SCBotVerifyView(EnhancedView):
         except Exception as e:
             print(f"SCBot verification error: {e}")
 
-            # Generate a new verification code for retry (shorter - 6 characters)
+            # Generate a new verification code for retry (shorter - 5 characters)
             import hashlib
             import random
             unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
-            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:6]  # Only use first 6 characters
+            hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:5]  # Only use first 5 characters
             new_verification_code = f"SCVER-{hash_part}"
             self.verification_code = new_verification_code
 
@@ -1312,11 +1316,15 @@ class SCBotVerifyView(EnhancedView):
                 inline=False
             )
 
-            # Create verify button view with NEW code
-            new_view = SCBotVerifyView(self.rsi_handle, new_verification_code, self.user_id)
+            # Update this view's verification code and keep the same view instance
+            self.verification_code = new_verification_code
 
-            # Edit the ORIGINAL message with both embeds and new code
-            await interaction.edit_original_response(embeds=[error_embed, profile_embed], view=new_view)
+            # Edit the current message (not create new one) and stay in same ephemeral message
+            try:
+                await interaction.edit_original_response(embeds=[error_embed, profile_embed], view=self)
+            except:
+                # Fallback to followup if edit fails
+                await interaction.followup.send(embeds=[error_embed, profile_embed], view=self, ephemeral=True)
 
     async def on_timeout(self):
         for item in self.children:
