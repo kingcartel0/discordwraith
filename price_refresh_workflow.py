@@ -213,8 +213,11 @@ class PriceRefreshWorkflow:
         
         for full_name, symbol in full_name_mapping.items():
             if f"{{{full_name}_price}}" in template:
-                symbols.append(symbol)
-                logger.info(f"🔍 Found full name symbol: {full_name} -> {symbol}")
+                if symbol in self.crypto_ids:  # Validate the mapped symbol exists
+                    symbols.append(symbol)
+                    logger.info(f"🔍 Found full name symbol: {full_name} -> {symbol}")
+                else:
+                    logger.warning(f"⚠️ Mapped symbol {symbol} not found in crypto_ids for {full_name}")
         
         # Additional pattern matching for common variations
         import re
