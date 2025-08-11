@@ -60,7 +60,7 @@ class GiveawayView(ui.View):
             )
             overview_embed.add_field(
                 name="📅 Giveaway Period",
-                value="Since <t:1722470400:D>",
+                value="Since <t:1754172800:D>",
                 inline=False
             )
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
