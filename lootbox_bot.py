@@ -79,10 +79,24 @@ class IsolatedLootboxBot(commands.Bot):
         ])
         async def lootbox_command(interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
             """Handle lootbox operations"""
-            if self.lootbox_commands:
-                await self.lootbox_commands.lootbox(interaction, action, lootbox_name)
-            else:
-                await interaction.response.send_message("❌ Lootbox system not initialized", ephemeral=True)
+            try:
+                # Immediate response to prevent timeout
+                if not interaction.response.is_done():
+                    await interaction.response.defer(ephemeral=False)
+                
+                if self.lootbox_commands:
+                    await self.lootbox_commands.lootbox(interaction, action, lootbox_name)
+                else:
+                    await interaction.followup.send("❌ Lootbox system not initialized", ephemeral=True)
+            except Exception as e:
+                logger.error(f"❌ Lootbox command error: {e}")
+                try:
+                    if not interaction.response.is_done():
+                        await interaction.response.send_message(f"❌ Error: {str(e)}", ephemeral=True)
+                    else:
+                        await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
+                except:
+                    pass
         
         # Sync commands manually (for debugging)
         @self.tree.command(name="sync_lootbox_commands", description="🔄 Force sync lootbox commands")
