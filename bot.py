@@ -1885,32 +1885,44 @@ class SCBotVerifyView(discord.ui.View):
                 await interaction.followup.send(embeds=[embed], view=view, ephemeral=True)
 
             else:
-                # Code not found - Send both embeds in same message
+                # Code not found - Generate a new verification code and edit original message
+                
+                # Generate a new shorter verification code (8 characters)
+                import hashlib
+                hash_part = hashlib.md5(f"{self.rsi_handle}_{interaction.user.id}_{datetime.now().isoformat()}".encode()).hexdigest()[:8]
+                new_verification_code = f"SCVER-{hash_part}"
+                self.verification_code = new_verification_code
+                
+                # Update the verification attempt in database with new code
+                await sc_verifier.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
+                print(f"🔐 Generated new verification code for retry: {new_verification_code}")
+                
+                # Create error embed
                 error_embed = discord.Embed(
                     description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
 
-                # Create profile embed for retry
+                # Create profile embed for retry with NEW code
                 profile_embed = discord.Embed(
                     description="Add the following text to your Star Citizen bio and click verify:",
                     color=0x2b2d31
                 )
+                profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
+                profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
 
-                # Add verification code field
+                # Add NEW verification code field
                 profile_embed.add_field(
                     name="",
-                    value=f"```{self.verification_code}```",
+                    value=f"```{new_verification_code}```",
                     inline=False
                 )
 
-                # RSI profile pictures removed per user request
+                # Create verify button view with NEW code
+                new_view = SCBotVerifyView(self.rsi_handle, new_verification_code, self.user_id)
 
-                # Create verify button view for retry
-                view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
-
-                # Send both embeds in same message (error embed above profile embed)
-                await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
+                # Edit the ORIGINAL message with both embeds and new code
+                await interaction.edit_original_response(embeds=[error_embed, profile_embed], view=new_view)
 
         except Exception as e:
             print(f"SCBot verification error: {e}")
