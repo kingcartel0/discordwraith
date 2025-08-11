@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""
+Isolated Lootbox Bot for Star Citizen Discord Server
+Handles all lootbox operations separately from the main bot
+"""
+
+import discord
+from discord.ext import commands
+from discord import app_commands
+import asyncio
+import os
+import logging
+from dotenv import load_dotenv
+from typing import Optional
+
+# Set up logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Load environment variables
+load_dotenv()
+
+# Import lootbox utilities
+from utils.lootbox_system import LootboxSystem
+from utils.lootbox_commands import LootboxCommands
+from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
+from utils.animation_theme_commands import AnimationThemeCommands
+
+class IsolatedLootboxBot(commands.Bot):
+    def __init__(self):
+        intents = discord.Intents.default()
+        intents.message_content = True
+        intents.guilds = True
+        intents.members = True
+        
+        super().__init__(
+            command_prefix='!loot',
+            intents=intents,
+            help_command=None
+        )
+        
+        # Initialize lootbox system components
+        self.lootbox_commands = None
+        self.animation_theme_commands = None
+        
+    async def setup_hook(self):
+        """Initialize bot components after login"""
+        try:
+            # Initialize lootbox commands
+            self.lootbox_commands = LootboxCommands(self)
+            self.animation_theme_commands = AnimationThemeCommands(self)
+            
+            # Add slash commands
+            await self.setup_slash_commands()
+            
+            logger.info("🎁 Isolated Lootbox Bot setup complete!")
+            
+        except Exception as e:
+            logger.error(f"❌ Error during setup: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    async def setup_slash_commands(self):
+        """Setup all lootbox slash commands"""
+        
+        @app_commands.command(name="lootbox", description="🎁 Open lootboxes and manage prizes")
+        @app_commands.describe(
+            action="Choose what to do with lootboxes",
+            lootbox_name="Name of the lootbox to open (optional)"
+        )
+        @app_commands.choices(action=[
+            app_commands.Choice(name="🎁 Open Lootbox", value="open"),
+            app_commands.Choice(name="📦 View Available", value="view_available"), 
+            app_commands.Choice(name="⚙️ Prize Management", value="manage"),
+            app_commands.Choice(name="📊 View History", value="history"),
+            app_commands.Choice(name="🎨 Prize Gallery", value="cards"),
+            app_commands.Choice(name="🚚 Prize Delivery", value="delivery"),
+            app_commands.Choice(name="📋 List All Lootboxes", value="list")
+        ])
+        async def lootbox_command(interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
+            """Handle lootbox operations"""
+            if self.lootbox_commands:
+                await self.lootbox_commands.lootbox(interaction, action, lootbox_name)
+            else:
+                await interaction.response.send_message("❌ Lootbox system not initialized", ephemeral=True)
+        
+        # Animation theme commands
+        @app_commands.command(name="lootbox_theme", description="🎨 Customize lootbox animation themes")
+        @app_commands.describe(
+            action="Choose theme action",
+            theme="Theme name (optional)"
+        )
+        @app_commands.choices(action=[
+            app_commands.Choice(name="🎨 Set Theme", value="set"),
+            app_commands.Choice(name="📋 List Themes", value="list"),
+            app_commands.Choice(name="🎯 Current Theme", value="current"),
+            app_commands.Choice(name="🔄 Reset to Default", value="reset")
+        ])
+        async def lootbox_theme_command(interaction: discord.Interaction, action: str, theme: Optional[str] = None):
+            """Handle lootbox animation theme operations"""
+            if self.animation_theme_commands:
+                await self.animation_theme_commands.handle_theme_command(interaction, action, theme)
+            else:
+                await interaction.response.send_message("❌ Animation theme system not initialized", ephemeral=True)
+        
+        # Sync commands to Discord
+        try:
+            synced = await self.tree.sync()
+            logger.info(f"✅ Synced {len(synced)} slash commands")
+        except Exception as e:
+            logger.error(f"❌ Failed to sync commands: {e}")
+    
+    async def on_ready(self):
+        """Called when bot is ready"""
+        logger.info(f'🎁 Isolated Lootbox Bot logged in as {self.user}')
+        logger.info(f'🔗 Connected to {len(self.guilds)} guilds')
+        
+        # Set bot presence
+        activity = discord.Activity(type=discord.ActivityType.playing, name="🎁 Managing Lootboxes")
+        await self.change_presence(activity=activity)
+    
+    async def on_guild_join(self, guild):
+        """Handle joining a new guild"""
+        logger.info(f"🏰 Joined guild: {guild.name} (ID: {guild.id})")
+        
+        # Sync commands to new guild
+        try:
+            await self.tree.sync(guild=guild)
+            logger.info(f"✅ Synced commands to {guild.name}")
+        except Exception as e:
+            logger.error(f"❌ Failed to sync commands to {guild.name}: {e}")
+
+# Main execution
+async def main():
+    """Main function to run the isolated lootbox bot"""
+    
+    # Get Discord token for lootbox bot
+    token = (
+        os.environ.get('LOOTBOX_BOT_TOKEN') or
+        os.environ.get('DISCORD_BOT_TOKEN') or  
+        os.environ.get('MAIN_BOT_TOKEN') or
+        os.environ.get('DISCORD_TOKEN')
+    )
+    
+    if not token:
+        logger.error("❌ No Discord token found in environment variables")
+        logger.error("   Checked: LOOTBOX_BOT_TOKEN, DISCORD_BOT_TOKEN, MAIN_BOT_TOKEN, DISCORD_TOKEN")
+        return
+    
+    # Create and run the bot
+    bot = IsolatedLootboxBot()
+    
+    try:
+        logger.info("🚀 Starting Isolated Lootbox Bot...")
+        await bot.start(token)
+    except discord.LoginFailure:
+        logger.error("❌ Invalid Discord token")
+    except Exception as e:
+        logger.error(f"❌ Error running bot: {e}")
+        import traceback
+        traceback.print_exc()
+    finally:
+        if not bot.is_closed():
+            await bot.close()
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("🛑 Bot stopped by user")
+    except Exception as e:
+        logger.error(f"❌ Fatal error: {e}")
