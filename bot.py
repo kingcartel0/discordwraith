@@ -36,8 +36,7 @@ from utils.crypto_wallet_views import WalletDashboardView
 from utils.crypto_gifting_views import GiftConfirmationView
 from utils.crypto_gift_drop_views import GiftDropClaimView
 
-# Import animation theme commands
-from utils.animation_theme_commands import AnimationThemeCommands
+# Animation theme commands moved to isolated lootbox bot
 
 # Server Splash Rotator Class
 class ServerSplashRotator:
@@ -2422,39 +2421,9 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
         print(f"❌ Unverify error: {e}")
         await interaction.followup.send("❌ Error removing verification. Please try again.", ephemeral=True)
 
-# Animation theme system
-@bot.tree.command(name="add-animation-theme", description="🎨 Add custom animation theme")
-@app_commands.describe(
-    theme_name="Name of the theme",
-    background_image="URL to background image",
-    overlay_opacity="Overlay opacity (0.0-1.0)"
-)
-async def add_animation_theme_cmd(interaction: discord.Interaction, theme_name: str, background_image: str, overlay_opacity: float = 0.7):
-    """Add custom animation theme"""
-    try:
-        await theme_commands.add_animation_theme_command(interaction, theme_name, background_image, overlay_opacity)
-    except Exception as e:
-        print(f"Add theme error: {e}")
-        if not interaction.response.is_done():
-            await interaction.response.send_message("❌ Theme system error. Please try again.", ephemeral=True)
-        else:
-            await interaction.followup.send("❌ Theme system error. Please try again.", ephemeral=True)
+# Animation theme commands moved to isolated lootbox bot
 
-# View animation themes command
-@bot.tree.command(name="view-animation-themes", description="🎨 View available animation themes")
-async def view_animation_themes_cmd(interaction: discord.Interaction):
-    """View available animation themes"""
-    try:
-        # Call the method from the AnimationThemeCommands class
-        await theme_commands.view_animation_themes(interaction)
-    except Exception as e:
-        print(f"View theme error: {e}")
-        import traceback
-        traceback.print_exc()
-        if not interaction.response.is_done():
-            await interaction.response.send_message("❌ Theme system error. Please try again.", ephemeral=True)
-        else:
-            await interaction.followup.send("❌ Theme system error. Please try again.", ephemeral=True)
+
 
 # Crawl animation themes command
 @bot.tree.command(name="crawl", description="🔍 Crawl Discord channels for animation themes")
