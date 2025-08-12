@@ -243,6 +243,14 @@ class LootboxOpenView(discord.ui.View):
             result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {self.currency_config.get_currency_name(interaction.guild_id)}")
 
             await message.edit(embed=result_embed)
+            
+            # Send DM to user with their prize details
+            try:
+                print(f"DEBUG: Sending DM to user {self.user.id} with prize details")
+                await self.send_prize_dm(self.user, prize, result)
+            except Exception as dm_error:
+                print(f"DEBUG: Failed to send prize DM: {dm_error}")
+                # Don't let DM failure break the main flow
 
         except Exception as e:
             print(f"DEBUG: Error in show_immediate_result: {e}")
@@ -505,6 +513,14 @@ class LootboxOpenView(discord.ui.View):
                 print(f"DEBUG: CRITICAL - Winner display failed with all methods!")
             else:
                 print(f"DEBUG: Winner display successfully shown!")
+                
+                # Send DM to user with their prize details
+                try:
+                    print(f"DEBUG: Sending DM to user {self.user.id} with prize details")
+                    await self.send_prize_dm(self.user, prize, result)
+                except Exception as dm_error:
+                    print(f"DEBUG: Failed to send prize DM: {dm_error}")
+                    # Don't let DM failure break the main flow
 
             print(f"DEBUG: show_animated_result completed successfully")
 
@@ -516,6 +532,89 @@ class LootboxOpenView(discord.ui.View):
                 color=0xFF0000
             )
             await message.edit(embed=error_embed)
+
+    async def send_prize_dm(self, user: discord.Member, prize: dict, result: dict):
+        """Send a direct message to the user with their prize details"""
+        try:
+            # Get user's DM channel
+            dm_channel = user.dm_channel
+            if dm_channel is None:
+                dm_channel = await user.create_dm()
+            
+            # Get rarity information
+            rarity = self.lootbox_system.rarities.get(prize['rarity'], self.lootbox_system.rarities['common'])
+            
+            # Create DM embed with prize details
+            dm_embed = discord.Embed(
+                title="🎁 Lootbox Prize Won!",
+                description=f"Congratulations! You won **{prize['name']}** from **{result['lootbox_name']}**!",
+                color=rarity['color']
+            )
+            
+            dm_embed.add_field(
+                name="Prize Details",
+                value=f"**Name:** {prize['name']}\n**Rarity:** {rarity['name']} ({rarity['chance']}% chance)\n**Description:** {prize['description']}",
+                inline=False
+            )
+            
+            # Add specific prize information based on type
+            if prize['prize_type'] == 'currency':
+                prize_value = prize['prize_value']
+                currency_name = self.currency_config.get_currency_name(user.guild.id) if hasattr(user, 'guild') and user.guild else "Currency"
+                
+                if isinstance(prize_value, dict) and 'amount' in prize_value:
+                    amount = prize_value['amount']
+                else:
+                    amount = 10.0
+                    
+                dm_embed.add_field(
+                    name="💰 Currency Awarded",
+                    value=f"You received **${amount:.2f} {currency_name}**!",
+                    inline=True
+                )
+                
+            elif prize['prize_type'] == 'role':
+                prize_value = prize['prize_value']
+                dm_embed.add_field(
+                    name="🎭 Role Awarded", 
+                    value=f"You received the role: **{prize_value.get('role_name', 'Unknown Role')}**!",
+                    inline=True
+                )
+                
+            elif prize['prize_type'] == 'item':
+                prize_value = prize['prize_value']
+                dm_embed.add_field(
+                    name="📦 Item Awarded",
+                    value=f"You received: **{prize_value.get('item_name', 'Unknown Item')}**!",
+                    inline=True
+                )
+                
+            elif prize['prize_type'] == 'nothing':
+                dm_embed.add_field(
+                    name="Better Luck Next Time",
+                    value="You received nothing this time, but keep trying!",
+                    inline=False
+                )
+            
+            # Add remaining opens info
+            if 'remaining_opens' in result and result['remaining_opens'] >= 0:
+                dm_embed.add_field(
+                    name="Daily Limit",
+                    value=f"Remaining opens today: **{result['remaining_opens']}**",
+                    inline=True
+                )
+            
+            dm_embed.set_footer(text="Thank you for using the lootbox system!")
+            
+            # Send the DM
+            await dm_channel.send(embed=dm_embed)
+            print(f"DEBUG: Successfully sent prize DM to user {user.id}")
+            
+        except discord.Forbidden:
+            print(f"DEBUG: Cannot send DM to user {user.id} - DMs are disabled")
+        except Exception as e:
+            print(f"DEBUG: Error sending prize DM: {e}")
+            raise
     async def show_spinning_animation(self, interaction: discord.Interaction, 
                                     final_prize: dict, all_prizes: List[dict]):
         """Show the spinning animation with multiple frames"""
