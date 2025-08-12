@@ -1268,7 +1268,7 @@ class LootboxSystem:
                      fill=border_color, width=3)
 
         # Enhanced winning card indicator - show indicator for the actual winning prize ON TOP
-        if progress > 0.30 and winning_prize:  # Show indicator VERY early when slowing down
+        if progress > 0.20 and winning_prize:  # Show indicator VERY early when slowing down
             print(f"DEBUG: ANIMATION FRAME - Looking for winning prize with ID: {winning_prize.get('id')} at progress {progress}")
             # Find the winning prize in the items list
             winning_prize_id = winning_prize.get('id')
@@ -1292,7 +1292,7 @@ class LootboxSystem:
                 # ALWAYS show indicator during pause phase (progress = 1.0) regardless of distance
                 # Also show if card is reasonably close to center during deceleration
                 # SIMPLIFIED: Show indicator much more aggressively
-                should_show_indicator = (progress >= 1.0) or (progress > 0.85) or (progress > 0.70 and distance_from_center < 1000) or (progress > 0.50 and distance_from_center < 500)
+                should_show_indicator = (progress >= 1.0) or (progress > 0.75) or (progress > 0.60 and distance_from_center < 1000) or (progress > 0.40 and distance_from_center < 500)
                 print(f"DEBUG: Should show indicator: {should_show_indicator} (progress={progress}, distance={distance_from_center})")
 
                 if should_show_indicator:
@@ -1333,7 +1333,7 @@ class LootboxSystem:
                     # Draw prominent "WINNER!" banner - show when animation is nearly complete or stopped
                     # Updated logic: show during final phase when card is centered or when animation is paused
                     # Made more aggressive to ensure WINNER text always appears in final frames
-                    if (progress >= 0.85 and distance_from_center < 150) or (progress >= 0.95) or (progress >= 1.0):  # Final phase OR completely stopped
+                    if (progress >= 0.80 and distance_from_center < 200) or (progress >= 0.90) or (progress >= 1.0):  # Final phase OR completely stopped
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress} (center card)")
                         banner_height = 30  # Taller banner
                         banner_y = card_y - banner_height - 8

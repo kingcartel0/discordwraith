@@ -157,6 +157,12 @@ Sophisticated Discord membership application filtering that automatically denies
   - **MAJOR FIX (August 12, 2025)**: Removed duplicate `create_animated_gif` method causing inconsistent animations
   - Eliminated first implementation (simple 200ms timing) that lacked proper WINNER banner display timing
   - Kept only advanced implementation with variable frame timing and 3-second pause for consistent WINNER text display
+  - **ENHANCED WINNER BANNER (August 12, 2025)**: Made WINNER text display more aggressive and reliable
+  - Reduced progress threshold from 0.85 to 0.80 with increased distance tolerance (200px from center)
+  - Added earlier indicator activation starting at progress 0.20 instead of 0.30
+  - **REAL MONEY PRIZE ADJUSTMENT (August 12, 2025)**: Reduced all real money prize drop rates by 90%
+  - Steam Gift Cards, PlayStation Cards, Bitcoin, consoles, and other cash prizes now 10x harder to obtain
+  - Updated database with new drop rates: Steam Deck (0.0000%), Bitcoin 0.1 BTC (0.0000%), gift cards (0.0002-0.002%)
 - ✅ **RESOLVED: Visual bleeding in winner display borders (Final Fix - August 12, 2025)**
   - Fixed border bleeding around rounded card corners in both animation cards and winner display screenshots
   - Applied proper margin calculations (`border_margin = border_width // 2 + 2`) to all border drawing locations
