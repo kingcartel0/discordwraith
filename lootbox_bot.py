@@ -113,6 +113,80 @@ class IsolatedLootboxBot(commands.Bot):
                 await interaction.followup.send(f"❌ Sync failed: {str(e)}", ephemeral=True)
                 logger.error(f"❌ Force sync failed: {e}")
 
+        # Bot Manager: Reset Daily Limits Command
+        @self.tree.command(name="reset_daily_limits", description="🔄 Bot Manager: Reset user's daily lootbox limits")
+        @app_commands.describe(
+            user="User to reset daily limits for",
+            lootbox_name="Specific lootbox to reset (optional - leave empty to reset all)"
+        )
+        async def reset_daily_limits(interaction: discord.Interaction, user: discord.Member, lootbox_name: Optional[str] = None):
+            """Reset a user's daily lootbox limits (Bot Managers only)"""
+            # Check if user has administrator permissions or specific bot manager role
+            member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
+            if not member or not (member.guild_permissions.administrator or member.guild_permissions.manage_roles):
+                await interaction.response.send_message("❌ Administrator or Manage Roles permissions required.", ephemeral=True)
+                return
+
+            if not interaction.guild:
+                await interaction.response.send_message("❌ This command can only be used in a server.", ephemeral=True)
+                return
+
+            await interaction.response.defer()
+
+            try:
+                from utils.lootbox_system import LootboxSystem
+                lootbox_system = LootboxSystem(self)
+                
+                lootbox_id = None
+                if lootbox_name:
+                    # Find specific lootbox by name
+                    lootboxes = await lootbox_system.get_guild_lootboxes(interaction.guild.id)
+                    matching_lootbox = None
+                    for lootbox in lootboxes:
+                        if lootbox['name'].lower() == lootbox_name.lower():
+                            matching_lootbox = lootbox
+                            break
+                    
+                    if not matching_lootbox:
+                        await interaction.followup.send(f"❌ Lootbox '{lootbox_name}' not found.", ephemeral=True)
+                        return
+                    
+                    lootbox_id = matching_lootbox['id']
+
+                # Reset the daily limits
+                success = await lootbox_system.reset_daily_limit(user.id, interaction.guild.id, lootbox_id)
+                
+                if success:
+                    if lootbox_id:
+                        embed = discord.Embed(
+                            title="✅ Daily Limit Reset",
+                            description=f"Successfully reset daily limit for {user.mention} on lootbox **{lootbox_name}**",
+                            color=0x00ff00
+                        )
+                    else:
+                        embed = discord.Embed(
+                            title="✅ All Daily Limits Reset",
+                            description=f"Successfully reset all daily lootbox limits for {user.mention}",
+                            color=0x00ff00
+                        )
+                    embed.add_field(
+                        name="Reset By",
+                        value=interaction.user.mention,
+                        inline=True
+                    )
+                    embed.add_field(
+                        name="Guild",
+                        value=interaction.guild.name,
+                        inline=True
+                    )
+                    await interaction.followup.send(embed=embed)
+                else:
+                    await interaction.followup.send("❌ Failed to reset daily limits. Please try again.", ephemeral=True)
+
+            except Exception as e:
+                logger.error(f"Reset daily limits error: {e}")
+                await interaction.followup.send("❌ Error resetting daily limits. Please try again.", ephemeral=True)
+
         # Animation theme commands
         @self.tree.command(name="lootbox_theme", description="🎨 Customize lootbox animation themes")
         @app_commands.describe(
