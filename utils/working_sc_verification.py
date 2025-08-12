@@ -447,8 +447,12 @@ class VerificationDatabase:
     def store_verification(self, user_id: int, handle: str, verification_code: str) -> bool:
         """Store verification attempt in database"""
         try:
+            # Use fresh connection to avoid cursor closed errors
+            conn = psycopg2.connect(self.db_url)
+            cursor = conn.cursor()
+            
             # Store verification attempt
-            self.cursor.execute("""
+            cursor.execute("""
                 INSERT INTO sc_verifications (user_id, rsi_handle, verification_code)
                 VALUES (%s, %s, %s)
                 ON CONFLICT (user_id)
@@ -460,7 +464,9 @@ class VerificationDatabase:
                     verified_at = NULL
             """, (user_id, handle, verification_code))
 
-            self.conn.commit()
+            conn.commit()
+            cursor.close()
+            conn.close()
             return True
 
         except Exception as e:

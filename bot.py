@@ -2068,8 +2068,39 @@ class SCBotVerifyView(discord.ui.View):
             print(f"🔍 Verification code found in profile: {code_found}")
 
             if code_found:
-                # Get RSI profile data for confirmation
+                # Get RSI profile data for confirmation (preserve API badge data)
                 profile_data = await sc_verifier.get_profile_data(self.rsi_handle)
+                
+                # CRITICAL FIX: Get API data directly to preserve badge information
+                # The HTML scraping in get_profile_data doesn't include badge data
+                try:
+                    import aiohttp
+                    import json
+                    
+                    # Use the same API call that works during verification
+                    api_url = f"https://api.starcitizen-api.com/{self.rsi_handle}"
+                    
+                    async with aiohttp.ClientSession() as api_session:
+                        async with api_session.get(api_url) as api_response:
+                            if api_response.status == 200:
+                                api_data = await api_response.json()
+                                if api_data and api_data.get('success') and 'data' in api_data:
+                                    data_section = api_data['data']
+                                    if 'profile' in data_section and 'badge' in data_section['profile']:
+                                        profile_data['badge'] = data_section['profile']['badge']
+                                        print(f"🔍 Preserved API badge data: {data_section['profile']['badge']}")
+                                    else:
+                                        print(f"⚠️ No badge found in API response")
+                            else:
+                                print(f"⚠️ API request failed with status: {api_response.status}")
+                except Exception as e:
+                    print(f"⚠️ Could not fetch API badge data: {e}")
+                    # Remove the problematic 'title' and 'display_title' fields that contain "Profile"
+                    if profile_data:
+                        if 'title' in profile_data and profile_data['title'] == 'Profile':
+                            del profile_data['title']
+                        if 'display_title' in profile_data and profile_data['display_title'] == 'Profile':
+                            del profile_data['display_title']
 
                 # Create SCBot-style confirmation embed
                 embed = discord.Embed(
