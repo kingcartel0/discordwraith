@@ -53,67 +53,46 @@ class ServerSplashRotator:
         self.rotation_task = None
         self.current_image_index = 0
 
-        # Splash background images provided
-        self.splash_images = [
-            {
-                'url': 'https://i.ibb.co/pV54pLW/0crabrawq.jpg',
-                'title': 'Crab Raw Background 1',
-                'description': 'First crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/93wY5qMk/0crabrawq2.jpg',
-                'title': 'Crab Raw Background 2',
-                'description': 'Second crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/LDK3Wf6w/0crabrawq3.jpg',
-                'title': 'Crab Raw Background 3',
-                'description': 'Third crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/ZpDnJCqJ/0crabrawq4.jpg',
-                'title': 'Crab Raw Background 4',
-                'description': 'Fourth crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/0RbgX3HX/0crabrawq4.jpg',
-                'title': 'Crab Raw Background 5',
-                'description': 'Fifth crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/VYk2LSHJ/0crabrawq5.jpg',
-                'title': 'Crab Raw Background 6',
-                'description': 'Sixth crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/PsTjmjwY/0crabrawq6.jpg',
-                'title': 'Crab Raw Background 7',
-                'description': 'Seventh crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/kpXPT2J/0crabrawq7.jpg',
-                'title': 'Crab Raw Background 8',
-                'description': 'Eighth crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/1fCh003C/0crabrawq8.jpg',
-                'title': 'Crab Raw Background 9',
-                'description': 'Ninth crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/MyWZCqL5/0crabrawq9.jpg',
-                'title': 'Crab Raw Background 10',
-                'description': 'Tenth crab raw splash background'
-            },
-            {
-                'url': 'https://i.ibb.co/KcrN20L3/0crabrawq10.jpg',
-                'title': 'Crab Raw Background 11',
-                'description': 'Eleventh crab raw splash background'
-            }
-        ]
+        # Load splash images from attached_assets folder
+        self.splash_images = []
+        self.load_local_splash_images()
 
         # Initialize database
         self.init_database()
+
+    def load_local_splash_images(self):
+        """Load splash images from attached_assets folder"""
+        import os
+        import glob
+        
+        splash_folder = './attached_assets'
+        if not os.path.exists(splash_folder):
+            logger.warning(f"⚠️ Splash folder not found: {splash_folder}")
+            return
+            
+        # Look for image files
+        image_patterns = ['*.jpg', '*.jpeg', '*.png']
+        image_files = []
+        
+        for pattern in image_patterns:
+            image_files.extend(glob.glob(os.path.join(splash_folder, pattern)))
+            
+        if not image_files:
+            logger.warning(f"⚠️ No splash images found in {splash_folder}")
+            return
+            
+        # Sort files for consistent order
+        image_files.sort()
+        
+        for i, image_path in enumerate(image_files, 1):
+            filename = os.path.basename(image_path)
+            self.splash_images.append({
+                'path': image_path,
+                'title': f'CARTEL Splash Background {i}',
+                'description': f'Splash background {i} from {filename}'
+            })
+            
+        logger.info(f"📸 Loaded {len(self.splash_images)} local splash images")
 
     def init_database(self):
         """Initialize splash rotation tracking table"""
@@ -143,36 +122,28 @@ class ServerSplashRotator:
         except Exception as e:
             logger.error(f"❌ Error initializing splash rotation database: {e}")
 
-    async def download_image(self, image_url: str) -> Optional[bytes]:
-        """Download image content from URL with retry logic"""
-        max_retries = 3
-        retry_delay = 5  # seconds
-
-        for attempt in range(max_retries):
-            try:
-                async with aiohttp.ClientSession() as session:
-                    async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=30)) as response:
-                        if response.status == 200:
-                            content = await response.read()
-                            # Discord has a 10MB limit for splash images
-                            if len(content) > 10 * 1024 * 1024:
-                                logger.warning(f"⚠️ Image too large: {len(content)} bytes")
-                                return None
-                            logger.info(f"✅ Downloaded image: {len(content)} bytes")
-                            return content
-                        elif response.status == 429:
-                            logger.warning(f"⚠️ Rate limited, retrying in {retry_delay}s (attempt {attempt + 1}/{max_retries})")
-                            if attempt < max_retries - 1:
-                                await asyncio.sleep(retry_delay)
-                                continue
-                        else:
-                            logger.error(f"❌ Failed to download image: HTTP {response.status}")
-            except Exception as e:
-                logger.error(f"❌ Error downloading image (attempt {attempt + 1}): {e}")
-                if attempt < max_retries - 1:
-                    await asyncio.sleep(retry_delay)
-
-        return None
+    async def load_local_image(self, image_path: str) -> Optional[bytes]:
+        """Load image content from local file"""
+        try:
+            import os
+            if not os.path.exists(image_path):
+                logger.error(f"❌ Image file not found: {image_path}")
+                return None
+                
+            with open(image_path, 'rb') as f:
+                content = f.read()
+                
+            # Discord has a 10MB limit for splash images
+            if len(content) > 10 * 1024 * 1024:
+                logger.warning(f"⚠️ Image too large: {len(content)} bytes")
+                return None
+                
+            logger.info(f"✅ Loaded local image: {len(content)} bytes from {image_path}")
+            return content
+            
+        except Exception as e:
+            logger.error(f"❌ Error loading local image {image_path}: {e}")
+            return None
 
     async def update_server_splash(self, image_data: bytes, image_title: str) -> bool:
         """Update Discord server splash image"""
@@ -308,10 +279,10 @@ class ServerSplashRotator:
 
             logger.info(f"🔄 Rotating splash: {old_image} → {next_image['title']}")
 
-            # Download and set new splash
-            image_data = await self.download_image(next_image['url'])
+            # Load local splash image
+            image_data = await self.load_local_image(next_image['path'])
             if not image_data:
-                logger.error(f"❌ Failed to download image: {next_image['url']}")
+                logger.error(f"❌ Failed to load image: {next_image['path']}")
                 return
 
             # Update server splash
@@ -333,6 +304,16 @@ class ServerSplashRotator:
         except Exception as e:
             logger.error(f"❌ Error in splash rotation: {e}")
             await asyncio.sleep(60)  # Wait 1 minute before retrying
+
+    async def force_rotation(self):
+        """Force an immediate splash rotation for testing"""
+        if len(self.splash_images) == 0:
+            logger.warning("⚠️ No splash images available for rotation")
+            return False
+            
+        logger.info("🚀 Forcing immediate splash rotation...")
+        await self.perform_rotation()
+        return True
 
     async def start_rotation_system(self):
         """Start the splash rotation system"""
