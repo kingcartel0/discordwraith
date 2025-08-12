@@ -585,7 +585,7 @@ class PrizeCardGenerator:
 
         # Generate AI artwork background if enabled and available
         ai_artwork = None
-        if use_ai_art and ai_art_generator.is_available():
+        if use_ai_art and ai_art_generator.is_available:
             try:
                 ai_artwork = await ai_art_generator.generate_prize_artwork(
                     prize_name, description, rarity, game
