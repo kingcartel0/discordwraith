@@ -1988,7 +1988,8 @@ class ProfileConfirmationView(EnhancedView):
                                         new_nickname = nickname_format.format(
                                             rsi_handle=self.handle,
                                             username=interaction.user.display_name,
-                                            title=""
+                                            title="",
+                                            display_title=""
                                         )
                                         
                                         if interaction.guild.me.guild_permissions.manage_nicknames:
@@ -2167,7 +2168,8 @@ class SCBotVerifyView(discord.ui.View):
                                 new_nickname = nickname_format.format(
                                     rsi_handle=self.rsi_handle,
                                     username=interaction.user.display_name,
-                                    title=display_title
+                                    title=display_title,
+                                    display_title=display_title
                                 )
                                 
                                 # Apply nickname if bot has permissions
