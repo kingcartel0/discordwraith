@@ -33,7 +33,7 @@ Handles all main Discord interactions and features, including Star Citizen RSI p
 An administrative interface for bot configuration and monitoring, featuring Discord OAuth2 authentication, real-time bot status, and a responsive UI with security measures.
 
 #### 3. Verification Engine
-A rebuilt Star Citizen verification system (`utils/working_sc_verification.py`) with reliable RSI handle validation, profile scraping, and verification code confirmation.
+A rebuilt Star Citizen verification system (`utils/working_sc_verification.py`) with reliable RSI handle validation, profile scraping, verification code confirmation, and RSI display title extraction. The system automatically sets Discord nicknames to `{rsi_handle} | {display_title}` format when display titles are available (e.g., "dreadxvii | Bounty Hunter"), falling back to just the RSI handle when no display title is found.
 
 #### 4. Database Management
 Supports multi-database environments (PostgreSQL and SQLite) with automated migration capabilities and audit trails, ensuring data integrity and scalability.

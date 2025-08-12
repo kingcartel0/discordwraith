@@ -1273,13 +1273,35 @@ class SCBotVerifyView(EnhancedView):
                     if nickname_settings and nickname_settings.get('enabled'):
                         # Use format from settings
                         nickname_format = nickname_settings.get('format', '{rsi_handle}')
-                        new_nickname = nickname_format.format(
-                            username=member.display_name,
-                            rsi_handle=self.rsi_handle
-                        )
+                        
+                        # Get display title if available from profile data
+                        display_title = None
+                        if profile_data and (profile_data.get('display_title') or profile_data.get('title')):
+                            display_title = profile_data.get('display_title') or profile_data.get('title')
+                        
+                        # Format nickname with display title support
+                        if display_title and '{display_title}' in nickname_format:
+                            new_nickname = nickname_format.format(
+                                username=member.display_name,
+                                rsi_handle=self.rsi_handle,
+                                display_title=display_title
+                            )
+                        else:
+                            new_nickname = nickname_format.format(
+                                username=member.display_name,
+                                rsi_handle=self.rsi_handle
+                            )
                     else:
-                        # Default to just RSI handle
-                        new_nickname = self.rsi_handle
+                        # Check if we should use display title format by default for SCbot Panel
+                        display_title = None
+                        if profile_data and (profile_data.get('display_title') or profile_data.get('title')):
+                            display_title = profile_data.get('display_title') or profile_data.get('title')
+                        
+                        # Default format: {rsi_handle} | {display_title} if display title exists, otherwise just {rsi_handle}
+                        if display_title:
+                            new_nickname = f"{self.rsi_handle} | {display_title}"
+                        else:
+                            new_nickname = self.rsi_handle
 
                     if member.nick != new_nickname:
                         await member.edit(nick=new_nickname, reason=f"Star Citizen verification: {self.rsi_handle}")
@@ -1292,9 +1314,13 @@ class SCBotVerifyView(EnhancedView):
                 except Exception as e:
                     print(f"❌ Error setting nickname: {e}")
 
-            # Step 5: Store successful verification
-            verification_db.complete_verification(interaction.user.id, self.rsi_handle)
-            print(f"✅ Stored verification completion in database")
+            # Step 5: Store successful verification with display title
+            display_title = None
+            if profile_data and (profile_data.get('display_title') or profile_data.get('title')):
+                display_title = profile_data.get('display_title') or profile_data.get('title')
+            
+            verification_db.complete_verification(interaction.user.id, self.rsi_handle, display_title)
+            print(f"✅ Stored verification completion in database with display title: {display_title}")
 
             # Success embed (compact and ephemeral)
             embed = discord.Embed(

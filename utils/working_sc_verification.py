@@ -261,22 +261,40 @@ class WorkingSCVerifier:
 
                 # Extract Rank/Title/Role information - comprehensive patterns for RSI website
                 title_patterns = [
-                    # Common RSI profile title patterns
+                    # Enhanced RSI profile title patterns - looking for display titles in various contexts
                     r'<span[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</span>',
-                    r'<div[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</div>',
+                    r'<div[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</div>', 
                     r'<p[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</p>',
-                    r'Title[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
-                    r'Rank[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
-                    r'Role[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
-                    r'Position[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
-                    r'Occupation[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
-                    # Star Citizen specific titles
-                    r'(Bounty Hunter|Merchant|Explorer|Pilot|Captain|Commander|Admiral|Lieutenant|Sergeant|Corporal|Private|Citizen|Freelancer|Smuggler|Pirate|Trader|Miner|Engineer|Medic|Security|Fighter|Scout)',
+                    
+                    # RSI citizen profile specific patterns
+                    r'<span[^>]*class="[^"]*label[^"]*"[^>]*>Title</span>.*?<span[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</span>',
+                    r'<span[^>]*class="[^"]*label[^"]*"[^>]*>Display Title</span>.*?<span[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</span>',
+                    r'Title[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
+                    r'Display\s*Title[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
+                    
+                    # More generic value patterns
+                    r'<strong[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z\s]+)</strong>',
+                    r'<span[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z\s]{3,30})</span>',
+                    
+                    # Organization and role patterns  
+                    r'Rank[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
+                    r'Role[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
+                    r'Position[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
+                    r'Occupation[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
+                    
+                    # Star Citizen specific titles and roles (comprehensive list)
+                    r'(Bounty Hunter|Merchant|Explorer|Pilot|Captain|Commander|Admiral|Lieutenant|Sergeant|Corporal|Private|Citizen|Freelancer|Smuggler|Pirate|Trader|Miner|Engineer|Medic|Security|Fighter|Scout|Developer|Gunner|Navigator|Mechanic|Diplomat|Operative|Specialist|Researcher|Salvage|Transport|Courier|Racer)',
+                    
                     # Organization rank patterns
                     r'<span[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</span>',
                     r'<div[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</div>',
                     r'Org\s*Rank[:\s]*<[^>]*>([^<]+)',
                     r'Organization\s*Rank[:\s]*<[^>]*>([^<]+)',
+                    
+                    # Broader patterns for catching custom titles
+                    r'<dt[^>]*>[Tt]itle</dt>\s*<dd[^>]*>([^<]+)</dd>',
+                    r'<dt[^>]*>[Rr]ole</dt>\s*<dd[^>]*>([^<]+)</dd>',
+                    r'<dt[^>]*>[Pp]osition</dt>\s*<dd[^>]*>([^<]+)</dd>',
                 ]
                 
                 for pattern in title_patterns:
@@ -443,11 +461,15 @@ class VerificationDatabase:
             logger.error(f"Error storing verification: {e}")
             return False
 
-    def complete_verification(self, user_id: int, handle: Optional[str] = None) -> bool: # Added optional handle parameter
+    def complete_verification(self, user_id: int, handle: Optional[str] = None, display_title: Optional[str] = None) -> bool: # Added optional handle and display_title parameters
         """Mark verification as completed"""
         try:
-            query = "UPDATE sc_verifications SET verified = TRUE, verified_at = NOW() WHERE user_id = %s"
-            params = [user_id]
+            if display_title:
+                query = "UPDATE sc_verifications SET verified = TRUE, verified_at = NOW(), display_title = %s WHERE user_id = %s"
+                params = [display_title, user_id]
+            else:
+                query = "UPDATE sc_verifications SET verified = TRUE, verified_at = NOW() WHERE user_id = %s"
+                params = [user_id]
 
             if handle:
                 query += " AND rsi_handle = %s"
@@ -506,7 +528,7 @@ class VerificationDatabase:
         """Get verification data for user"""
         try:
             self.cursor.execute("""
-                SELECT rsi_handle, verification_code, created_at, verified, verified_at
+                SELECT rsi_handle, verification_code, created_at, verified, verified_at, display_title
                 FROM sc_verifications 
                 WHERE user_id = %s
             """, (user_id,))
@@ -519,13 +541,66 @@ class VerificationDatabase:
                     'verification_code': result[1],
                     'created_at': result[2],
                     'verified': result[3],
-                    'verified_at': result[4]
+                    'verified_at': result[4],
+                    'display_title': result[5] if len(result) > 5 else None
                 }
             return None
 
         except Exception as e:
             logger.error(f"Error getting verification: {e}")
             return None
+
+    def refresh_user_display_title(self, user_id: int) -> bool:
+        """Refresh display title for a verified user by fetching fresh profile data"""
+        try:
+            # Get current verification
+            verification = self.get_verification(user_id)
+            if not verification or not verification.get('verified'):
+                return False
+
+            rsi_handle = verification.get('rsi_handle')
+            if not rsi_handle:
+                return False
+
+            # Create verifier instance to get fresh profile data
+            import asyncio
+            verifier = WorkingSCVerifier()
+            
+            async def get_fresh_title():
+                try:
+                    profile_data = await verifier.get_profile_data(rsi_handle)
+                    if profile_data and (profile_data.get('display_title') or profile_data.get('title')):
+                        return profile_data.get('display_title') or profile_data.get('title')
+                finally:
+                    await verifier.close()
+                return None
+
+            # Run async function
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                # If event loop is already running, create a new task
+                import concurrent.futures
+                with concurrent.futures.ThreadPoolExecutor() as executor:
+                    future = executor.submit(asyncio.run, get_fresh_title())
+                    fresh_title = future.result()
+            else:
+                fresh_title = asyncio.run(get_fresh_title())
+
+            if fresh_title:
+                # Update the display title in database
+                self.cursor.execute("""
+                    UPDATE sc_verifications 
+                    SET display_title = %s 
+                    WHERE user_id = %s
+                """, (fresh_title, user_id))
+                self.conn.commit()
+                return True
+
+            return False
+
+        except Exception as e:
+            logger.error(f"Error refreshing display title for user {user_id}: {e}")
+            return False
 
     def set_guild_organization(self, guild_id: int, organization: str, role_id: Optional[int] = None) -> bool:
         """Set organization for guild"""
