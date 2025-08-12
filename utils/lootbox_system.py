@@ -715,31 +715,30 @@ class LootboxSystem:
                 opens_today = result[0]
             else:
                 opens_today = 0
-                # Insert new record or update existing one with different date
+                # Insert new record with proper upsert logic
                 try:
-                    cursor.execute('''
-                        INSERT INTO lootbox_daily_limits 
-                        (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
-                        VALUES (%s, %s, %s, %s, CURRENT_DATE)
-                        ON CONFLICT (user_id, guild_id, lootbox_id)
-                        DO UPDATE SET opens_today = 0, last_reset_date = CURRENT_DATE
-                    ''', (user_id, guild_id, lootbox_id, opens_today))
-                except psycopg2.Error as db_error:
-                    print(f"DEBUG: Database error in check_daily_limit insert: {db_error}")
-                    # Try alternative approach
+                    # First try to update existing record
                     cursor.execute('''
                         UPDATE lootbox_daily_limits 
                         SET opens_today = 0, last_reset_date = CURRENT_DATE
                         WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
                     ''', (user_id, guild_id, lootbox_id))
                     
-                    # If no rows affected, insert new record
+                    # If no rows were updated, insert a new record
                     if cursor.rowcount == 0:
                         cursor.execute('''
                             INSERT INTO lootbox_daily_limits 
                             (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
                             VALUES (%s, %s, %s, %s, CURRENT_DATE)
                         ''', (user_id, guild_id, lootbox_id, opens_today))
+                        print(f"DEBUG: Created new daily limit record for user {user_id}, lootbox {lootbox_id}")
+                    else:
+                        print(f"DEBUG: Reset existing daily limit record for user {user_id}, lootbox {lootbox_id}")
+                        
+                except psycopg2.Error as db_error:
+                    print(f"DEBUG: Database error in check_daily_limit: {db_error}")
+                    # If there's still an error, just proceed with default values
+                    pass
 
             return opens_today if opens_today is not None else 0, max_opens if max_opens is not None else 10
 
