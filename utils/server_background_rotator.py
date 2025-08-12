@@ -77,52 +77,52 @@ class ServerBackgroundRotator:
             # Local image file paths
             local_images = [
                 {
-                    'local_path': 'attached_assets/0crabrawq_1754750926693.jpg',
+                    'local_path': 'attached_assets/0crabrawq_1754963425990.jpg',
                     'title': 'Crab Raw Background 1',
                     'description': 'First crab raw background image'
                 },
                 {
-                    'local_path': 'attached_assets/0crabrawq2_1754750926695.jpg',
+                    'local_path': 'attached_assets/0crabrawq2_1754963425990.jpg',
                     'title': 'Crab Raw Background 2',
                     'description': 'Second crab raw background image'
                 },
                 {
-                    'local_path': 'attached_assets/0crabrawq3_1754750926695.jpg',
+                    'local_path': 'attached_assets/0crabrawq3_1754963425990.jpg',
                     'title': 'Crab Raw Background 3',
                     'description': 'Third crab raw background image'
                 },
                 {
-                    'local_path': 'attached_assets/0crabrawq4_1754750926695.jpg',
+                    'local_path': 'attached_assets/0crabrawq4_1754963425990.jpg',
                     'title': 'Crab Raw Background 4',
                     'description': 'Fourth crab raw background image'
                 },
                 {
-                    'local_path': 'attached_assets/0crabrawq5_1754750926695.jpg',
+                    'local_path': 'attached_assets/0crabrawq5_1754963425990.jpg',
                     'title': 'Crab Raw Background 5',
                     'description': 'Fifth crab raw background image'
                 },
                 {
-                    'local_path': 'attached_assets/0crabrawq6_1754750926695.jpg',
+                    'local_path': 'attached_assets/0crabrawq6_1754963425990.jpg',
                     'title': 'Crab Raw Background 6',
                     'description': 'Sixth crab raw background image'
                 },
                 {
-                    'local_path': 'attached_assets/0crabrawq7_1754750926695.jpg',
+                    'local_path': 'attached_assets/0crabrawq7_1754963425990.jpg',
                     'title': 'Crab Raw Background 7',
                     'description': 'Seventh crab raw background image'
                 },
                 {
-                    'local_path': 'attached_assets/0crabrawq8_1754750926695.jpg',
+                    'local_path': 'attached_assets/0crabrawq8_1754963425990.jpg',
                     'title': 'Crab Raw Background 8',
                     'description': 'Eighth crab raw background image'
                 },
                 {
-                    'local_path': 'attached_assets/0crabrawq9_1754750926695.jpg',
+                    'local_path': 'attached_assets/0crabrawq9_1754963425990.jpg',
                     'title': 'Crab Raw Background 9',
                     'description': 'Ninth crab raw background image'
                 },
                 {
-                    'local_path': 'attached_assets/0crabrawq10_1754750926695.jpg',
+                    'local_path': 'attached_assets/0crabrawq10_1754963425990.jpg',
                     'title': 'Crab Raw Background 10',
                     'description': 'Tenth crab raw background image'
                 }
