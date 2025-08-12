@@ -1385,9 +1385,6 @@ class LootboxSystem:
                             # If banner extends beyond right edge, adjust left but keep centered over card
                             banner_x = max(card_x, self.total_width - banner_width - 5)
                         
-                        # Ensure banner doesn't go too far left
-                        banner_x = max(5, banner_x)
-                        
                         # Ensure banner y position is visible
                         banner_y = max(5, banner_y)
 
