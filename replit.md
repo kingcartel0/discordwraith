@@ -132,7 +132,8 @@ Sophisticated Discord membership application filtering that automatically denies
   - Fixed incorrect banner positioning that showed WINNER on wrong card during animation
   - Updated logic to show WINNER banner at progress >= 0.88 with wider distance tolerance (< 100px) OR when fully stopped (progress >= 1.0)
   - Banner now appears earlier in final animation phase when winning card approaches center
-  - Ensures proper visibility during crucial moments of the selection process
+  - **CRITICAL FIX**: Removed `banner_x = max(5, banner_x)` line that forced banner to left edge (5px from left)
+  - WINNER banner now stays properly centered over winning card with pink outline in all cases
 - ✅ **RESOLVED: Visual bleeding in winner display borders (Final Fix - August 12, 2025)**
   - Fixed border bleeding around rounded card corners in both animation cards and winner display screenshots
   - Applied proper margin calculations (`border_margin = border_width // 2 + 2`) to all border drawing locations
