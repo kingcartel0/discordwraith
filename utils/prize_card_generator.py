@@ -136,8 +136,8 @@ class PrizeCardGenerator:
         return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
 
     def create_gradient_background(self, width: int, height: int, 
-                                 color1: str, color2: str) -> Image.Image:
-        """Create a gradient background"""
+                                 color1: str, color2: str, radius: int = None) -> Image.Image:
+        """Create a gradient background with proper clipping for rounded cards"""
         img = Image.new('RGB', (width, height))
         draw = ImageDraw.Draw(img)
 
@@ -151,17 +151,29 @@ class PrizeCardGenerator:
             b = int(rgb1[2] * (1 - ratio) + rgb2[2] * ratio)
             draw.line([(0, y), (width, y)], fill=(r, g, b))
 
+        # Apply rounded corners if radius specified
+        if radius is not None:
+            img = self.create_rounded_rectangle(img, (0, 0, 0), radius)
+
         return img
 
     def create_rounded_rectangle(self, image: Image.Image, 
                                color: Tuple[int, int, int], 
                                radius: int = 20) -> Image.Image:
-        """Create a rounded rectangle mask"""
+        """Create a rounded rectangle mask to prevent background bleeding"""
+        # Create alpha mask for rounded corners
         mask = Image.new('L', image.size, 0)
         draw = ImageDraw.Draw(mask)
-        draw.rounded_rectangle([0, 0, image.size[0], image.size[1]], 
+        
+        # Draw rounded rectangle mask - this prevents bleeding
+        draw.rounded_rectangle([0, 0, image.size[0]-1, image.size[1]-1], 
                              radius=radius, fill=255)
 
+        # Apply mask to image to clip background properly
+        if image.mode != 'RGBA':
+            image = image.convert('RGBA')
+            
+        # Create result with transparent background
         result = Image.new('RGBA', image.size, (0, 0, 0, 0))
         result.paste(image, (0, 0))
         result.putalpha(mask)

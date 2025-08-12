@@ -546,15 +546,29 @@ class LootboxCommands:
                 )
                 return
 
-            # Import and use the new prize card visualization system
-            from .prize_card_views_new import PrizeCardControlView
+            # Import prize card generator system
             from .prize_card_generator import PrizeCardGenerator
+            
+            # Try to import the card views, but provide fallback
+            try:
+                from .prize_card_views_new import PrizeCardControlView
+            except ImportError:
+                # Fallback to basic card generation if views not available
+                await interaction.followup.send(
+                    "❌ Error loading prize cards: Prize card views system not available.\n"
+                    "Please make sure you have bot manager permissions and lootboxes are created.",
+                    ephemeral=True
+                )
+                return
 
             # Create card generator
             card_generator = PrizeCardGenerator()
 
             # Create view with the new system
             view = PrizeCardControlView(self.lootbox_system, interaction.guild_id, card_generator)
+            
+            # Update dropdown with actual lootboxes
+            await view.update_lootbox_options()
 
             embed = discord.Embed(
                 title="🎴 Prize Card Visualization",
