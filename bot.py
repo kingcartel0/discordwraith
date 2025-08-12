@@ -34,7 +34,7 @@ enhanced_sc_updates = None
 # Import crypto views
 from utils.crypto_wallet_views import WalletDashboardView
 from utils.crypto_gifting_views import GiftConfirmationView
-from utils.crypto_gift_drop_views import GiftDropClaimView
+# from utils.crypto_gift_drop_views import GiftDropClaimView  # Temporarily disabled due to dependency
 
 # Animation theme commands moved to isolated lootbox bot
 from utils.animation_theme_commands import AnimationThemeCommands
