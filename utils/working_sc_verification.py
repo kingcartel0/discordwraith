@@ -1033,10 +1033,16 @@ class SCVerificationCompleteView(discord.ui.View):
                                         print(f"🏷️ Setting nickname to: {new_nickname} (no display title)")
                                     
                                     try:
-                                        await member.edit(nick=new_nickname)
-                                        print(f"✅ Successfully set nickname: {new_nickname}")
+                                        # Check if bot has permission to manage nicknames
+                                        if interaction.guild.me.guild_permissions.manage_nicknames:
+                                            await member.edit(nick=new_nickname)
+                                            print(f"✅ Successfully set nickname: {new_nickname}")
+                                        else:
+                                            print(f"❌ Bot lacks 'Manage Nicknames' permission - cannot set nickname")
+                                            logger.warning(f"Bot lacks 'Manage Nicknames' permission in guild {interaction.guild.id}")
                                     except Exception as nick_error:
                                         logger.error(f"Failed to set nickname: {nick_error}")
+                                        print(f"❌ Nickname setting failed: {nick_error}")
                                         # Nickname setting failed, but verification still succeeded
                                         
                             except Exception as e:
