@@ -48,6 +48,7 @@ Sophisticated Discord membership application filtering that automatically denies
 -   **UI/UX Decisions**: Responsive web interface design for the management dashboard. Emphasis on clear, color-coded embeds for Discord notifications. Persistent views are used for interactive elements like buttons.
 -   **Technical Implementations**: Utilizes web scraping for dynamic content (RSI, Star Citizen updates), real-time data fetching for cryptocurrency prices and city monitoring, and dynamic image generation for rank cards. Multi-layered deduplication systems prevent redundant notifications. Automated membership screening with mutual server verification and comprehensive audit trails.
 -   **Feature Specifications**: Includes advanced military and elite aircraft tracking with real-time transponder data and AI-powered validation, multi-language server description rotation, comprehensive update tracking for Star Citizen and Lunar Client, and a robust ticketing system with cryptocurrency verification.
+-   **Lootbox System**: Role-restricted lootbox mechanics with 58 meaningful Discord/Gaming prizes across 6 rarity tiers. Features spinning animations, AI-generated artwork, and proper database schema using `lootboxes` and `lootbox_items` tables with correct foreign key constraints.
 -   **Reliability & Security**: Employs multi-process architecture for deployment stability, comprehensive error handling, AI-powered diagnostics, and secure OAuth2 implementation with input validation and rate limiting.
 
 ## External Dependencies
@@ -109,3 +110,14 @@ Sophisticated Discord membership application filtering that automatically denies
 -   BeautifulSoup
 -   PIL (Pillow)
 -   trafilatura
+
+## Recent Changes (August 12, 2025)
+
+### Lootbox System Database Fix
+- Fixed critical database schema mismatch in lootbox system
+- Updated code to use correct `lootboxes` and `lootbox_items` tables instead of old `lootbox_configs` structure
+- Corrected foreign key constraints in `lootbox_history` table to point to proper tables
+- Added 13 new Discord-specific prizes: Custom Role Creation, VIP Timeout Immunity, Channel Creation Perms, Jail Break Cards, Currency Multipliers, Moderator Powers, Server Boost Tokens, Premium Badge Collections
+- Total active prizes: 58 meaningful Discord/Gaming items across 6 rarity tiers
+- Fixed animation and prize display systems - lootbox bot now running successfully
+- Prize distribution properly configured for role-based access (Staff Team = easiest, Noble/Patron = moderate, Initiates = hardest)
