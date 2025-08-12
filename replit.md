@@ -48,7 +48,7 @@ Sophisticated Discord membership application filtering that automatically denies
 -   **UI/UX Decisions**: Responsive web interface design for the management dashboard. Emphasis on clear, color-coded embeds for Discord notifications. Persistent views are used for interactive elements like buttons.
 -   **Technical Implementations**: Utilizes web scraping for dynamic content (RSI, Star Citizen updates), real-time data fetching for cryptocurrency prices and city monitoring, and dynamic image generation for rank cards. Multi-layered deduplication systems prevent redundant notifications. Automated membership screening with mutual server verification and comprehensive audit trails.
 -   **Feature Specifications**: Includes advanced military and elite aircraft tracking with real-time transponder data and AI-powered validation, multi-language server description rotation, comprehensive update tracking for Star Citizen and Lunar Client, and a robust ticketing system with cryptocurrency verification.
--   **Lootbox System**: Role-restricted lootbox mechanics with 58 meaningful Discord/Gaming prizes across 6 rarity tiers. Features spinning animations, AI-generated artwork, and proper database schema using `lootboxes` and `lootbox_items` tables with correct foreign key constraints.
+-   **Lootbox System**: Role-restricted lootbox mechanics with 58 meaningful Discord/Gaming prizes across 6 rarity tiers. Features spinning animations, AI-generated artwork, and proper database schema using `lootboxes` and `lootbox_items` tables with correct foreign key constraints. Includes bot manager commands for resetting user daily limits.
 -   **Reliability & Security**: Employs multi-process architecture for deployment stability, comprehensive error handling, AI-powered diagnostics, and secure OAuth2 implementation with input validation and rate limiting.
 
 ## External Dependencies
@@ -152,6 +152,13 @@ Sophisticated Discord membership application filtering that automatically denies
 - ✅ Enhanced `create_gradient_background` method with proper radius parameter handling
 - ✅ Resolved synchronous/asynchronous initialization conflicts in Discord UI components
 - ✅ Lootbox system now running error-free with professional card generation and proper form validation
+
+### Bot Manager Commands Enhancement
+- ✅ Added `/resetdaily` command to both Main Discord Bot and Isolated Lootbox Bot
+- Command allows administrators and users with Manage Roles permissions to reset user daily lootbox limits
+- Supports resetting all lootboxes or specific lootbox by name for targeted management
+- Includes proper error handling, validation, and lifecycle channel notifications
+- Command available in both bot instances for convenience and redundancy
 
 ### System Architecture Improvements
 - All 10 workflows running continuously with automatic restart capabilities
