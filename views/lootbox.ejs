@@ -998,12 +998,31 @@
             // Start animation
             spinItems.style.transform = `translateX(${finalPosition}px)`;
             
-            // Show winner text after 3 seconds (near end of animation)
+            // Show winner text after 3.8 seconds (when animation is nearly complete)
             setTimeout(() => {
                 if (winnerOverlay) {
+                    // Wait for the reel to fully settle, then position winner text over the actual winning card
+                    const spinContainer = document.getElementById('spinContainer');
+                    const containerRect = spinContainer.getBoundingClientRect();
+                    const containerCenter = containerRect.left + containerRect.width / 2;
+                    
+                    // Find the winning card (last item) and its position
+                    const allCards = spinItems.children;
+                    if (allCards.length > 0) {
+                        const winningCard = allCards[allCards.length - 1];
+                        const cardRect = winningCard.getBoundingClientRect();
+                        const cardCenter = cardRect.left + cardRect.width / 2;
+                        
+                        // Calculate offset from container center to card center
+                        const offsetFromCenter = cardCenter - containerCenter;
+                        
+                        // Position winner text over the winning card
+                        winnerOverlay.style.left = `calc(50% + ${offsetFromCenter}px)`;
+                    }
+                    
                     winnerOverlay.style.display = 'block';
                 }
-            }, 3000);
+            }, 3800);
             
             // Wait for animation to complete
             await new Promise(resolve => setTimeout(resolve, 4000));
@@ -2076,12 +2095,43 @@
             // Start spinning animation
             spinningReel.style.animation = 'spin 3s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
             
-            // Show winner text after 2.5 seconds (near end of animation)
+            // Show winner text after 2.8 seconds (when animation is nearly complete)
             setTimeout(() => {
                 if (crosshairWinnerText) {
+                    // Position the winner text over the card that ends up under the crosshair
+                    const reelContainer = document.querySelector('.reel-container');
+                    const containerRect = reelContainer.getBoundingClientRect();
+                    const containerCenter = containerRect.left + containerRect.width / 2;
+                    
+                    // Find the card that's closest to the center position
+                    const reelItems = spinningReel.children;
+                    let closestCard = null;
+                    let minDistance = Infinity;
+                    
+                    for (let i = 0; i < reelItems.length; i++) {
+                        const card = reelItems[i];
+                        const cardRect = card.getBoundingClientRect();
+                        const cardCenter = cardRect.left + cardRect.width / 2;
+                        const distance = Math.abs(cardCenter - containerCenter);
+                        
+                        if (distance < minDistance) {
+                            minDistance = distance;
+                            closestCard = card;
+                        }
+                    }
+                    
+                    if (closestCard) {
+                        const cardRect = closestCard.getBoundingClientRect();
+                        const cardCenter = cardRect.left + cardRect.width / 2;
+                        const offsetFromCenter = cardCenter - containerCenter;
+                        
+                        // Position winner text over the centered card
+                        crosshairWinnerText.style.left = `calc(50% + ${offsetFromCenter}px)`;
+                    }
+                    
                     crosshairWinnerText.style.display = 'block';
                 }
-            }, 2500);
+            }, 2800);
         }
 
         // Show result
