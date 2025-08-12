@@ -2160,27 +2160,31 @@ class SCBotVerifyView(discord.ui.View):
                                 display_title = ""
                                 if profile_data and isinstance(profile_data, dict):
                                     print(f"🔍 Debug profile data keys: {list(profile_data.keys())}")
+                                    print(f"🔍 Debug badge field value: {repr(profile_data.get('badge', 'NOT_FOUND'))}")
                                     
                                     # Priority order: badge first (the Star Citizen display title), then fallbacks
                                     
                                     # Check for badge field directly first (most common case from API)
-                                    if 'badge' in profile_data and profile_data['badge'] and profile_data['badge'].strip():
-                                        display_title = profile_data['badge'].strip()
+                                    if 'badge' in profile_data and profile_data['badge'] and str(profile_data['badge']).strip():
+                                        display_title = str(profile_data['badge']).strip()
                                         print(f"🔍 Found Star Citizen badge directly: {display_title}")
                                     
                                     # Check for badge in nested profile structure
                                     elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
                                         nested_profile = profile_data['profile']
-                                        if 'badge' in nested_profile and nested_profile['badge'] and nested_profile['badge'].strip():
-                                            display_title = nested_profile['badge'].strip()
+                                        print(f"🔍 Debug nested profile badge: {repr(nested_profile.get('badge', 'NOT_FOUND'))}")
+                                        if 'badge' in nested_profile and nested_profile['badge'] and str(nested_profile['badge']).strip():
+                                            display_title = str(nested_profile['badge']).strip()
                                             print(f"🔍 Found Star Citizen badge from nested profile: {display_title}")
                                     
                                     # Only use fallback keys if no badge found AND filter out "Profile"
                                     if not display_title:
+                                        print(f"🔍 No badge found, checking fallbacks...")
                                         title_keys = ['role', 'occupation']  # Removed 'title' and 'display_title' as they show "Profile"
                                         for key in title_keys:
-                                            if key in profile_data and profile_data[key] and profile_data[key].strip():
-                                                potential_title = profile_data[key].strip()
+                                            print(f"🔍 Checking fallback key '{key}': {repr(profile_data.get(key, 'NOT_FOUND'))}")
+                                            if key in profile_data and profile_data[key] and str(profile_data[key]).strip():
+                                                potential_title = str(profile_data[key]).strip()
                                                 # Filter out "Profile" and other UI elements
                                                 if potential_title.lower() not in ['profile', 'unknown', 'n/a', '']:
                                                     display_title = potential_title
@@ -2188,6 +2192,12 @@ class SCBotVerifyView(discord.ui.View):
                                                     break
                                                 else:
                                                     print(f"🔍 Skipped filtered fallback {key}: {potential_title}")
+                                        
+                                        # If still no display title found, check if the problematic keys have been set
+                                        if not display_title:
+                                            print(f"🔍 Still no title found, checking problematic keys...")
+                                            print(f"🔍 title field: {repr(profile_data.get('title', 'NOT_FOUND'))}")
+                                            print(f"🔍 display_title field: {repr(profile_data.get('display_title', 'NOT_FOUND'))}")
                                     
                                     print(f"🔍 Final extracted display title: '{display_title}'")
                                 

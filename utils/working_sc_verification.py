@@ -492,13 +492,20 @@ class VerificationDatabase:
     def get_guild_verification_role(self, guild_id: int) -> Optional[int]:
         """Get verification role ID for guild"""
         try:
-            self.cursor.execute("""
+            # Use fresh connection to avoid cursor closed errors
+            conn = psycopg2.connect(self.db_url)
+            cursor = conn.cursor()
+            
+            cursor.execute("""
                 SELECT verification_role_id, verified_role_name
                 FROM guild_config 
                 WHERE guild_id = %s
             """, (guild_id,))
 
-            result = self.cursor.fetchone()
+            result = cursor.fetchone()
+            
+            cursor.close()
+            conn.close()
 
             if result:
                 # Try the new verification_role_id first
