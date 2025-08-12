@@ -2068,48 +2068,27 @@ class SCBotVerifyView(discord.ui.View):
             print(f"🔍 Verification code found in profile: {code_found}")
 
             if code_found:
-                # Get RSI profile data for confirmation (preserve API badge data)
+                # CRITICAL FIX: Use the existing API data that was already fetched during verification
+                # The check_verification_code method already extracted badge data successfully  
+                # Get that data and merge it with HTML profile data
+                api_data = await sc_verifier.get_api_data_with_verification(self.rsi_handle, self.verification_code)
+                
+                # Get HTML profile data for other details (enlisted date, etc.)
                 profile_data = await sc_verifier.get_profile_data(self.rsi_handle)
                 
-                # CRITICAL FIX: Get API data directly to preserve badge information
-                # The HTML scraping in get_profile_data doesn't include badge data
-                try:
-                    import aiohttp
-                    import json
+                # Merge API badge data into profile_data where nickname logic looks for it
+                if api_data and 'badge' in api_data and api_data['badge']:
+                    profile_data['badge'] = api_data['badge']
+                    print(f"✅ MERGED API badge data into profile_data['badge']: '{api_data['badge']}'")
                     
-                    # Use the same API call that works during verification
-                    api_url = f"https://api.starcitizen-api.com/{self.rsi_handle}"
+                    # Also preserve other API data
+                    if 'organization' in api_data and api_data['organization']:
+                        profile_data['api_organization'] = api_data['organization']
+                else:
+                    print(f"⚠️ No badge data available from API verification")
                     
-                    async with aiohttp.ClientSession() as api_session:
-                        async with api_session.get(api_url) as api_response:
-                            if api_response.status == 200:
-                                api_data = await api_response.json()
-                                if api_data and api_data.get('success') and 'data' in api_data:
-                                    data_section = api_data['data']
-                                    if 'profile' in data_section and 'badge' in data_section['profile']:
-                                        # CRITICAL: Store badge data directly in profile_data where the nickname logic looks for it
-                                        profile_data['badge'] = data_section['profile']['badge']
-                                        print(f"✅ PRESERVED API badge data in profile_data['badge']: '{data_section['profile']['badge']}'")
-                                        
-                                        # Also store other useful API data
-                                        if 'display_name' in data_section['profile']:
-                                            profile_data['api_display_name'] = data_section['profile']['display_name']
-                                        if 'organization' in data_section and data_section['organization']:
-                                            profile_data['api_organization'] = data_section['organization']
-                                    else:
-                                        print(f"⚠️ No badge found in API response structure: {data_section}")
-                                else:
-                                    print(f"⚠️ API response unsuccessful or missing data: {api_data}")
-                            else:
-                                print(f"⚠️ API request failed with status: {api_response.status}")
-                except Exception as e:
-                    print(f"⚠️ Could not fetch API badge data: {e}")
-                    # Remove the problematic 'title' and 'display_title' fields that contain "Profile"
-                    if profile_data:
-                        if 'title' in profile_data and profile_data['title'] == 'Profile':
-                            del profile_data['title']
-                        if 'display_title' in profile_data and profile_data['display_title'] == 'Profile':
-                            del profile_data['display_title']
+                print(f"🔍 Final profile_data keys after merge: {list(profile_data.keys())}")
+                print(f"🔍 Final badge value: {repr(profile_data.get('badge', 'NOT_FOUND'))}")
 
                 # Create SCBot-style confirmation embed
                 embed = discord.Embed(
