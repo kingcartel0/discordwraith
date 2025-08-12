@@ -1349,16 +1349,28 @@ class LootboxSystem:
                         banner_x = card_x  # Use same card_x as the border
                         banner_width = card_width
 
-                        # Draw banner background
+                        # Draw banner background with better positioning check
                         try:
                             banner_fill = active_theme['winning_indicator_color']
                         except:
                             banner_fill = (255, 215, 0)  # Gold/yellow fallback
 
-                        draw.rounded_rectangle([
-                            (banner_x, banner_y),
-                            (banner_x + banner_width, banner_y + banner_height)
-                        ], radius=8, fill=banner_fill)
+                        # Ensure banner stays within frame bounds
+                        if banner_y > 0 and banner_x >= 0 and banner_x + banner_width < self.total_width:
+                            draw.rounded_rectangle([
+                                (banner_x, banner_y),
+                                (banner_x + banner_width, banner_y + banner_height)
+                            ], radius=8, fill=banner_fill)
+                        else:
+                            # Adjust banner position if it would go out of bounds
+                            safe_banner_y = max(10, banner_y)
+                            safe_banner_x = max(10, min(banner_x, self.total_width - banner_width - 10))
+                            draw.rounded_rectangle([
+                                (safe_banner_x, safe_banner_y),
+                                (safe_banner_x + banner_width, safe_banner_y + banner_height)
+                            ], radius=8, fill=banner_fill)
+                            # Update positions for text drawing
+                            banner_x, banner_y = safe_banner_x, safe_banner_y
 
                         # Draw banner text
                         try:
@@ -1782,6 +1794,29 @@ class LootboxSystem:
 
         return lines
 
+    def create_rounded_rectangle_mask(self, img, radius):
+        """Create a rounded rectangle mask to prevent background bleeding"""
+        from PIL import Image, ImageDraw
+        
+        # Create a mask with the same size as the image
+        mask = Image.new('RGBA', img.size, (0, 0, 0, 0))
+        mask_draw = ImageDraw.Draw(mask)
+        
+        # Draw a rounded rectangle on the mask
+        mask_draw.rounded_rectangle([
+            (0, 0), 
+            (img.size[0], img.size[1])
+        ], radius=radius, fill=(255, 255, 255, 255))
+        
+        # Apply the mask to the original image
+        result = Image.new('RGBA', img.size, (0, 0, 0, 0))
+        result.paste(img, (0, 0))
+        
+        # Use the mask to clip the image to rounded corners
+        result.putalpha(mask.split()[3])  # Use the alpha channel of the mask
+        
+        return result
+
     def _get_prize_icon(self, prize_type: str) -> str:
         """Get text-based icon for prize type"""
         icons = {
@@ -2012,6 +2047,9 @@ class LootboxSystem:
                 for i in range(0, card_height, 20):
                     gradient_draw.line([(0, i), (card_width, i)], fill=(*rarity_color, pattern_alpha), width=1)
 
+                # CRITICAL: Apply rounded corner mask to prevent background bleeding
+                gradient_img = self.create_rounded_rectangle_mask(gradient_img, 15)
+                
                 # Add the gradient background to the main image - fills entire card
                 draw._image.paste(gradient_img, (card_x, card_y), gradient_img)
 

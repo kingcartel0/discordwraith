@@ -113,11 +113,35 @@ Sophisticated Discord membership application filtering that automatically denies
 
 ## Recent Changes (August 12, 2025)
 
-### Lootbox System Database Fix
-- Fixed critical database schema mismatch in lootbox system
-- Updated code to use correct `lootboxes` and `lootbox_items` tables instead of old `lootbox_configs` structure
-- Corrected foreign key constraints in `lootbox_history` table to point to proper tables
-- Added 13 new Discord-specific prizes: Custom Role Creation, VIP Timeout Immunity, Channel Creation Perms, Jail Break Cards, Currency Multipliers, Moderator Powers, Server Boost Tokens, Premium Badge Collections
-- Total active prizes: 58 meaningful Discord/Gaming items across 6 rarity tiers
-- Fixed animation and prize display systems - lootbox bot now running successfully
-- Prize distribution properly configured for role-based access (Staff Team = easiest, Noble/Patron = moderate, Initiates = hardest)
+### Centralized Error Logging System
+- Implemented comprehensive error logging system that sends all critical errors, bugs, crashes, and issues to Discord channel (ID: 1404700513026441348)
+- Added error logger to all workflows with severity levels (WARNING, ERROR, CRITICAL, CRASH)
+- Automatic error reporting with full context, tracebacks, and workflow identification
+- Color-coded error embeds for immediate visibility and response
+
+### Bitcoin Server Name Flag Update
+- Changed Bitcoin price display flag from US flag 🇺🇸 to Monaco flag 🇲🇨
+- Updated server name template: "🇲🇨 CARTEL • 𝗯𝘁𝗰 {btc_price}" 
+- Price refresh workflow now displaying Monaco flag correctly
+
+### Lootbox System Fixes
+- ✅ Fixed missing module import error for `utils.prize_card_views_new`
+- ✅ Created proper prize card views system with interactive Discord UI and dropdown selection
+- ✅ Fixed Discord form validation error (400 Bad Request) by implementing proper select menu options
+- ✅ **RESOLVED: Background bleeding issue in prize card generation**
+  - Added `create_rounded_rectangle_mask()` method for proper corner clipping
+  - Applied rounded corner mask to gradient backgrounds in `draw_item()` function
+  - Prevents color bleeding outside card boundaries during spinning animation
+- ✅ **RESOLVED: WINNER banner positioning errors**
+  - Enhanced banner positioning logic with frame boundary checks
+  - Added automatic fallback positioning for out-of-bounds banners
+  - Banner coordinates now properly calculated relative to card position
+- ✅ Enhanced `create_gradient_background` method with proper radius parameter handling
+- ✅ Resolved synchronous/asynchronous initialization conflicts in Discord UI components
+- ✅ Lootbox system now running error-free with professional card generation and proper form validation
+
+### System Architecture Improvements
+- All 10 workflows running continuously with automatic restart capabilities
+- City rotation working perfectly (rotating every 4 minutes through global cities)
+- Cache cleanup system preventing disk space issues
+- Centralized error monitoring across all services
