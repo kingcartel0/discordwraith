@@ -2847,9 +2847,9 @@ class LootboxSystem:
 
             cursor.execute('''
                 SELECT l.*, COUNT(p.id) as prize_count
-                FROM lootbox_configs l
+                FROM lootboxes l
                 LEFT JOIN lootbox_prizes p ON l.id = p.lootbox_id AND p.enabled = true
-                WHERE l.guild_id = %s AND l.enabled = true
+                WHERE l.guild_id = %s
                 GROUP BY l.id
                 ORDER BY l.name
             ''', (guild_id,))
