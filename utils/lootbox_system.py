@@ -1346,31 +1346,33 @@ class LootboxSystem:
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress}")
                         banner_height = 30  # Taller banner
                         banner_y = card_y - banner_height - 8
-                        banner_x = card_x  # Use same card_x as the border
                         banner_width = card_width
+                        
+                        # Always center the banner properly over the winning card
+                        banner_x = card_x  # Use the same x position as the winning card
 
-                        # Draw banner background with better positioning check
+                        # Draw banner background with proper bounds checking
                         try:
                             banner_fill = active_theme['winning_indicator_color']
                         except:
                             banner_fill = (255, 215, 0)  # Gold/yellow fallback
 
-                        # Ensure banner stays within frame bounds
-                        if banner_y > 0 and banner_x >= 0 and banner_x + banner_width < self.total_width:
-                            draw.rounded_rectangle([
-                                (banner_x, banner_y),
-                                (banner_x + banner_width, banner_y + banner_height)
-                            ], radius=8, fill=banner_fill)
-                        else:
-                            # Adjust banner position if it would go out of bounds
-                            safe_banner_y = max(10, banner_y)
-                            safe_banner_x = max(10, min(banner_x, self.total_width - banner_width - 10))
-                            draw.rounded_rectangle([
-                                (safe_banner_x, safe_banner_y),
-                                (safe_banner_x + banner_width, safe_banner_y + banner_height)
-                            ], radius=8, fill=banner_fill)
-                            # Update positions for text drawing
-                            banner_x, banner_y = safe_banner_x, safe_banner_y
+                        # Only adjust if banner would extend beyond total frame width, but keep it centered over the card
+                        if banner_x + banner_width > self.total_width:
+                            # If banner extends beyond right edge, adjust left but keep centered over card
+                            banner_x = max(card_x, self.total_width - banner_width - 5)
+                        
+                        # Ensure banner doesn't go too far left
+                        banner_x = max(5, banner_x)
+                        
+                        # Ensure banner y position is visible
+                        banner_y = max(5, banner_y)
+
+                        # Draw the banner background
+                        draw.rounded_rectangle([
+                            (banner_x, banner_y),
+                            (banner_x + banner_width, banner_y + banner_height)
+                        ], radius=8, fill=banner_fill)
 
                         # Draw banner text
                         try:
