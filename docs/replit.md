@@ -15,6 +15,9 @@ Preferred communication style: Simple, everyday language.
 - ✅ Improved RSI profile parsing patterns to be more specific and avoid false matches
 - ✅ Added "profile" to filtered words list to prevent UI elements from being extracted as titles
 - ✅ Enhanced title extraction validation with better debugging and pattern prioritization
+- ✅ Fixed database cursor "already closed" errors preventing role assignment during verification
+- ✅ Added comprehensive debug logging to trace badge field extraction from API vs HTML scraping
+- ✅ Updated verification role assignment to use fresh database connections
 - ✅ All 10 Discord bot workflows now running successfully with proper token authentication
 
 **August 7, 2025:**
