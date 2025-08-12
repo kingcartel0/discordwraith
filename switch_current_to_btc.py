@@ -46,23 +46,51 @@ def switch_current_to_btc():
             print(f"✅ Switched to BTC template: '{btc_template}'")
             print(f"📊 Updated current index to: {btc_index - 1}")
         else:
-            # Create a new BTC template if none exists
+            # Check if any server name exists, if so update the first one to BTC
             cur.execute("""
-                INSERT INTO server_names (guild_id, name_text, name_order, is_active)
-                VALUES (872042429472178208, '🇺🇸 CARTEL • 𝗯𝘁𝗰 {btc_price}', 1, true)
-                ON CONFLICT (guild_id, name_order) 
-                DO UPDATE SET name_text = '🇺🇸 CARTEL • 𝗯𝘁𝗰 {btc_price}', is_active = true
+                SELECT name_order FROM server_names 
+                WHERE guild_id = 872042429472178208 
+                AND is_active = true 
+                ORDER BY name_order 
+                LIMIT 1
             """)
             
-            # Set current index to 0 (first template)
-            cur.execute("""
-                UPDATE server_name_config
-                SET current_name_index = 0
-                WHERE guild_id = 872042429472178208
-            """)
+            existing_result = cur.fetchone()
             
-            print("✅ Created new BTC template and set as current")
-            print("📊 Updated current index to: 0")
+            if existing_result:
+                # Update existing first template to BTC
+                existing_order = existing_result[0]
+                cur.execute("""
+                    UPDATE server_names 
+                    SET name_text = '🇺🇸 CARTEL • 𝗯𝘁𝗰 {btc_price}'
+                    WHERE guild_id = 872042429472178208 AND name_order = %s
+                """, (existing_order,))
+                
+                # Set current index to 0 (first template)
+                cur.execute("""
+                    UPDATE server_name_config
+                    SET current_name_index = 0
+                    WHERE guild_id = 872042429472178208
+                """)
+                
+                print(f"✅ Updated existing template to BTC and set as current")
+                print(f"📊 Updated current index to: 0")
+            else:
+                # Insert new BTC template
+                cur.execute("""
+                    INSERT INTO server_names (guild_id, name_text, name_order, is_active)
+                    VALUES (872042429472178208, '🇺🇸 CARTEL • 𝗯𝘁𝗰 {btc_price}', 1, true)
+                """)
+                
+                # Set current index to 0 (first template)
+                cur.execute("""
+                    UPDATE server_name_config
+                    SET current_name_index = 0
+                    WHERE guild_id = 872042429472178208
+                """)
+                
+                print("✅ Created new BTC template and set as current")
+                print("📊 Updated current index to: 0")
         
         conn.commit()
         conn.close()
