@@ -384,12 +384,12 @@ class GiveawayView(EnhancedView):
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
-                description="We've given away **$345.87** worth of prizes to our community members!",
+                description="We've given away **$376.87** worth of prizes to our community members!",
                 color=0x7289da
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7 subscriptions worth $69.93\n• Discord Nameplates: 3 exclusive items worth $15.97",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7 subscriptions worth $69.93\n• Discord Nameplates: 3 exclusive items worth $15.97\n• Bot Subscriptions: 1 lifetime subscription worth $31.00",
                 inline=False
             )
             overview_embed.add_field(
@@ -515,6 +515,32 @@ class GiveawayView(EnhancedView):
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
             embeds.append(discord_nameplate_embed)
+
+            # Discord Bot Subscriptions embed
+            bot_subscription_embed = discord.Embed(
+                title="🤖 Discord Bot Subscriptions",
+                description="**1x Bleed Bot Lifetime subscription given away**\nValue: $31.00\nLifetime access to premium bot features",
+                color=0xff4444
+            )
+
+            # Set specific Bleed Bot large image
+            bot_subscription_embed.set_image(url="https://i.ibb.co/MkC8QDFz/0bleedss.png")
+
+            # Set specific Bleed Bot thumbnail
+            bot_subscription_embed.set_thumbnail(url="https://i.ibb.co/V0J0DFVc/0bleed.png")
+
+            bot_subscription_embed.add_field(
+                name="Bot Features",
+                value="• Advanced automation tools\n• Premium Discord integrations\n• Lifetime access (no recurring fees)\n• Priority support\n• Custom configurations",
+                inline=False
+            )
+            bot_subscription_embed.add_field(
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://imgur.com/a/bleed-lifetime-giveaway-discord-gg-cartel-Ir4QOwJ)",
+                inline=False
+            )
+            bot_subscription_embed.set_footer(text="CARTEL • Lifetime premium bot access for our community")
+            embeds.append(bot_subscription_embed)
 
             # Send all embeds as follow-up (since we already deferred)
             await interaction.followup.send(embeds=embeds, ephemeral=True)
