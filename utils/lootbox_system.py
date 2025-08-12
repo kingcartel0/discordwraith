@@ -1033,7 +1033,7 @@ class LootboxSystem:
                     offset = final_offset
                     print(f"DEBUG: Pause phase - using fallback offset {offset}")
 
-            frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0), final_prize)
+            frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0), final_prize, frame)
             frames.append(frame_image)
 
         # Generate final screenshot when animation ends with winning card highlighted
@@ -1141,7 +1141,7 @@ class LootboxSystem:
                 placeholder = Image.new('RGBA', (card_width, card_height), (100, 100, 100, 255))
                 return placeholder
 
-    async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
+    async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None, frame_number: int = 0) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
         # DEBUG: Check winning_prize parameter
         print(f"DEBUG: create_reel_frame called with winning_prize: {winning_prize is not None}, progress: {progress}")
