@@ -906,19 +906,25 @@ class LootboxSystem:
 
         frames = []
 
-        # Optimized item pool for better performance and quality
+        # Create a longer reel with winning card in the middle, surrounded by other cards
         reel_items = []
-        for _ in range(60):  # Reduced items for better performance
-            if random.random() < 0.08:  # 8% chance to show the final prize
+        
+        # Add cards before the winning position
+        for _ in range(45):  # Cards before winner
+            if random.random() < 0.05:  # 5% chance to show the final prize early
                 reel_items.append(final_prize)
             else:
                 reel_items.append(random.choice(prizes))
-
-        # Put winning prize at the end of the reel for clean landing
-        reel_items.append(final_prize)  # Add to end
-        winning_index = len(reel_items) - 1
         
-        frame_count = 30
+        # Put winning card in the middle position
+        winning_index = len(reel_items)
+        reel_items.append(final_prize)
+        
+        # Add cards after the winning position so it looks natural when centered
+        for _ in range(25):  # Cards after winner (visible on right side)
+            reel_items.append(random.choice(prizes))
+        
+        frame_count = 50  # More frames for smoother slot machine feel
         item_width_with_spacing = self.item_width + self.item_spacing
         
         # Start position (showing first cards)
@@ -926,31 +932,33 @@ class LootboxSystem:
         
         # End position (winning card centered in view)
         reel_center = self.reel_width // 2
-        card_center = self.item_width // 2
-        winning_card_left_edge = winning_index * item_width_with_spacing
-        # To center: winning_card_left_edge + card_center = reel_center + offset
-        final_offset = winning_card_left_edge + card_center - reel_center
+        winning_card_center = (winning_index * item_width_with_spacing) + (self.item_width // 2)
+        final_offset = winning_card_center - reel_center
         
-        print(f"DEBUG: SIMPLE SLOT ANIMATION")
+        print(f"DEBUG: NATURAL SLOT MACHINE ANIMATION")
         print(f"DEBUG: Winning card at index {winning_index}")
         print(f"DEBUG: Start offset: {start_offset}, Final offset: {final_offset}")
         
+        # Natural slot machine animation - fast start, smooth deceleration
         for frame in range(frame_count):
-            if frame < 20:  # Spinning phase
-                progress = frame / 20.0
-                # Smooth deceleration curve
-                ease_progress = 1 - (1 - progress) ** 2
-                
-                # Interpolate between start and final position
-                offset = start_offset + (final_offset - start_offset) * ease_progress
-                
-                print(f"DEBUG: Frame {frame}: progress={progress:.2f}, offset={offset:.1f}")
-            else:  # Pause on winner
-                offset = final_offset
-                progress = 1.0
-                print(f"DEBUG: Frame {frame}: PAUSED on winner, offset={offset:.1f}")
+            overall_progress = frame / (frame_count - 1)
+            
+            if overall_progress < 0.75:  # Fast spinning for 75% of animation
+                # Linear progress for fast spinning phase
+                progress = overall_progress / 0.75 * 0.85
+                offset = start_offset + (final_offset - start_offset) * progress
+                print(f"DEBUG: Frame {frame}: FAST SPIN progress={overall_progress:.2f}, offset={offset:.1f}")
+            
+            else:  # Smooth deceleration for final 25%
+                # Natural deceleration curve for landing
+                decel_progress = (overall_progress - 0.75) / 0.25
+                # Ease-out curve for natural slot machine feel
+                eased_decel = 1 - (1 - decel_progress) ** 3
+                progress = 0.85 + (0.15 * eased_decel)
+                offset = start_offset + (final_offset - start_offset) * progress
+                print(f"DEBUG: Frame {frame}: DECELERATION progress={overall_progress:.2f}, offset={offset:.1f}")
 
-            frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0), final_prize, frame)
+            frame_image = await self.create_reel_frame(reel_items, offset, overall_progress, self.current_guild_id, lootbox_config.get('id', 0), final_prize, frame)
             frames.append(frame_image)
 
         # Generate final screenshot when animation ends with winning card highlighted
@@ -1205,8 +1213,8 @@ class LootboxSystem:
                             (winning_card_x + card_width - glow_margin, card_y + card_height - glow_margin)
                         ], radius=12 - glow_margin, outline=glow_color, width=2)
 
-                    # Draw prominent "WINNER!" banner - ALWAYS show it when animation is slowing down
-                    if progress >= 0.70:  # Show winner banner in the last 30% of animation
+                    # Draw prominent "WINNER!" banner during deceleration phase
+                    if progress >= 0.75:  # Show winner banner during deceleration (matches animation timing)
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress}")
                         
                         # FIXED POSITION BANNER - not tied to any card position
