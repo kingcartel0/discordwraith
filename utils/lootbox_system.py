@@ -1365,7 +1365,8 @@ class LootboxSystem:
 
                     # Draw prominent "WINNER!" banner - show when animation is nearly complete or stopped
                     # Updated logic: show during final phase when card is centered or when animation is paused
-                    if (progress >= 0.88 and distance_from_center < 100) or (progress >= 1.0):  # Final phase OR completely stopped
+                    # Made more aggressive to ensure WINNER text always appears in final frames
+                    if (progress >= 0.85 and distance_from_center < 150) or (progress >= 0.95) or (progress >= 1.0):  # Final phase OR completely stopped
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress} (center card)")
                         banner_height = 30  # Taller banner
                         banner_y = card_y - banner_height - 8

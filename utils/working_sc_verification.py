@@ -333,6 +333,9 @@ class WorkingSCVerifier:
                                 profile_data['display_title'] = org_title
                                 break
                     else:
+                        # No org title found, continue to general badge extraction
+                        pass
+                
                 # Extract Star Citizen badge/title from HTML (most important for display titles)
                 badge_patterns = [
                     # New RSI website badge patterns
@@ -1007,9 +1010,12 @@ class SCVerificationCompleteView(discord.ui.View):
         try:
             # Check if code is in profile
             if await verifier.check_verification_code(self.handle, self.verification_code):
-                # Mark as verified
-                if db.complete_verification(interaction.user.id, self.handle): # Pass handle to complete_verification
-                    # Get verified role if it exists
+                # Get display title from the stored profile data
+                display_title = self.profile_data.get('display_title') or self.profile_data.get('badge') or self.profile_data.get('title')
+                
+                # Mark as verified and store display title
+                if db.complete_verification(interaction.user.id, self.handle, display_title):
+                    # Get verified role if it exists and set nickname
                     if interaction.guild:
                         verified_role = discord.utils.get(interaction.guild.roles, name="Verified")
                         if verified_role:
@@ -1017,6 +1023,22 @@ class SCVerificationCompleteView(discord.ui.View):
                                 member = interaction.guild.get_member(interaction.user.id)
                                 if member:
                                     await member.add_roles(verified_role)
+                                    
+                                    # Set nickname with RSI handle and display title
+                                    if display_title:
+                                        new_nickname = f"{self.handle} | {display_title}"
+                                        print(f"🏷️ Setting nickname to: {new_nickname}")
+                                    else:
+                                        new_nickname = self.handle
+                                        print(f"🏷️ Setting nickname to: {new_nickname} (no display title)")
+                                    
+                                    try:
+                                        await member.edit(nick=new_nickname)
+                                        print(f"✅ Successfully set nickname: {new_nickname}")
+                                    except Exception as nick_error:
+                                        logger.error(f"Failed to set nickname: {nick_error}")
+                                        # Nickname setting failed, but verification still succeeded
+                                        
                             except Exception as e:
                                 logger.error(f"Failed to add role: {e}")
                                 # Role assignment failed, but verification still succeeded
