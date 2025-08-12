@@ -2162,28 +2162,32 @@ class SCBotVerifyView(discord.ui.View):
                                     print(f"🔍 Debug profile data keys: {list(profile_data.keys())}")
                                     
                                     # Priority order: badge first (the Star Citizen display title), then fallbacks
-                                    # From API logs we can see badge is at profile_data['profile']['badge']
                                     
-                                    # Check for badge in nested profile structure first (this is the Star Citizen badge)
-                                    if 'profile' in profile_data and isinstance(profile_data['profile'], dict):
+                                    # Check for badge field directly first (most common case from API)
+                                    if 'badge' in profile_data and profile_data['badge'] and profile_data['badge'].strip():
+                                        display_title = profile_data['badge'].strip()
+                                        print(f"🔍 Found Star Citizen badge directly: {display_title}")
+                                    
+                                    # Check for badge in nested profile structure
+                                    elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
                                         nested_profile = profile_data['profile']
-                                        if 'badge' in nested_profile and nested_profile['badge']:
-                                            display_title = nested_profile['badge']
-                                            print(f"🔍 Found Star Citizen badge from API: {display_title}")
+                                        if 'badge' in nested_profile and nested_profile['badge'] and nested_profile['badge'].strip():
+                                            display_title = nested_profile['badge'].strip()
+                                            print(f"🔍 Found Star Citizen badge from nested profile: {display_title}")
                                     
-                                    # If no nested badge found, check if badge exists directly
-                                    elif 'badge' in profile_data and profile_data['badge']:
-                                        display_title = profile_data['badge']
-                                        print(f"🔍 Found display title from direct badge: {display_title}")
-                                    
-                                    # Only use fallback keys if no badge found
+                                    # Only use fallback keys if no badge found AND filter out "Profile"
                                     if not display_title:
-                                        title_keys = ['title', 'role', 'occupation']  # Removed display_title as it's showing "Profile"
+                                        title_keys = ['role', 'occupation']  # Removed 'title' and 'display_title' as they show "Profile"
                                         for key in title_keys:
-                                            if key in profile_data and profile_data[key]:
-                                                display_title = profile_data[key]
-                                                print(f"🔍 Found display title from fallback {key}: {display_title}")
-                                                break
+                                            if key in profile_data and profile_data[key] and profile_data[key].strip():
+                                                potential_title = profile_data[key].strip()
+                                                # Filter out "Profile" and other UI elements
+                                                if potential_title.lower() not in ['profile', 'unknown', 'n/a', '']:
+                                                    display_title = potential_title
+                                                    print(f"🔍 Found display title from fallback {key}: {display_title}")
+                                                    break
+                                                else:
+                                                    print(f"🔍 Skipped filtered fallback {key}: {potential_title}")
                                     
                                     print(f"🔍 Final extracted display title: '{display_title}'")
                                 
