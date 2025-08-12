@@ -10,6 +10,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**August 12, 2025:**
+- ✅ Fixed Star Citizen verification display title extraction - resolved "Profile" fallback issue
+- ✅ Improved RSI profile parsing patterns to be more specific and avoid false matches
+- ✅ Added "profile" to filtered words list to prevent UI elements from being extracted as titles
+- ✅ Enhanced title extraction validation with better debugging and pattern prioritization
+- ✅ All 10 Discord bot workflows now running successfully with proper token authentication
+
 **August 7, 2025:**
 - ✅ Successfully deployed SCBot verification panel to constellation check channel (ID: 1383191739010908270)
 - ✅ All Discord bot workflows operational with 9 slash commands synced
