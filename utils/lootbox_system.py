@@ -1307,45 +1307,30 @@ class LootboxSystem:
                             (winning_card_x + card_width - glow_margin, card_y + card_height - glow_margin)
                         ], radius=12 - glow_margin, outline=glow_color, width=2)
 
-                    # Draw prominent "WINNER!" banner - show when animation is nearly complete or stopped
-                    # Updated logic: show during final phase when card is centered or when animation is paused
-                    # Made more aggressive to ensure WINNER text always appears in final frames
-                    if (progress >= 0.80 and distance_from_center < 200) or (progress >= 0.90) or (progress >= 1.0):  # Final phase OR completely stopped
-                        print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress} (center card)")
+                    # Draw prominent "WINNER!" banner - ALWAYS show it when animation is slowing down
+                    if progress >= 0.70:  # Show winner banner in the last 30% of animation
+                        print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress}")
                         
-                        # Calculate banner position - CENTERED in the visible area, not tied to card position
-                        banner_height = 35
-                        banner_width = 200  # Fixed width for better centering
+                        # FIXED POSITION BANNER - not tied to any card position
+                        banner_height = 40
+                        banner_width = 180
                         
-                        # Always center the banner in the middle of the visible reel area
-                        visible_center_x = self.reel_x + (self.reel_width // 2)
-                        banner_x = visible_center_x - (banner_width // 2)  # Center banner in visible area
-                        banner_y = max(5, card_y - banner_height - 10)  # Position banner above the cards
-
-                        # Draw banner background with proper bounds checking
-                        try:
-                            banner_fill = active_theme['winning_indicator_color']
-                        except:
-                            banner_fill = (255, 215, 0)  # Gold/yellow fallback
-
-                        # Ensure banner stays within frame bounds
-                        if banner_x < 5:
-                            banner_x = 5
-                        elif banner_x + banner_width > self.total_width - 5:
-                            banner_x = self.total_width - banner_width - 5
+                        # Position banner at ABSOLUTE CENTER of the entire frame
+                        banner_x = (self.total_width - banner_width) // 2  # Center horizontally in entire frame
+                        banner_y = 10  # Fixed position near top of frame
                         
-                        # Ensure banner y position is visible
-                        banner_y = max(5, banner_y)
+                        # Gold banner background
+                        banner_fill = (255, 215, 0)  # Always gold
 
-                        # Draw the banner background
+                        # Draw the banner background with thick border
                         draw.rounded_rectangle([
                             (banner_x, banner_y),
                             (banner_x + banner_width, banner_y + banner_height)
-                        ], radius=8, fill=banner_fill)
+                        ], radius=10, fill=banner_fill, outline=(255, 255, 255), width=3)
 
                         # Draw banner text
                         try:
-                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 18)  # Bigger font
+                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 20)
                         except:
                             banner_font = ImageFont.load_default()
 
@@ -1353,10 +1338,10 @@ class LootboxSystem:
                         text_bbox = draw.textbbox((0, 0), banner_text, font=banner_font)
                         text_width = text_bbox[2] - text_bbox[0]
                         text_x = banner_x + (banner_width - text_width) // 2
-                        text_y = banner_y + 6
+                        text_y = banner_y + 8
 
-                        # Draw text with shadow for visibility
-                        draw.text((text_x + 2, text_y + 2), banner_text, fill=(0, 0, 0, 255), font=banner_font)
+                        # Draw text with strong shadow
+                        draw.text((text_x + 3, text_y + 3), banner_text, fill=(0, 0, 0, 255), font=banner_font)
                         draw.text((text_x, text_y), banner_text, fill=(255, 255, 255, 255), font=banner_font)
                 else:
                     print(f"DEBUG: Winning card too far from center: distance={distance_from_center}")
