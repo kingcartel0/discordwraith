@@ -123,6 +123,14 @@ Sophisticated Discord membership application filtering that automatically denies
 - Changed Bitcoin price display flag from US flag 🇺🇸 to Monaco flag 🇲🇨
 - Updated server name template: "🇲🇨 CARTEL • 𝗯𝘁𝗰 {btc_price}" 
 - Price refresh workflow now displaying Monaco flag correctly
+- Server name rotation now working properly through all 5 cryptocurrency-themed names
+
+### Display Title Extraction Fix
+- **CRITICAL FIX (August 12, 2025)**: Fixed Star Citizen badge extraction from API response
+- Added badge field extraction to API processing (`real_profile_data['badge'] = data.get('badge')`)
+- Fixed display title extraction logic to properly prioritize Star Citizen badge over generic "Profile" text
+- Updated extraction order: badge first, then fallback to title/role/occupation (removed display_title which showed "Profile")
+- Nicknames should now properly display as "{rsi_handle} | {badge}" format (e.g., "dreadxvii | Bounty Hunter")
 
 ### Lootbox System Fixes
 - ✅ Fixed missing module import error for `utils.prize_card_views_new`
