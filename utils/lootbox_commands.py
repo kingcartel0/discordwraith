@@ -18,6 +18,60 @@ class LootboxCommands:
     def __init__(self, bot):
         self.bot = bot
         self.lootbox_system = LootboxSystem(bot)
+        
+        # Role restrictions for specific lootboxes
+        self.lootbox_role_restrictions = {
+            'CARTEL Noble/Patron Case': [1042932763159974030, 887443375849091163],
+            'CARTEL Initiates Case': [1043684407447392287],
+            'CARTEL Staff Team Case': [915040622602227724, 1100154831714385954, 1042935274541420634]
+        }
+
+    async def check_role_permissions(self, interaction: discord.Interaction, lootbox_name: str) -> bool:
+        """Check if user has required roles for specific lootboxes"""
+        if not lootbox_name or lootbox_name not in self.lootbox_role_restrictions:
+            return True  # No restrictions for other lootboxes
+            
+        required_roles = self.lootbox_role_restrictions[lootbox_name]
+        user_role_ids = [role.id for role in interaction.user.roles] if hasattr(interaction.user, 'roles') else []
+        
+        # Check if user has any of the required roles
+        has_permission = any(role_id in user_role_ids for role_id in required_roles)
+        
+        if not has_permission:
+            if lootbox_name == 'CARTEL Noble/Patron Case':
+                required_role_names = "CARTEL Noble or CARTEL Patron"
+            elif lootbox_name == 'CARTEL Initiates Case':
+                required_role_names = "CARTEL Initiates"
+            elif lootbox_name == 'CARTEL Staff Team Case':
+                required_role_names = "CARTEL Staff Team"
+            else:
+                required_role_names = "required roles"
+                
+            embed = discord.Embed(
+                title="🚫 Access Restricted",
+                description=f"You need the **{required_role_names}** role to open this lootbox.",
+                color=0xFF4444
+            )
+            embed.add_field(
+                name="Available Lootboxes",
+                value="Use `/lootbox open` to see lootboxes you can access.",
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return False
+            
+        return True
+
+    async def check_role_permissions_silent(self, interaction: discord.Interaction, lootbox_name: str) -> bool:
+        """Check role permissions without sending error messages"""
+        if not lootbox_name or lootbox_name not in self.lootbox_role_restrictions:
+            return True  # No restrictions for other lootboxes
+            
+        required_roles = self.lootbox_role_restrictions[lootbox_name]
+        user_role_ids = [role.id for role in interaction.user.roles] if hasattr(interaction.user, 'roles') else []
+        
+        return any(role_id in user_role_ids for role_id in required_roles)
 
     async def lootbox(self, interaction: discord.Interaction, action: str, lootbox_name: Optional[str]):
         """Main lootbox command"""
@@ -100,6 +154,10 @@ class LootboxCommands:
                 )
 
                 for lootbox in lootboxes:
+                    # Check if user has access to this lootbox
+                    if not await self.check_role_permissions_silent(interaction, lootbox['name']):
+                        continue  # Skip restricted lootboxes
+                        
                     # Check user's daily limit
                     opens_today, max_opens = await self.lootbox_system.check_daily_limit(
                         interaction.user.id, interaction.guild_id, lootbox['id']
@@ -122,6 +180,10 @@ class LootboxCommands:
 
             # Find the specific lootbox (case-insensitive)
             lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name.strip())
+
+            # Check role restrictions for specific lootboxes
+            if not await self.check_role_permissions(interaction, lootbox_name):
+                return
 
             if not lootbox_config:
                 await interaction.followup.send(
