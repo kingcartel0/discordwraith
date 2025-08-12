@@ -284,8 +284,8 @@ class WorkingSCVerifier:
                     r'Org\s*Rank[:\s]*<[^>]*>([^<]+)',
                     r'Organization\s*Rank[:\s]*<[^>]*>([^<]+)',
                     
-                    # Star Citizen specific titles and roles (comprehensive list)
-                    r'(Bounty Hunter|Merchant|Explorer|Pilot|Captain|Commander|Admiral|Lieutenant|Sergeant|Corporal|Private|Citizen|Freelancer|Smuggler|Pirate|Trader|Miner|Engineer|Medic|Security|Fighter|Scout|Developer|Gunner|Navigator|Mechanic|Diplomat|Operative|Specialist|Researcher|Salvage|Transport|Courier|Racer)',
+                    # Star Citizen specific titles and roles (comprehensive 2025 list from RSI wiki)
+                    r'(Scout|Bounty Hunter|Mercenary|Freelancer|Colonel|Rear Admiral|Vice Admiral|Admiral|Grand Admiral|High Admiral|Space Marshal|Wing Commander|Praetorian|Legatus Navium|Advocate|Recruiter|Golden Ticket|Squad Leader|Fleet Admiral|Guardian Angel|Pirate Swarm Victor|Apex Predator|Guide|Original Backer|Veteran Backer|Bug Skipper|High Jacket|No Scents|Big Benny Reliant|Alpha 3\.9 Referral Bonus|Ship Showdown Referral Bonus|Alpha 3\.12 Referral Bonus|Fall Referral Bonus|Red Festival 2025|Coramor 2955|Ship Showdown 2955 Phase 1|Merchant|Explorer|Pilot|Captain|Commander|Lieutenant|Sergeant|Corporal|Private|Citizen|Smuggler|Pirate|Trader|Miner|Engineer|Medic|Security|Fighter|Developer|Gunner|Navigator|Mechanic|Diplomat|Operative|Specialist|Researcher|Salvage|Transport|Courier|Racer|CIG Staff|Forum Moderator|Clearance Level Ultra)',
                     
                     # Broader patterns for catching custom titles - definition lists
                     r'<dt[^>]*>[Tt]itle</dt>\s*<dd[^>]*>([^<]+)</dd>',
@@ -345,8 +345,8 @@ class WorkingSCVerifier:
                     # Title/role patterns that might contain Star Citizen badges
                     r'<div[^>]*class="[^"]*role[^"]*"[^>]*>([^<]+)</div>',
                     r'<span[^>]*class="[^"]*role[^"]*"[^>]*>([^<]+)</span>',
-                    # Look for specific Star Citizen badge terms
-                    r'(Bounty Hunter|Developer|Veteran Backer|Golden Ticket|Original Backer|Vice Admiral|Rear Admiral|Commodore|Captain|Commander|Lieutenant Commander|Lieutenant|Sub Lieutenant|Flight Lieutenant|Squadron Leader|Wing Commander|Group Captain|Air Commodore|Air Vice-Marshal|Air Marshal|Air Chief Marshal)',
+                    # Look for specific Star Citizen badge terms (comprehensive 2025 list)
+                    r'(Scout|Bounty Hunter|Mercenary|Freelancer|Colonel|Rear Admiral|Vice Admiral|Admiral|Grand Admiral|High Admiral|Space Marshal|Wing Commander|Praetorian|Legatus Navium|Advocate|Recruiter|Golden Ticket|Squad Leader|Fleet Admiral|Guardian Angel|Pirate Swarm Victor|Apex Predator|Guide|Original Backer|Veteran Backer|Bug Skipper|High Jacket|No Scents|Big Benny Reliant|Developer|Commodore|Captain|Commander|Lieutenant Commander|Lieutenant|Sub Lieutenant|Flight Lieutenant|Squadron Leader|Group Captain|Air Commodore|Air Vice-Marshal|Air Marshal|Air Chief Marshal|Red Festival 2025|Coramor 2955|Ship Showdown 2955|CIG Staff|Forum Moderator|Clearance Level Ultra)',
                 ]
                 
                 badge_found = None
