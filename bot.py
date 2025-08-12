@@ -686,6 +686,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                 'location': location_data,
                                 'fluency': fluency_data,
                                 'citizen_id': citizen_record,
+                                'badge': data.get('badge'),  # Extract Star Citizen display title badge
                                 'organization': {
                                     'name': org_name,
                                     'image': org_image,
@@ -693,6 +694,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                     'rank': org_rank
                                 }
                             }
+                            print(f"🏷️ Extracted badge from API: {data.get('badge')}")
                             print(f"🌍 Location data from API: {location_data}")
                             print(f"🗣️ Fluency data from API: {fluency_data}")
                             print(f"🏢 Organization data from API: {org_name} ({org_sid}) - {org_rank}")
@@ -2157,24 +2159,30 @@ class SCBotVerifyView(discord.ui.View):
                                 # Extract display title from profile data if available
                                 display_title = ""
                                 if profile_data and isinstance(profile_data, dict):
-                                    # Check the API structure - badge is in profile_data['profile']['badge']
-                                    # But the profile_data passed here is the flattened version
-                                    # First check if badge exists directly, then look for nested structure
-                                    if 'badge' in profile_data and profile_data['badge']:
+                                    print(f"🔍 Debug profile data keys: {list(profile_data.keys())}")
+                                    
+                                    # Priority order: badge first (the Star Citizen display title), then fallbacks
+                                    # From API logs we can see badge is at profile_data['profile']['badge']
+                                    
+                                    # Check for badge in nested profile structure first (this is the Star Citizen badge)
+                                    if 'profile' in profile_data and isinstance(profile_data['profile'], dict):
+                                        nested_profile = profile_data['profile']
+                                        if 'badge' in nested_profile and nested_profile['badge']:
+                                            display_title = nested_profile['badge']
+                                            print(f"🔍 Found Star Citizen badge from API: {display_title}")
+                                    
+                                    # If no nested badge found, check if badge exists directly
+                                    elif 'badge' in profile_data and profile_data['badge']:
                                         display_title = profile_data['badge']
-                                        print(f"🔍 Found display title from badge: {display_title}")
-                                    elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
-                                        nested_badge = profile_data['profile'].get('badge')
-                                        if nested_badge:
-                                            display_title = nested_badge
-                                            print(f"🔍 Found display title from nested badge: {display_title}")
-                                    else:
-                                        # Fallback to other keys
-                                        title_keys = ['display_title', 'title', 'role', 'occupation']
+                                        print(f"🔍 Found display title from direct badge: {display_title}")
+                                    
+                                    # Only use fallback keys if no badge found
+                                    if not display_title:
+                                        title_keys = ['title', 'role', 'occupation']  # Removed display_title as it's showing "Profile"
                                         for key in title_keys:
                                             if key in profile_data and profile_data[key]:
                                                 display_title = profile_data[key]
-                                                print(f"🔍 Found display title from {key}: {display_title}")
+                                                print(f"🔍 Found display title from fallback {key}: {display_title}")
                                                 break
                                     
                                     print(f"🔍 Final extracted display title: '{display_title}'")
