@@ -1313,13 +1313,14 @@ class LootboxSystem:
                     if (progress >= 0.80 and distance_from_center < 200) or (progress >= 0.90) or (progress >= 1.0):  # Final phase OR completely stopped
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress} (center card)")
                         
-                        # Calculate banner position - ABOVE the winning card
+                        # Calculate banner position - CENTERED in the visible area, not tied to card position
                         banner_height = 35
-                        banner_y = max(5, card_y - banner_height - 10)  # Position banner above the card
-                        banner_width = card_width
+                        banner_width = 200  # Fixed width for better centering
                         
-                        # Always center the banner properly over the winning card
-                        banner_x = winning_card_x  # Use the same x position as the winning card
+                        # Always center the banner in the middle of the visible reel area
+                        visible_center_x = self.reel_x + (self.reel_width // 2)
+                        banner_x = visible_center_x - (banner_width // 2)  # Center banner in visible area
+                        banner_y = max(5, card_y - banner_height - 10)  # Position banner above the cards
 
                         # Draw banner background with proper bounds checking
                         try:
@@ -1327,10 +1328,11 @@ class LootboxSystem:
                         except:
                             banner_fill = (255, 215, 0)  # Gold/yellow fallback
 
-                        # Only adjust if banner would extend beyond total frame width, but keep it centered over card
-                        if banner_x + banner_width > self.total_width:
-                            # If banner extends beyond right edge, adjust left but keep centered over card
-                            banner_x = max(winning_card_x, self.total_width - banner_width - 5)
+                        # Ensure banner stays within frame bounds
+                        if banner_x < 5:
+                            banner_x = 5
+                        elif banner_x + banner_width > self.total_width - 5:
+                            banner_x = self.total_width - banner_width - 5
                         
                         # Ensure banner y position is visible
                         banner_y = max(5, banner_y)
