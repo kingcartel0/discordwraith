@@ -1987,12 +1987,34 @@ class ProfileConfirmationView(EnhancedView):
                                     
                                     if guild_config and guild_config[0]:  # force_nicknames is True
                                         nickname_format = guild_config[1] or "{rsi_handle}"
+                                        
+                                        # Get profile data to extract display title/badge
+                                        from utils.working_sc_verification import WorkingSCVerifier
+                                        verifier = WorkingSCVerifier()
+                                        profile_data = await verifier.get_profile_data(self.handle)
+                                        
+                                        # Try to get API data with badge information
+                                        api_data = await verifier.get_api_data_with_verification(self.handle, self.verification_code)
+                                        
+                                        display_title = ""
+                                        if api_data and api_data.get('badge'):
+                                            display_title = api_data['badge']
+                                            print(f"🏷️ Using API badge: {display_title}")
+                                        elif profile_data and profile_data.get('display_title'):
+                                            display_title = profile_data['display_title']
+                                            print(f"🏷️ Using profile display_title: {display_title}")
+                                        elif profile_data and profile_data.get('badge'):
+                                            display_title = profile_data['badge']
+                                            print(f"🏷️ Using profile badge: {display_title}")
+                                        
                                         new_nickname = nickname_format.format(
                                             rsi_handle=self.handle,
                                             username=interaction.user.display_name,
-                                            title="",
-                                            display_title=""
+                                            title=display_title,
+                                            display_title=display_title
                                         )
+                                        
+                                        await verifier.close()
                                         
                                         if interaction.guild.me.guild_permissions.manage_nicknames:
                                             await interaction.user.edit(nick=new_nickname, reason=f"Star Citizen verification: @{self.handle}")

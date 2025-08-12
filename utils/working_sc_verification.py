@@ -305,15 +305,16 @@ class WorkingSCVerifier:
                         title = re.sub(r'\s+', ' ', title).strip()
                         print(f"🔍 Debug: Found potential title match: '{title}' from pattern: {pattern[:50]}...")
                         if title and title != "Unknown" and title != "N/A" and len(title) > 2 and len(title) < 50:
-                            # Filter out common non-title text including "Profile"
+                            # Filter out template variables and common non-title text
                             skip_titles = ['profile', 'select', 'click', 'view', 'edit', 'update', 'save', 'cancel', 'submit', 'loading', 'error', 'home', 'settings', 'account', 'navigation', 'menu']
-                            if not any(skip in title.lower() for skip in skip_titles):
+                            # Also skip template variables like {$title}, {{title}}, etc.
+                            if not any(skip in title.lower() for skip in skip_titles) and not re.match(r'^[\{\$\}]+.*[\{\$\}]*$', title):
                                 profile_data['title'] = title
                                 profile_data['display_title'] = title  # Also set as display_title for compatibility
                                 print(f"✅ Set display title: '{title}'")
                                 break
                             else:
-                                print(f"❌ Skipped potential title '{title}' - contains filtered word")
+                                print(f"❌ Skipped potential title '{title}' - contains filtered word or template variable")
                         else:
                             print(f"❌ Skipped potential title '{title}' - length or content validation failed")
                 else:
