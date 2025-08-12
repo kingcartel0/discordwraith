@@ -1294,6 +1294,9 @@ class SCBotVerifyView(EnhancedView):
                 print(f"🔍 Debug - Final display_title value: '{display_title}'")
 
                 try:
+                    # Initialize nickname to prevent NameError
+                    new_nickname = self.rsi_handle
+                    
                     if nickname_settings and nickname_settings.get('enabled'):
                         # Use format from settings
                         nickname_format = nickname_settings.get('format', '{rsi_handle}')
@@ -1317,6 +1320,8 @@ class SCBotVerifyView(EnhancedView):
                         else:
                             new_nickname = self.rsi_handle
 
+                    print(f"🏷️ Attempting to set nickname to: '{new_nickname}'")
+                    
                     if member.nick != new_nickname:
                         await member.edit(nick=new_nickname, reason=f"Star Citizen verification: {self.rsi_handle}")
                         print(f"✅ Set nickname to: {new_nickname}")
@@ -1328,7 +1333,7 @@ class SCBotVerifyView(EnhancedView):
                 except Exception as e:
                     print(f"❌ Error setting nickname: {e}")
                     print(f"❌ Debug - display_title value: {display_title}")
-                    print(f"❌ Debug - new_nickname value: {new_nickname}")
+                    print(f"❌ Debug - new_nickname value: {new_nickname if 'new_nickname' in locals() else 'NOT_DEFINED'}")
                     print(f"❌ Debug - profile_data keys: {list(profile_data.keys()) if profile_data else 'None'}")
 
             # Step 5: Store successful verification with display title
