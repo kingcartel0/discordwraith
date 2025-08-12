@@ -261,20 +261,11 @@ class WorkingSCVerifier:
 
                 # Extract Rank/Title/Role information - comprehensive patterns for RSI website
                 title_patterns = [
-                    # Enhanced RSI profile title patterns - looking for display titles in various contexts
-                    r'<span[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</span>',
-                    r'<div[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</div>', 
-                    r'<p[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</p>',
-                    
-                    # RSI citizen profile specific patterns
+                    # RSI citizen profile specific patterns - most specific first
                     r'<span[^>]*class="[^"]*label[^"]*"[^>]*>Title</span>.*?<span[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</span>',
                     r'<span[^>]*class="[^"]*label[^"]*"[^>]*>Display Title</span>.*?<span[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</span>',
                     r'Title[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
                     r'Display\s*Title[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
-                    
-                    # More generic value patterns
-                    r'<strong[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z\s]+)</strong>',
-                    r'<span[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z\s]{3,30})</span>',
                     
                     # Organization and role patterns  
                     r'Rank[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
@@ -282,8 +273,10 @@ class WorkingSCVerifier:
                     r'Position[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
                     r'Occupation[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
                     
-                    # Star Citizen specific titles and roles (comprehensive list)
-                    r'(Bounty Hunter|Merchant|Explorer|Pilot|Captain|Commander|Admiral|Lieutenant|Sergeant|Corporal|Private|Citizen|Freelancer|Smuggler|Pirate|Trader|Miner|Engineer|Medic|Security|Fighter|Scout|Developer|Gunner|Navigator|Mechanic|Diplomat|Operative|Specialist|Researcher|Salvage|Transport|Courier|Racer)',
+                    # Enhanced RSI profile title patterns - more specific selectors
+                    r'<span[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</span>',
+                    r'<div[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</div>', 
+                    r'<p[^>]*class="[^"]*title[^"]*"[^>]*>([^<]+)</p>',
                     
                     # Organization rank patterns
                     r'<span[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</span>',
@@ -291,10 +284,17 @@ class WorkingSCVerifier:
                     r'Org\s*Rank[:\s]*<[^>]*>([^<]+)',
                     r'Organization\s*Rank[:\s]*<[^>]*>([^<]+)',
                     
-                    # Broader patterns for catching custom titles
+                    # Star Citizen specific titles and roles (comprehensive list)
+                    r'(Bounty Hunter|Merchant|Explorer|Pilot|Captain|Commander|Admiral|Lieutenant|Sergeant|Corporal|Private|Citizen|Freelancer|Smuggler|Pirate|Trader|Miner|Engineer|Medic|Security|Fighter|Scout|Developer|Gunner|Navigator|Mechanic|Diplomat|Operative|Specialist|Researcher|Salvage|Transport|Courier|Racer)',
+                    
+                    # Broader patterns for catching custom titles - definition lists
                     r'<dt[^>]*>[Tt]itle</dt>\s*<dd[^>]*>([^<]+)</dd>',
                     r'<dt[^>]*>[Rr]ole</dt>\s*<dd[^>]*>([^<]+)</dd>',
                     r'<dt[^>]*>[Pp]osition</dt>\s*<dd[^>]*>([^<]+)</dd>',
+                    
+                    # Less generic value patterns - be more restrictive to avoid "Profile" matches
+                    r'<strong[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{2,25}[A-Za-z])</strong>',  # More restrictive: must start and end with letter
+                    r'<span[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{2,25}[A-Za-z])</span>',   # More restrictive: must start and end with letter
                 ]
                 
                 for pattern in title_patterns:
@@ -303,13 +303,19 @@ class WorkingSCVerifier:
                         title = re.sub(r'<[^>]+>', '', title_match.group(1)).strip()
                         # Clean up whitespace and newlines
                         title = re.sub(r'\s+', ' ', title).strip()
+                        print(f"🔍 Debug: Found potential title match: '{title}' from pattern: {pattern[:50]}...")
                         if title and title != "Unknown" and title != "N/A" and len(title) > 2 and len(title) < 50:
-                            # Filter out common non-title text
-                            skip_titles = ['select', 'click', 'view', 'edit', 'update', 'save', 'cancel', 'submit', 'loading', 'error']
+                            # Filter out common non-title text including "Profile"
+                            skip_titles = ['profile', 'select', 'click', 'view', 'edit', 'update', 'save', 'cancel', 'submit', 'loading', 'error', 'home', 'settings', 'account', 'navigation', 'menu']
                             if not any(skip in title.lower() for skip in skip_titles):
                                 profile_data['title'] = title
                                 profile_data['display_title'] = title  # Also set as display_title for compatibility
+                                print(f"✅ Set display title: '{title}'")
                                 break
+                            else:
+                                print(f"❌ Skipped potential title '{title}' - contains filtered word")
+                        else:
+                            print(f"❌ Skipped potential title '{title}' - length or content validation failed")
                 else:
                     # Try to extract from organization context if no direct title found
                     org_title_patterns = [
