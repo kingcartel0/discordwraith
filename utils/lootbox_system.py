@@ -1273,6 +1273,104 @@ class LootboxSystem:
             # Find the winning prize in the items list
             winning_prize_id = winning_prize.get('id')
             winning_card_index = -1
+            
+            # Find the winning card position
+            for i, item in enumerate(items):
+                if item.get('id') == winning_prize_id:
+                    winning_card_index = i
+                    break
+            
+            if winning_card_index >= 0:
+                # Calculate winning card position
+                winning_card_x = reel_x + winning_card_index * (self.item_width + self.item_spacing) - offset
+                card_center = winning_card_x + (self.item_width // 2)
+                distance_from_center = abs(card_center - center_x)
+                print(f"DEBUG: Winning card at x={winning_card_x}, center={card_center}, distance_from_center={distance_from_center}")
+
+                # ALWAYS show indicator during pause phase (progress = 1.0) regardless of distance
+                # Also show if card is reasonably close to center during deceleration
+                should_show_indicator = (progress >= 1.0) or (progress > 0.75) or (progress > 0.60 and distance_from_center < 1000) or (progress > 0.40 and distance_from_center < 500)
+                print(f"DEBUG: Should show indicator: {should_show_indicator} (progress={progress}, distance={distance_from_center})")
+                
+                if should_show_indicator:
+                    # Highlight winning card with golden glow
+                    card_y = self.background_padding + 25
+                    card_width = self.item_width - 10
+                    card_height = self.reel_height - 50
+                    
+                    # Draw glowing border around winning card
+                    glow_color = (255, 215, 0, 200)  # Golden glow
+                    for glow_width in range(3, 0, -1):
+                        glow_margin = glow_width + 1
+                        draw.rounded_rectangle([
+                            (winning_card_x + glow_margin, card_y + glow_margin),
+                            (winning_card_x + card_width - glow_margin, card_y + card_height - glow_margin)
+                        ], radius=12 - glow_margin, outline=glow_color, width=2)
+
+                    # Draw prominent "WINNER!" banner - show when animation is nearly complete or stopped
+                    # Updated logic: show during final phase when card is centered or when animation is paused
+                    # Made more aggressive to ensure WINNER text always appears in final frames
+                    if (progress >= 0.80 and distance_from_center < 200) or (progress >= 0.90) or (progress >= 1.0):  # Final phase OR completely stopped
+                        print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress} (center card)")
+                        
+                        # Calculate banner position - ABOVE the winning card
+                        banner_height = 35
+                        banner_y = max(5, card_y - banner_height - 10)  # Position banner above the card
+                        banner_width = card_width
+                        
+                        # Always center the banner properly over the winning card
+                        banner_x = winning_card_x  # Use the same x position as the winning card
+
+                        # Draw banner background with proper bounds checking
+                        try:
+                            banner_fill = active_theme['winning_indicator_color']
+                        except:
+                            banner_fill = (255, 215, 0)  # Gold/yellow fallback
+
+                        # Only adjust if banner would extend beyond total frame width, but keep it centered over card
+                        if banner_x + banner_width > self.total_width:
+                            # If banner extends beyond right edge, adjust left but keep centered over card
+                            banner_x = max(winning_card_x, self.total_width - banner_width - 5)
+                        
+                        # Ensure banner y position is visible
+                        banner_y = max(5, banner_y)
+
+                        # Draw the banner background
+                        draw.rounded_rectangle([
+                            (banner_x, banner_y),
+                            (banner_x + banner_width, banner_y + banner_height)
+                        ], radius=8, fill=banner_fill)
+
+                        # Draw banner text
+                        try:
+                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 18)  # Bigger font
+                        except:
+                            banner_font = ImageFont.load_default()
+
+                        banner_text = "WINNER!"
+                        text_bbox = draw.textbbox((0, 0), banner_text, font=banner_font)
+                        text_width = text_bbox[2] - text_bbox[0]
+                        text_x = banner_x + (banner_width - text_width) // 2
+                        text_y = banner_y + 6
+
+                        # Draw text with shadow for visibility
+                        draw.text((text_x + 2, text_y + 2), banner_text, fill=(0, 0, 0, 255), font=banner_font)
+                        draw.text((text_x, text_y), banner_text, fill=(255, 255, 255, 255), font=banner_font)
+                else:
+                    print(f"DEBUG: Winning card too far from center: distance={distance_from_center}")
+            else:
+                print(f"DEBUG: Winning prize not found in items list")
+        else:
+            if not winning_prize:
+                print(f"DEBUG: No winning prize provided")
+            else:
+                print(f"DEBUG: Progress {progress} not yet at threshold (0.20)")
+
+        # Convert to bytes
+        buffer = io.BytesIO()
+        img.save(buffer, format='PNG')
+        buffer.seek(0)
+        return buffer.getvalue()
 
             for i, item in enumerate(items):
                 if item.get('id') == winning_prize_id:
