@@ -1269,15 +1269,30 @@ class SCBotVerifyView(EnhancedView):
                 nickname_settings = verification_db.get_forced_nickname_settings(guild.id)
                 print(f"🏷️ Nickname settings: {nickname_settings}")
 
+                # Extract display title first, outside of the try block
+                display_title = None
+                if profile_data:
+                    # Debug: Print profile_data structure
+                    print(f"🔍 Debug - profile_data structure: {profile_data}")
+                    
+                    # Try different possible locations for display title
+                    display_title = (profile_data.get('display_title') or 
+                                   profile_data.get('title') or 
+                                   profile_data.get('badge'))
+                    
+                    # Check if profile_data has nested structure from API response
+                    if not display_title and 'profile' in profile_data:
+                        profile_section = profile_data.get('profile', {})
+                        if isinstance(profile_section, dict):
+                            display_title = profile_section.get('badge')
+                            print(f"🔍 Debug - Found badge in nested profile: {display_title}")
+                    
+                    print(f"🔍 Debug - Final display_title: {display_title}")
+
                 try:
                     if nickname_settings and nickname_settings.get('enabled'):
                         # Use format from settings
                         nickname_format = nickname_settings.get('format', '{rsi_handle}')
-                        
-                        # Get display title if available from profile data
-                        display_title = None
-                        if profile_data and (profile_data.get('display_title') or profile_data.get('title')):
-                            display_title = profile_data.get('display_title') or profile_data.get('title')
                         
                         # Format nickname with display title support
                         if display_title and '{display_title}' in nickname_format:
@@ -1292,15 +1307,6 @@ class SCBotVerifyView(EnhancedView):
                                 rsi_handle=self.rsi_handle
                             )
                     else:
-                        # Check if we should use display title format by default for SCbot Panel
-                        display_title = None
-                        if profile_data:
-                            # Try different possible locations for display title
-                            display_title = (profile_data.get('display_title') or 
-                                           profile_data.get('title') or 
-                                           profile_data.get('badge') or
-                                           (profile_data.get('profile', {}).get('badge') if isinstance(profile_data.get('profile'), dict) else None))
-                        
                         # Default format: {rsi_handle} | {display_title} if display title exists, otherwise just {rsi_handle}
                         if display_title:
                             new_nickname = f"{self.rsi_handle} | {display_title}"
@@ -1317,6 +1323,9 @@ class SCBotVerifyView(EnhancedView):
                     print(f"❌ No permission to change nickname for {member}")
                 except Exception as e:
                     print(f"❌ Error setting nickname: {e}")
+                    print(f"❌ Debug - display_title value: {display_title}")
+                    print(f"❌ Debug - new_nickname value: {new_nickname}")
+                    print(f"❌ Debug - profile_data keys: {list(profile_data.keys()) if profile_data else 'None'}")
 
             # Step 5: Store successful verification with display title
             display_title = None
