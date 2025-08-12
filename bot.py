@@ -1357,6 +1357,186 @@ intents.message_content = True
 intents.guilds = True
 intents.members = True
 
+# Cache Cleanup System
+class CacheCleanupSystem:
+    """Automatic cache and unused file cleanup system"""
+    
+    def __init__(self, bot):
+        self.bot = bot
+        self.cleanup_interval = 3600  # 1 hour in seconds
+        self.running = False
+        self.cleanup_task = None
+        
+    async def start_cleanup_system(self):
+        """Start the automatic cache cleanup system"""
+        if self.running:
+            return
+            
+        self.running = True
+        self.cleanup_task = asyncio.create_task(self.cleanup_loop())
+        logger.info("🧹 Started automatic cache cleanup system")
+        
+    async def stop_cleanup_system(self):
+        """Stop the cleanup system"""
+        self.running = False
+        if self.cleanup_task:
+            self.cleanup_task.cancel()
+            
+    async def cleanup_loop(self):
+        """Main cleanup loop"""
+        import time
+        
+        while self.running:
+            try:
+                await asyncio.sleep(self.cleanup_interval)  # Wait 1 hour
+                await self.perform_cleanup()
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error(f"❌ Cache cleanup error: {e}")
+                
+    async def perform_cleanup(self):
+        """Perform comprehensive cleanup of cache and unused files"""
+        import os
+        import shutil
+        import glob
+        from pathlib import Path
+        
+        try:
+            logger.info("🧹 Starting cache cleanup cycle...")
+            cleaned_size = 0
+            cleaned_files = 0
+            
+            # Define directories and patterns to clean
+            cleanup_targets = [
+                # Python cache
+                {'path': '__pycache__', 'pattern': '*.pyc', 'recursive': True},
+                {'path': 'utils/__pycache__', 'pattern': '*.pyc', 'recursive': True},
+                
+                # Temporary files
+                {'path': '.', 'pattern': '*.tmp', 'recursive': True},
+                {'path': '.', 'pattern': '*.temp', 'recursive': True},
+                {'path': '.', 'pattern': '*~', 'recursive': True},
+                
+                # Log files (older than 24 hours)
+                {'path': '.', 'pattern': '*.log', 'recursive': True, 'age_hours': 24},
+                
+                # Map cache (older than 2 hours to allow reuse)
+                {'path': 'public/maps', 'pattern': '*.png', 'recursive': True, 'age_hours': 2},
+                {'path': 'public/maps', 'pattern': '*.jpg', 'recursive': True, 'age_hours': 2},
+                
+                # Generated artwork cache (older than 6 hours)
+                {'path': '.', 'pattern': 'generated_*.png', 'recursive': True, 'age_hours': 6},
+                {'path': '.', 'pattern': 'temp_*.png', 'recursive': True, 'age_hours': 1},
+                
+                # Database backups (older than 7 days)
+                {'path': '.', 'pattern': '*.db.backup*', 'recursive': True, 'age_hours': 168},
+                
+                # Node modules cache (if exists)
+                {'path': 'node_modules/.cache', 'pattern': '*', 'recursive': True},
+            ]
+            
+            current_time = time.time()
+            
+            for target in cleanup_targets:
+                try:
+                    base_path = target['path']
+                    pattern = target['pattern']
+                    age_hours = target.get('age_hours', 0)
+                    recursive = target.get('recursive', False)
+                    
+                    # Skip if directory doesn't exist
+                    if not os.path.exists(base_path):
+                        continue
+                        
+                    # Find files matching pattern
+                    if recursive:
+                        search_pattern = os.path.join(base_path, '**', pattern)
+                        files = glob.glob(search_pattern, recursive=True)
+                    else:
+                        search_pattern = os.path.join(base_path, pattern)
+                        files = glob.glob(search_pattern)
+                    
+                    for file_path in files:
+                        try:
+                            # Check if file exists and get stats
+                            if not os.path.exists(file_path):
+                                continue
+                                
+                            file_stat = os.stat(file_path)
+                            file_age = (current_time - file_stat.st_mtime) / 3600  # Hours
+                            file_size = file_stat.st_size
+                            
+                            # Check age requirement
+                            if age_hours > 0 and file_age < age_hours:
+                                continue
+                                
+                            # Remove file or directory
+                            if os.path.isfile(file_path):
+                                os.remove(file_path)
+                                cleaned_size += file_size
+                                cleaned_files += 1
+                            elif os.path.isdir(file_path):
+                                shutil.rmtree(file_path)
+                                cleaned_files += 1
+                                
+                        except Exception as e:
+                            # Continue with other files if one fails
+                            logger.debug(f"❌ Could not clean {file_path}: {e}")
+                            continue
+                            
+                except Exception as e:
+                    logger.debug(f"❌ Error cleaning {target}: {e}")
+                    continue
+            
+            # Clean empty directories
+            empty_dirs_cleaned = await self.clean_empty_directories()
+            
+            # Convert cleaned size to human readable format
+            if cleaned_size >= 1024 * 1024:
+                size_str = f"{cleaned_size / (1024 * 1024):.2f} MB"
+            elif cleaned_size >= 1024:
+                size_str = f"{cleaned_size / 1024:.2f} KB"
+            else:
+                size_str = f"{cleaned_size} bytes"
+                
+            logger.info(f"🧹 Cache cleanup completed: {cleaned_files} files, {size_str}, {empty_dirs_cleaned} empty dirs")
+            
+        except Exception as e:
+            logger.error(f"❌ Cache cleanup failed: {e}")
+            
+    async def clean_empty_directories(self):
+        """Remove empty directories"""
+        import os
+        
+        empty_dirs_cleaned = 0
+        
+        try:
+            # Common directories that can become empty
+            check_dirs = [
+                'public/maps',
+                '__pycache__',
+                'utils/__pycache__',
+                '.cache',
+                'temp'
+            ]
+            
+            for dir_path in check_dirs:
+                if os.path.exists(dir_path) and os.path.isdir(dir_path):
+                    try:
+                        # Check if directory is empty
+                        if not os.listdir(dir_path):
+                            os.rmdir(dir_path)
+                            empty_dirs_cleaned += 1
+                    except Exception:
+                        # Directory not empty or can't be removed, skip
+                        continue
+                        
+        except Exception as e:
+            logger.debug(f"❌ Error cleaning empty directories: {e}")
+            
+        return empty_dirs_cleaned
+
 bot = commands.Bot(command_prefix='!', intents=intents)
 
 # Initialize all systems
