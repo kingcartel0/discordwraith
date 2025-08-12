@@ -1217,12 +1217,12 @@ class LootboxSystem:
                     if progress >= 0.75:  # Show winner banner during deceleration (matches animation timing)
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress}")
                         
-                        # FIXED POSITION BANNER - not tied to any card position
-                        banner_height = 40
-                        banner_width = 180
+                        # BANNER CENTERED OVER WINNING CARD
+                        banner_height = 50
+                        banner_width = 200
                         
-                        # Position banner at ABSOLUTE CENTER of the entire frame
-                        banner_x = (self.total_width - banner_width) // 2  # Center horizontally in entire frame
+                        # Position banner centered above the winning card
+                        banner_x = winning_card_x + (self.item_width - banner_width) // 2
                         banner_y = 10  # Fixed position near top of frame
                         
                         # Gold banner background
@@ -1234,9 +1234,9 @@ class LootboxSystem:
                             (banner_x + banner_width, banner_y + banner_height)
                         ], radius=10, fill=banner_fill, outline=(255, 255, 255), width=3)
 
-                        # Draw banner text
+                        # Draw banner text - LARGER SIZE AND NO SHADOW
                         try:
-                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 20)
+                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 32)
                         except:
                             banner_font = ImageFont.load_default()
 
@@ -1246,8 +1246,7 @@ class LootboxSystem:
                         text_x = banner_x + (banner_width - text_width) // 2
                         text_y = banner_y + 8
 
-                        # Draw text with strong shadow
-                        draw.text((text_x + 3, text_y + 3), banner_text, fill=(0, 0, 0, 255), font=banner_font)
+                        # Draw text without shadow - just clean white text
                         draw.text((text_x, text_y), banner_text, fill=(255, 255, 255, 255), font=banner_font)
                 else:
                     print(f"DEBUG: Winning card too far from center: distance={distance_from_center}")
