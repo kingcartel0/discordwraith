@@ -139,6 +139,13 @@ Sophisticated Discord membership application filtering that automatically denies
   - Updated border positioning in both `draw_item` function (animation cards) and winning card highlight borders
   - Borders now drawn within card boundaries using proper margin offsets to prevent bleeding outside rounded corners
   - Consistent visual quality across all lootbox card displays
+- ✅ **RESOLVED: Daily limit enforcement bug (CRITICAL FIX - August 12, 2025)**
+  - Fixed PostgreSQL transaction state errors that prevented daily limit counters from updating
+  - Updated `check_daily_limit` and `increment_daily_opens` functions with autocommit functionality
+  - Resolved "current transaction is aborted, commands ignored until end of transaction block" errors
+  - Replaced problematic `get_db_connection` method calls with direct PostgreSQL connections
+  - **Confirmed working**: Database shows users properly limited to 10 daily opens per lootbox
+  - Daily limits now properly reset at midnight and enforce the 10-opening restriction
 - ✅ Enhanced `create_gradient_background` method with proper radius parameter handling
 - ✅ Resolved synchronous/asynchronous initialization conflicts in Discord UI components
 - ✅ Lootbox system now running error-free with professional card generation and proper form validation
