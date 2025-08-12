@@ -1908,18 +1908,59 @@ class ProfileConfirmationView(EnhancedView):
                         role = interaction.guild.get_role(verification_role_id)
                         if role:
                             try:
-                                await interaction.user.add_roles(role)
+                                await interaction.user.add_roles(role, reason=f"Star Citizen verification completed for @{self.handle}")
                                 embed.add_field(
                                     name="Role Added",
                                     value=f"You have been given the {role.mention} role!",
                                     inline=False
                                 )
+                                print(f"✅ Assigned verification role {role.name} to {interaction.user}")
+                                
+                                # Also handle nickname setting here
+                                try:
+                                    # Check if forced nicknames are enabled
+                                    import psycopg2
+                                    import os
+                                    from dotenv import load_dotenv
+                                    load_dotenv()
+                                    
+                                    guild_conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+                                    guild_cursor = guild_conn.cursor()
+                                    guild_cursor.execute("SELECT force_nicknames, nickname_format FROM guild_config WHERE guild_id = %s", (interaction.guild.id,))
+                                    guild_config = guild_cursor.fetchone()
+                                    guild_cursor.close()
+                                    guild_conn.close()
+                                    
+                                    if guild_config and guild_config[0]:  # force_nicknames is True
+                                        nickname_format = guild_config[1] or "{rsi_handle}"
+                                        new_nickname = nickname_format.format(
+                                            rsi_handle=self.handle,
+                                            username=interaction.user.display_name,
+                                            title=""
+                                        )
+                                        
+                                        if interaction.guild.me.guild_permissions.manage_nicknames:
+                                            await interaction.user.edit(nick=new_nickname, reason=f"Star Citizen verification: @{self.handle}")
+                                            embed.add_field(
+                                                name="Nickname Updated", 
+                                                value=f"Set to: {new_nickname}",
+                                                inline=False
+                                            )
+                                            print(f"✅ Updated nickname to: {new_nickname}")
+                                except Exception as nick_error:
+                                    print(f"❌ Error updating nickname: {nick_error}")
+                                    
                             except discord.Forbidden:
                                 embed.add_field(
                                     name="Note",
                                     value="Could not automatically assign verification role. Please contact an administrator.",
                                     inline=False
                                 )
+                                print(f"❌ Error assigning verification role: Missing Permissions")
+                        else:
+                            print(f"❌ Verification role with ID {verification_role_id} not found in guild")
+                    else:
+                        print("❌ No verification role configured for guild")
 
             else:
                 embed = discord.Embed(
@@ -2032,40 +2073,60 @@ class SCBotVerifyView(discord.ui.View):
                         verification_role = None
                         role_assigned = False
                         try:
-                            guild_config = verification_db.get_guild_organization(interaction.guild.id)
-                            if guild_config and guild_config.get('verification_role_id'):
-                                verification_role = interaction.guild.get_role(guild_config['verification_role_id'])
+                            role_id = verification_db.get_guild_verification_role(interaction.guild.id)
+                            if role_id:
+                                verification_role = interaction.guild.get_role(role_id)
                                 if verification_role:
                                     await interaction.user.add_roles(verification_role, reason=f"Star Citizen verification completed for @{self.rsi_handle}")
                                     role_assigned = True
                                     print(f"✅ Assigned verification role {verification_role.name} to {interaction.user}")
+                                else:
+                                    print(f"❌ Verification role with ID {role_id} not found in guild")
+                            else:
+                                print("❌ No verification role configured for guild")
                         except Exception as role_error:
                             print(f"❌ Error assigning verification role: {role_error}")
 
                         # Update Discord nickname to RSI handle with display title if available
                         nickname_updated = False
                         try:
-                            # Extract display title from profile data if available
-                            display_title = ""
-                            if profile_data and isinstance(profile_data, dict):
-                                # Look for title in various possible keys
-                                title_keys = ['title', 'display_title', 'role', 'occupation', 'badge']
-                                for key in title_keys:
-                                    if key in profile_data and profile_data[key]:
-                                        display_title = profile_data[key]
-                                        break
+                            # Check if forced nicknames are enabled
+                            guild_conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+                            guild_cursor = guild_conn.cursor()
+                            guild_cursor.execute("SELECT force_nicknames, nickname_format FROM guild_config WHERE guild_id = %s", (interaction.guild.id,))
+                            guild_config = guild_cursor.fetchone()
+                            guild_cursor.close()
+                            guild_conn.close()
                             
-                            # Create nickname with title if available
-                            if display_title and display_title.strip():
-                                new_nickname = f"{self.rsi_handle} | {display_title}"
+                            if guild_config and guild_config[0]:  # force_nicknames is True
+                                nickname_format = guild_config[1] or "{rsi_handle}"
+                                
+                                # Extract display title from profile data if available
+                                display_title = ""
+                                if profile_data and isinstance(profile_data, dict):
+                                    # Look for title in various possible keys
+                                    title_keys = ['title', 'display_title', 'role', 'occupation', 'badge']
+                                    for key in title_keys:
+                                        if key in profile_data and profile_data[key]:
+                                            display_title = profile_data[key]
+                                            break
+                                
+                                # Apply nickname format
+                                new_nickname = nickname_format.format(
+                                    rsi_handle=self.rsi_handle,
+                                    username=interaction.user.display_name,
+                                    title=display_title
+                                )
+                                
+                                # Apply nickname if bot has permissions
+                                if interaction.guild.me.guild_permissions.manage_nicknames:
+                                    await interaction.user.edit(nick=new_nickname, reason=f"Star Citizen verification: @{self.rsi_handle}")
+                                    nickname_updated = True
+                                    print(f"✅ Updated nickname to: {new_nickname}")
+                                else:
+                                    print("❌ Bot lacks permission to manage nicknames")
                             else:
-                                new_nickname = self.rsi_handle
-                            
-                            # Apply nickname if bot has permissions
-                            if interaction.guild.me.guild_permissions.manage_nicknames:
-                                await interaction.user.edit(nick=new_nickname, reason=f"Star Citizen verification: @{self.rsi_handle}")
-                                nickname_updated = True
-                                print(f"✅ Updated nickname to: {new_nickname}")
+                                print("❌ Forced nicknames not enabled for this guild")
                         except Exception as nick_error:
                             print(f"❌ Error updating nickname: {nick_error}")
 
