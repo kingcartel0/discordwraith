@@ -1221,8 +1221,17 @@ class LootboxSystem:
                         banner_height = 50
                         banner_width = 200
                         
-                        # Position banner centered above the winning card
-                        banner_x = winning_card_x + (self.item_width - banner_width) // 2
+                        # Position banner centered above the winning card, but ensure it stays visible
+                        # If winning card is off-screen, center banner in the frame
+                        if winning_card_x < 0 or winning_card_x > self.total_width - self.item_width:
+                            # Winning card is off-screen, center banner in frame
+                            banner_x = (self.total_width - banner_width) // 2
+                        else:
+                            # Winning card is visible, center banner over it
+                            banner_x = winning_card_x + (self.item_width - banner_width) // 2
+                            # But ensure banner doesn't go off-screen
+                            banner_x = max(10, min(banner_x, self.total_width - banner_width - 10))
+                        
                         banner_y = 10  # Fixed position near top of frame
                         
                         # Gold banner background
