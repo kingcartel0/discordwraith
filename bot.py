@@ -2087,10 +2087,19 @@ class SCBotVerifyView(discord.ui.View):
                                 if api_data and api_data.get('success') and 'data' in api_data:
                                     data_section = api_data['data']
                                     if 'profile' in data_section and 'badge' in data_section['profile']:
+                                        # CRITICAL: Store badge data directly in profile_data where the nickname logic looks for it
                                         profile_data['badge'] = data_section['profile']['badge']
-                                        print(f"🔍 Preserved API badge data: {data_section['profile']['badge']}")
+                                        print(f"✅ PRESERVED API badge data in profile_data['badge']: '{data_section['profile']['badge']}'")
+                                        
+                                        # Also store other useful API data
+                                        if 'display_name' in data_section['profile']:
+                                            profile_data['api_display_name'] = data_section['profile']['display_name']
+                                        if 'organization' in data_section and data_section['organization']:
+                                            profile_data['api_organization'] = data_section['organization']
                                     else:
-                                        print(f"⚠️ No badge found in API response")
+                                        print(f"⚠️ No badge found in API response structure: {data_section}")
+                                else:
+                                    print(f"⚠️ API response unsuccessful or missing data: {api_data}")
                             else:
                                 print(f"⚠️ API request failed with status: {api_response.status}")
                 except Exception as e:
