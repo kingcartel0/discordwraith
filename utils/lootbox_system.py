@@ -1067,40 +1067,7 @@ class LootboxSystem:
 
         return frames, animated_gif
 
-    async def create_animated_gif(self, frames: List[bytes]) -> bytes:
-        """Create an animated GIF from frame data"""
-        import io
-        from PIL import Image
 
-        try:
-            # Convert frames to PIL Images
-            pil_frames = []
-            for frame_data in frames:
-                frame_img = Image.open(io.BytesIO(frame_data))
-                pil_frames.append(frame_img)
-
-            # Create animated GIF
-            gif_buffer = io.BytesIO()
-
-            # Save with proper timing for 7-second animation
-            pil_frames[0].save(
-                gif_buffer,
-                format='GIF',
-                save_all=True,
-                append_images=pil_frames[1:],
-                duration=200,  # 200ms per frame for 7 second total animation (35 frames * 200ms = 7000ms)
-                loop=0,
-                optimize=True,
-                colors=64  # Reduced colors to improve quality
-            )
-
-            gif_buffer.seek(0)
-            return gif_buffer.getvalue()
-
-        except Exception as e:
-            print(f"Error creating animated GIF: {e}")
-            # Return the final screenshot if GIF creation fails
-            return frames[-1] if frames else b''
 
     def crop_artwork_for_card(self, artwork: Image.Image, card_width: int, card_height: int) -> Image.Image:
         """Crop AI artwork to fit naturally in card frame without stretching"""
