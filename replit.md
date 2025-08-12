@@ -144,6 +144,8 @@ Sophisticated Discord membership application filtering that automatically denies
   - Updated `check_daily_limit` and `increment_daily_opens` functions with autocommit functionality
   - Resolved "current transaction is aborted, commands ignored until end of transaction block" errors
   - Replaced problematic `get_db_connection` method calls with direct PostgreSQL connections
+  - **FINAL FIX**: Corrected foreign key constraint from `lootbox_configs` to `lootboxes` table
+  - Fixed SQL upsert logic with proper INSERT/UPDATE handling to prevent constraint violations
   - **Confirmed working**: Database shows users properly limited to 10 daily opens per lootbox
   - Daily limits now properly reset at midnight and enforce the 10-opening restriction
 - ✅ Enhanced `create_gradient_background` method with proper radius parameter handling
