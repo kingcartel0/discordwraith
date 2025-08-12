@@ -705,14 +705,14 @@ class LootboxSystem:
                 return 0, 10  # Default values
             cursor = conn.cursor()
 
-            # Get max opens from lootbox config - use default of 10 for lootboxes table
-            cursor.execute('SELECT 10 as max_daily_opens FROM lootboxes WHERE id = %s', (lootbox_id,))
+            # Get max opens from lootbox config
+            cursor.execute('SELECT max_daily_opens FROM lootboxes WHERE id = %s', (lootbox_id,))
             result = cursor.fetchone()
             if not result or result[0] is None:
                 print(f"DEBUG: No lootbox config found for ID {lootbox_id}")
                 conn.close()
                 return 0, 10  # Default values
-            max_opens = result[0]
+            max_opens = result[0] if result[0] is not None else 10
 
             # Check today's opens
             cursor.execute('''
@@ -2527,7 +2527,7 @@ class LootboxSystem:
         conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
 
-        cursor.execute('SELECT * FROM lootbox_configs WHERE id = %s', (lootbox_id,))
+        cursor.execute('SELECT * FROM lootboxes WHERE id = %s', (lootbox_id,))
         result = cursor.fetchone()
 
         if result and len(result) > 0:
