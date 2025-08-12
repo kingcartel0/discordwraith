@@ -1588,6 +1588,14 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Failed to start splash rotator: {e}")
 
+    # Initialize and start cache cleanup system
+    try:
+        bot.cache_cleanup = CacheCleanupSystem(bot)
+        await bot.cache_cleanup.start_cleanup_system()
+        print("🧹 Started automatic cache cleanup system")
+    except Exception as e:
+        print(f"❌ Failed to start cache cleanup: {e}")
+
     # Connect Enhanced Star Citizen Tracker to main bot
     try:
         # Initialize Enhanced Star Citizen Updates
