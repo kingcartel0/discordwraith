@@ -684,11 +684,15 @@ class LootboxSystem:
         from datetime import datetime, date
         import psycopg2
 
+        conn = None
         try:
-            conn = self.get_db_connection()
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             if not conn:
                 print(f"DEBUG: No database connection for check_daily_limit")
                 return 0, 10  # Default values
+            
+            # Set autocommit to avoid transaction issues
+            conn.autocommit = True
             cursor = conn.cursor()
 
             # Get max opens from lootbox config
@@ -696,7 +700,6 @@ class LootboxSystem:
             result = cursor.fetchone()
             if not result or result[0] is None:
                 print(f"DEBUG: No lootbox config found for ID {lootbox_id}")
-                conn.close()
                 return 0, 10  # Default values
             max_opens = result[0] if result[0] is not None else 10
 
@@ -718,32 +721,49 @@ class LootboxSystem:
                         INSERT INTO lootbox_daily_limits 
                         (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
                         VALUES (%s, %s, %s, %s, CURRENT_DATE)
+                        ON CONFLICT (user_id, guild_id, lootbox_id)
+                        DO UPDATE SET opens_today = 0, last_reset_date = CURRENT_DATE
                     ''', (user_id, guild_id, lootbox_id, opens_today))
-                except psycopg2.IntegrityError:
-                    # Record exists but with different date, update it
+                except psycopg2.Error as db_error:
+                    print(f"DEBUG: Database error in check_daily_limit insert: {db_error}")
+                    # Try alternative approach
                     cursor.execute('''
                         UPDATE lootbox_daily_limits 
                         SET opens_today = 0, last_reset_date = CURRENT_DATE
                         WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
                     ''', (user_id, guild_id, lootbox_id))
-
-            conn.commit()
-            conn.close()
+                    
+                    # If no rows affected, insert new record
+                    if cursor.rowcount == 0:
+                        cursor.execute('''
+                            INSERT INTO lootbox_daily_limits 
+                            (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
+                            VALUES (%s, %s, %s, %s, CURRENT_DATE)
+                        ''', (user_id, guild_id, lootbox_id, opens_today))
 
             return opens_today if opens_today is not None else 0, max_opens if max_opens is not None else 10
 
         except Exception as e:
             print(f"Error in check_daily_limit: {e}")
             return 0, 10  # Safe default values
+        finally:
+            if conn:
+                conn.close()
 
     async def reset_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int = None) -> bool:
         """Reset user's daily lootbox limit(s). If lootbox_id is None, resets all lootboxes."""
-        conn = self.get_db_connection()
-        if not conn:
-            return False
-        cursor = conn.cursor()
-
+        import psycopg2
+        
+        conn = None
         try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            if not conn:
+                return False
+            
+            # Set autocommit to avoid transaction issues
+            conn.autocommit = True
+            cursor = conn.cursor()
+
             if lootbox_id is None:
                 # Reset all lootboxes for the user in this guild
                 cursor.execute('''
@@ -759,14 +779,14 @@ class LootboxSystem:
                     WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
                 ''', (user_id, guild_id, lootbox_id))
 
-            conn.commit()
             return True
 
         except Exception as e:
             print(f"Error resetting daily limit: {e}")
             return False
         finally:
-            conn.close()
+            if conn:
+                conn.close()
 
     async def select_prize(self, lootbox_id: int, user_id: int = None, guild_id: int = None) -> Optional[dict]:
         """Select a prize using properly normalized rarity distribution"""
@@ -2680,17 +2700,49 @@ class LootboxSystem:
         """Increment user's daily opens count"""
         import psycopg2
 
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
+        conn = None
+        try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            # Set autocommit to avoid transaction issues
+            conn.autocommit = True
+            cursor = conn.cursor()
 
-        cursor.execute('''
-            UPDATE lootbox_daily_limits 
-            SET opens_today = opens_today + 1
-            WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
-        ''', (user_id, guild_id, lootbox_id))
+            # First try to update existing record
+            cursor.execute('''
+                UPDATE lootbox_daily_limits 
+                SET opens_today = opens_today + 1
+                WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s 
+                AND last_reset_date = CURRENT_DATE
+            ''', (user_id, guild_id, lootbox_id))
 
-        conn.commit()
-        conn.close()
+            # If no rows were updated, insert a new record with 1 open
+            if cursor.rowcount == 0:
+                print(f"DEBUG: No existing daily limit record found, creating new one for user {user_id}")
+                try:
+                    cursor.execute('''
+                        INSERT INTO lootbox_daily_limits 
+                        (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
+                        VALUES (%s, %s, %s, 1, CURRENT_DATE)
+                    ''', (user_id, guild_id, lootbox_id))
+                    print(f"DEBUG: Created new daily limit record with 1 open")
+                except psycopg2.IntegrityError:
+                    # Record might have been created by another process, try update again
+                    cursor.execute('''
+                        UPDATE lootbox_daily_limits 
+                        SET opens_today = opens_today + 1
+                        WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s 
+                        AND last_reset_date = CURRENT_DATE
+                    ''', (user_id, guild_id, lootbox_id))
+            else:
+                print(f"DEBUG: Successfully incremented daily opens for user {user_id}")
+
+        except Exception as e:
+            print(f"ERROR: Failed to increment daily opens: {e}")
+            import traceback
+            traceback.print_exc()
+        finally:
+            if conn:
+                conn.close()
 
     def hex_to_rgb(self, hex_color) -> tuple:
         """Convert hex color to RGB tuple"""
