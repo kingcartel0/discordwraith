@@ -765,8 +765,13 @@ class MainCityMonitor:
         # Initial embed update
         await self.update_main_embed()
 
-        # Track last rotation time - initialize to force immediate rotation after update interval
-        last_rotation_time = datetime.now(timezone.utc) - timedelta(seconds=self.rotation_interval - self.update_interval)
+        # Get last rotation time from database or force rotation on first run
+        last_rotation_time = await self.get_last_rotation_time()
+        
+        # If no database record or very old, force rotation soon
+        if last_rotation_time is None:
+            last_rotation_time = datetime.now(timezone.utc) - timedelta(seconds=self.rotation_interval - 30)
+            logger.info("🔄 No rotation history found - will rotate in 30 seconds")
 
         while True:
             try:
@@ -780,6 +785,8 @@ class MainCityMonitor:
                     logger.info(f"🔄 Time to rotate! ({time_since_rotation:.0f}s >= {self.rotation_interval}s)")
                     await self.rotate_city()
                     last_rotation_time = current_time
+                    # Update database with new rotation time
+                    await self.update_rotation_time(last_rotation_time)
                 else:
                     # Just update weather/time data without rotating
                     logger.info(f"📊 Updating data only (next rotation in {self.rotation_interval - time_since_rotation:.0f}s)")
@@ -792,20 +799,72 @@ class MainCityMonitor:
                 logger.error(f"Monitoring error: {e}")
                 await asyncio.sleep(60)  # Wait 1 minute on error
 
+    async def get_last_rotation_time(self):
+        """Get the last rotation time from database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+
+            cur.execute("""
+                SELECT last_rotation FROM city_monitor_status
+                WHERE guild_id = %s AND channel_id = %s
+            """, (self.guild_id, self.channel_id))
+
+            result = cur.fetchone()
+            conn.close()
+
+            if result and result[0]:
+                last_rotation = result[0]
+                # Ensure timezone awareness
+                if last_rotation.tzinfo is None:
+                    last_rotation = last_rotation.replace(tzinfo=timezone.utc)
+                logger.info(f"📅 Retrieved last rotation time from database: {last_rotation}")
+                return last_rotation
+            else:
+                logger.info("📅 No rotation time found in database")
+                return None
+
+        except Exception as e:
+            logger.error(f"❌ Database read error for rotation time: {e}")
+            return None
+
+    async def update_rotation_time(self, rotation_time):
+        """Update the last rotation time in database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+
+            cur.execute("""
+                UPDATE city_monitor_status
+                SET last_rotation = %s
+                WHERE guild_id = %s AND channel_id = %s
+            """, (rotation_time, self.guild_id, self.channel_id))
+
+            conn.commit()
+            conn.close()
+            logger.info(f"✅ Updated rotation time in database: {rotation_time}")
+
+        except Exception as e:
+            logger.error(f"❌ Database write error for rotation time: {e}")
+
     async def store_message_id(self, message_id: int):
         """Store message ID in database"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
 
+            # Initialize with current time for last_rotation
+            current_time = datetime.now(timezone.utc)
+
             cur.execute("""
-                INSERT INTO city_monitor_status (guild_id, channel_id, message_id, current_city_index)
-                VALUES (%s, %s, %s, %s)
+                INSERT INTO city_monitor_status (guild_id, channel_id, message_id, current_city_index, last_rotation)
+                VALUES (%s, %s, %s, %s, %s)
                 ON CONFLICT (guild_id, channel_id) DO UPDATE SET
                     message_id = EXCLUDED.message_id,
                     current_city_index = EXCLUDED.current_city_index,
-                    last_update = NOW()
-            """, (self.guild_id, self.channel_id, message_id, self.current_city_index))
+                    last_update = NOW(),
+                    last_rotation = COALESCE(city_monitor_status.last_rotation, EXCLUDED.last_rotation)
+            """, (self.guild_id, self.channel_id, message_id, self.current_city_index, current_time))
 
             conn.commit()
             conn.close()
