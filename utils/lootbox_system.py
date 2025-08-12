@@ -1341,9 +1341,9 @@ class LootboxSystem:
                         (card_x + card_width + border_width + 1, card_y + card_height + border_width + 1)
                     ], radius=16, outline=glow_color, width=2)  # Thinner glow
 
-                    # Draw prominent "WINNER!" banner - but ONLY show on final center card at progress 1.0
-                    # This ensures the banner only appears on the card that will actually be selected
-                    if progress >= 1.0 and distance_from_center < 50:  # Only when stopped AND card is actually centered
+                    # Draw prominent "WINNER!" banner - show when animation is nearly complete OR completely stopped
+                    # This ensures the banner appears at the right time during the selection process
+                    if (progress >= 0.95 and distance_from_center < 80) or (progress >= 1.0):  # Near completion OR fully stopped
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress} (center card)")
                         banner_height = 30  # Taller banner
                         banner_y = card_y - banner_height - 8
@@ -1701,9 +1701,14 @@ class LootboxSystem:
 
         draw = ImageDraw.Draw(card_img)
 
-        # Add bright radial border like the animation
+        # Add bright radial border like the animation - with proper margin to prevent bleeding
         bright_color = (min(255, rarity_color[0] + 50), min(255, rarity_color[1] + 50), min(255, rarity_color[2] + 50))
-        draw.rounded_rectangle([(0, 0), (card_width-1, card_height-1)], radius=15, outline=(*bright_color, 255), width=3)
+        border_width = 3
+        border_margin = border_width // 2 + 2  # Add margin to prevent bleeding outside rounded corners
+        draw.rounded_rectangle([
+            (border_margin, border_margin), 
+            (card_width - border_margin - 1, card_height - border_margin - 1)
+        ], radius=15 - border_margin, outline=(*bright_color, 255), width=border_width)
 
         # Load fonts
         try:
@@ -1772,6 +1777,15 @@ class LootboxSystem:
             ], radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 200))
 
             draw.text((value_x, value_y), prize_value_text, fill='white', font=subtitle_font)
+
+        # Apply final rounded corner clipping to prevent any border bleeding
+        # This ensures all drawn elements (including borders) are properly clipped to rounded corners
+        mask = Image.new('L', (card_width, card_height), 0)
+        mask_draw = ImageDraw.Draw(mask)
+        mask_draw.rounded_rectangle([0, 0, card_width-1, card_height-1], radius=15, fill=255)
+        
+        # Apply mask to clip to rounded corners
+        card_img.putalpha(mask)
 
         print(f"DEBUG: Created fallback card with prize info: {prize_name}")
         return card_img

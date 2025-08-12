@@ -130,13 +130,15 @@ Sophisticated Discord membership application filtering that automatically denies
 - ✅ Fixed Discord form validation error (400 Bad Request) by implementing proper select menu options
 - ✅ **RESOLVED: WINNER banner positioning errors (Final Fix - August 12, 2025)**
   - Fixed incorrect banner positioning that showed WINNER on wrong card during animation
-  - Updated logic to only show WINNER banner when animation stops (progress >= 1.0) AND card is actually centered (distance < 50px)
-  - Ensures WINNER banner appears exclusively on the card that will be selected, not on arbitrary cards during animation
-- ✅ **RESOLVED: Visual bleeding in winner display borders (August 12, 2025)**
+  - Updated logic to show WINNER banner when animation is nearly complete (progress >= 0.95 and distance < 80px) OR fully stopped (progress >= 1.0)
+  - Ensures WINNER banner appears at the right time during selection process without being too restrictive
+  - Banner now visible during the final moments of animation when the winning card becomes clear
+- ✅ **RESOLVED: Visual bleeding in winner display borders (Final Fix - August 12, 2025)**
   - Fixed border bleeding around rounded card corners in final winner display screenshot
   - Modified border drawing to stay within card boundaries by adding proper margin calculations
   - Borders now drawn with `border_margin = border_width // 2 + 2` to prevent bleeding outside card area
-  - Updated both instances in prize card generator for consistent visual quality
+  - Added final rounded corner clipping mask to ensure all drawn elements respect card boundaries
+  - Updated both lootbox_system.py fallback cards and prize_card_generator.py for consistent visual quality
 - ✅ Enhanced `create_gradient_background` method with proper radius parameter handling
 - ✅ Resolved synchronous/asynchronous initialization conflicts in Discord UI components
 - ✅ Lootbox system now running error-free with professional card generation and proper form validation
