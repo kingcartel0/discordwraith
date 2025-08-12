@@ -2157,12 +2157,27 @@ class SCBotVerifyView(discord.ui.View):
                                 # Extract display title from profile data if available
                                 display_title = ""
                                 if profile_data and isinstance(profile_data, dict):
-                                    # Look for title in various possible keys
-                                    title_keys = ['title', 'display_title', 'role', 'occupation', 'badge']
-                                    for key in title_keys:
-                                        if key in profile_data and profile_data[key]:
-                                            display_title = profile_data[key]
-                                            break
+                                    # Check the API structure - badge is in profile_data['profile']['badge']
+                                    # But the profile_data passed here is the flattened version
+                                    # First check if badge exists directly, then look for nested structure
+                                    if 'badge' in profile_data and profile_data['badge']:
+                                        display_title = profile_data['badge']
+                                        print(f"🔍 Found display title from badge: {display_title}")
+                                    elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
+                                        nested_badge = profile_data['profile'].get('badge')
+                                        if nested_badge:
+                                            display_title = nested_badge
+                                            print(f"🔍 Found display title from nested badge: {display_title}")
+                                    else:
+                                        # Fallback to other keys
+                                        title_keys = ['display_title', 'title', 'role', 'occupation']
+                                        for key in title_keys:
+                                            if key in profile_data and profile_data[key]:
+                                                display_title = profile_data[key]
+                                                print(f"🔍 Found display title from {key}: {display_title}")
+                                                break
+                                    
+                                    print(f"🔍 Final extracted display title: '{display_title}'")
                                 
                                 # Apply nickname format
                                 new_nickname = nickname_format.format(
