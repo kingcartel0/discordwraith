@@ -1269,25 +1269,28 @@ class SCBotVerifyView(EnhancedView):
                 nickname_settings = verification_db.get_forced_nickname_settings(guild.id)
                 print(f"🏷️ Nickname settings: {nickname_settings}")
 
-                # Extract display title first, outside of the try block
+                # Extract display title first, outside of the try block  
                 display_title = None
+                print(f"🔍 Debug - Starting display title extraction")
+                print(f"🔍 Debug - profile_data type: {type(profile_data)}")
+                print(f"🔍 Debug - profile_data: {profile_data}")
+                
                 if profile_data:
-                    # Debug: Print profile_data structure
-                    print(f"🔍 Debug - profile_data structure: {profile_data}")
-                    
-                    # Try different possible locations for display title
-                    display_title = (profile_data.get('display_title') or 
-                                   profile_data.get('title') or 
-                                   profile_data.get('badge'))
-                    
-                    # Check if profile_data has nested structure from API response
-                    if not display_title and 'profile' in profile_data:
-                        profile_section = profile_data.get('profile', {})
-                        if isinstance(profile_section, dict):
-                            display_title = profile_section.get('badge')
-                            print(f"🔍 Debug - Found badge in nested profile: {display_title}")
-                    
-                    print(f"🔍 Debug - Final display_title: {display_title}")
+                    # The API response structure shows badge is in profile_data['profile']['badge'] 
+                    # But our profile_data might be the flattened version
+                    if 'badge' in profile_data:
+                        display_title = profile_data['badge']
+                        print(f"🔍 Debug - Found badge directly: {display_title}")
+                    elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
+                        display_title = profile_data['profile'].get('badge')
+                        print(f"🔍 Debug - Found badge in nested profile: {display_title}")
+                    else:
+                        # Try other possible locations
+                        display_title = (profile_data.get('display_title') or 
+                                       profile_data.get('title'))
+                        print(f"🔍 Debug - Found in alternate location: {display_title}")
+                
+                print(f"🔍 Debug - Final display_title value: '{display_title}'")
 
                 try:
                     if nickname_settings and nickname_settings.get('enabled'):
