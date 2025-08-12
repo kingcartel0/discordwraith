@@ -948,109 +948,40 @@ class LootboxSystem:
         print(f"DEBUG: Final offset calculation: winning_position={winning_position}, item_total_width={item_total_width}, final_offset={final_offset}")
         print(f"DEBUG: Positioning values: center_line_position={center_line_position}, card_center_offset={card_center_offset}, reel_total_width={reel_total_width}")
 
-        # Track total distance traveled for smooth motion
-        total_distance = 0
-
-        # Create animation phases: 25 frames spinning + 10 frames paused on winner with yellow highlight
+        # SIMPLE SLOT MACHINE ANIMATION - like real gambling
+        # Calculate total distance needed to land on winning card
+        # We'll spin multiple full rounds then slow down to the winning position
+        
+        # Add 3-5 full rotations before landing on winner (like real slots)
+        full_rotations = 4
+        reel_total_width = len(reel_items) * item_total_width
+        total_spin_distance = (full_rotations * reel_total_width) + final_offset
+        
+        # Simple two-phase animation
         spin_frames = 25
         pause_frames = 10
-
+        
         for frame in range(frame_count):
-            # Calculate spin speed with improved easing
             if frame < spin_frames:
-                # Spinning phase
+                # Spinning phase - smooth deceleration from fast to stop
                 progress = frame / spin_frames
-                is_spinning = True
+                
+                # Use smooth ease-out curve for natural deceleration
+                ease_factor = 1 - (1 - progress) ** 3  # Cubic ease-out
+                
+                # Calculate how far along the total distance we are
+                current_distance = total_spin_distance * ease_factor
+                
+                # Get the offset by taking modulo of the reel width
+                offset = current_distance % reel_total_width
+                
+                print(f"DEBUG: Frame {frame}, progress={progress:.3f}, distance={current_distance:.1f}, offset={offset:.1f}")
+                
             else:
-                # Paused on winner phase
+                # Pause phase - stay exactly on winning card
+                offset = final_offset
                 progress = 1.0
-                is_spinning = False
-
-            if is_spinning:
-                # Ultra-smooth five-phase animation for seamless experience
-                if progress < 0.12:
-                    # Initial acceleration phase - smoother start
-                    speed_multiplier = 1.8 + (progress / 0.12) * 2.2  # Accelerate to 4.0x
-                    eased_progress = progress / 0.12
-                elif progress < 0.45:
-                    # Fast spinning phase with consistent speed
-                    speed_multiplier = 4.0  # Faster consistent speed
-                    eased_progress = 0.12 + (progress - 0.12) * 0.33
-                elif progress < 0.75:
-                    # Gradual deceleration phase
-                    decel_progress = (progress - 0.45) / 0.3
-                    # Ultra-smooth deceleration curve
-                    speed_multiplier = 4.0 * (1 - decel_progress * 0.65)  # Slow down to 1.4x
-                    eased_progress = 0.45 + decel_progress * 0.3
-                elif progress < 0.92:
-                    # Fine deceleration phase
-                    fine_decel_progress = (progress - 0.75) / 0.17
-                    # Smooth transition to final phase
-                    speed_multiplier = 1.4 * (1 - fine_decel_progress * 0.8)  # Slow to 0.28x
-                    eased_progress = 0.75 + fine_decel_progress * 0.17
-                else:
-                    # Final precision landing phase - ultra-smooth
-                    land_progress = (progress - 0.92) / 0.08
-                    # Ultra-smooth exponential ease-out
-                    ease_curve = 1 - (1 - land_progress) ** 6
-                    speed_multiplier = 0.28 * (1 - ease_curve)  # Nearly stop
-                    eased_progress = 0.92 + land_progress * 0.08
-            else:
-                # Paused on winner - no movement
-                speed_multiplier = 0.0
-                eased_progress = 1.0
-
-            # Calculate movement distance for this frame
-            if is_spinning:
-                if progress < 0.94:
-                    # Normal spinning motion with ultra-smooth velocity
-                    distance_increment = 35 * speed_multiplier
-                    total_distance += distance_increment
-                    offset = total_distance % (len(reel_items) * item_total_width)
-                else:
-                    # Final phase - ultra-precise positioning to winning position
-                    land_progress = (progress - 0.94) / 0.06
-                    # Ultra-smooth septic ease-out for perfect landing
-                    ease_curve = 1 - (1 - land_progress) ** 7
-
-                    # Calculate current spinning position
-                    current_offset = total_distance % (len(reel_items) * item_total_width)
-
-                    # Find the closest path to the winning position with pixel-perfect accuracy
-                    target_offset = final_offset
-
-                    # Calculate the shortest path (considering wrapping)
-                    diff = target_offset - current_offset
-                    reel_total_width = len(reel_items) * item_total_width
-
-                    # Normalize the difference to find the shortest path
-                    if diff > reel_total_width / 2:
-                        diff -= reel_total_width
-                    elif diff < -reel_total_width / 2:
-                        diff += reel_total_width
-
-                    # Ultra-smooth interpolation to final position
-                    offset = current_offset + (diff * ease_curve)
-            else:
-                # Paused on winner - force winning card to center position
-                # Calculate the offset needed to center the winning card
-                reel_items_count = len(reel_items)
-                winning_card_position = None
-
-                # Find the actual winning card position in the reel
-                for i, item in enumerate(reel_items):
-                    if item.get('id') == final_prize.get('id'):
-                        winning_card_position = i
-                        break
-
-                if winning_card_position is not None:
-                    # Use the precalculated final_offset instead of recalculating
-                    offset = final_offset
-                    print(f"DEBUG: Pause phase - using final offset {offset} to center winning card at position {winning_card_position}")
-                else:
-                    # Fallback to calculated final_offset
-                    offset = final_offset
-                    print(f"DEBUG: Pause phase - using fallback offset {offset}")
+                print(f"DEBUG: Frame {frame} (pause), offset={offset:.1f} (final)")
 
             frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0), final_prize, frame)
             frames.append(frame_image)
