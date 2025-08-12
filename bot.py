@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 # Import interaction fixes
 from utils.interaction_fixes import safe_button_interaction, safe_defer_interaction, safe_send_response, EnhancedView
 
+# Import centralized error logging
+from utils.error_logger import setup_error_logger, log_error, log_workflow_start
+
 # Import all the working systems
 from utils.working_sc_verification import WorkingSCVerifier, VerificationDatabase
 # LOOTBOX SYSTEM MOVED TO ISOLATED BOT - DO NOT RE-ADD
@@ -1555,6 +1558,17 @@ theme_commands = AnimationThemeCommands(bot)
 async def on_ready():
     print(f'{bot.user} has connected to Discord!')
     print(f'Bot is in {len(bot.guilds)} guilds')
+
+    # Setup centralized error logging
+    try:
+        setup_error_logger(bot)
+        await log_workflow_start("Main Discord Bot", {
+            "Guilds": len(bot.guilds),
+            "User": str(bot.user),
+            "Status": "Connected successfully"
+        })
+    except Exception as e:
+        print(f"❌ Failed to setup error logging: {e}")
 
     # Set custom status and DND (red) status
     try:
