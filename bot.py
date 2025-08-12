@@ -1294,8 +1294,12 @@ class SCBotVerifyView(EnhancedView):
                     else:
                         # Check if we should use display title format by default for SCbot Panel
                         display_title = None
-                        if profile_data and (profile_data.get('display_title') or profile_data.get('title')):
-                            display_title = profile_data.get('display_title') or profile_data.get('title')
+                        if profile_data:
+                            # Try different possible locations for display title
+                            display_title = (profile_data.get('display_title') or 
+                                           profile_data.get('title') or 
+                                           profile_data.get('badge') or
+                                           (profile_data.get('profile', {}).get('badge') if isinstance(profile_data.get('profile'), dict) else None))
                         
                         # Default format: {rsi_handle} | {display_title} if display title exists, otherwise just {rsi_handle}
                         if display_title:
@@ -1316,8 +1320,12 @@ class SCBotVerifyView(EnhancedView):
 
             # Step 5: Store successful verification with display title
             display_title = None
-            if profile_data and (profile_data.get('display_title') or profile_data.get('title')):
-                display_title = profile_data.get('display_title') or profile_data.get('title')
+            if profile_data:
+                # Try different possible locations for display title
+                display_title = (profile_data.get('display_title') or 
+                               profile_data.get('title') or 
+                               profile_data.get('badge') or
+                               (profile_data.get('profile', {}).get('badge') if isinstance(profile_data.get('profile'), dict) else None))
             
             verification_db.complete_verification(interaction.user.id, self.rsi_handle, display_title)
             print(f"✅ Stored verification completion in database with display title: {display_title}")
