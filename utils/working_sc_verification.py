@@ -476,6 +476,10 @@ class VerificationDatabase:
     def complete_verification(self, user_id: int, handle: Optional[str] = None, display_title: Optional[str] = None) -> bool: # Added optional handle and display_title parameters
         """Mark verification as completed"""
         try:
+            # Use fresh connection to avoid cursor closed errors
+            conn = psycopg2.connect(self.db_url)
+            cursor = conn.cursor()
+            
             if display_title:
                 query = "UPDATE sc_verifications SET verified = TRUE, verified_at = NOW(), display_title = %s WHERE user_id = %s"
                 params = [display_title, user_id]
@@ -487,8 +491,10 @@ class VerificationDatabase:
                 query += " AND rsi_handle = %s"
                 params.append(handle)
 
-            self.cursor.execute(query, tuple(params))
-            self.conn.commit()
+            cursor.execute(query, tuple(params))
+            conn.commit()
+            cursor.close()
+            conn.close()
             return True
 
         except Exception as e:
@@ -507,19 +513,26 @@ class VerificationDatabase:
                 FROM guild_config 
                 WHERE guild_id = %s
             """, (guild_id,))
+            
+            print(f"🔍 Database query for guild {guild_id}: looking for verification_role_id")
 
             result = cursor.fetchone()
             
             cursor.close()
             conn.close()
+            
+            print(f"🔍 Database query result for guild {guild_id}: {result}")
 
             if result:
                 # Try the new verification_role_id first
                 if result[0]:
+                    print(f"✅ Found verification role ID: {result[0]}")
                     return result[0]
                 # If no verification_role_id, we can't convert verified_role_name to ID here
                 # The calling code will need to handle role name lookup
+                print(f"⚠️ No verification_role_id found, only role name: {result[1]}")
 
+            print(f"❌ No verification role found for guild {guild_id}")
             return None
 
         except Exception as e:
@@ -529,13 +542,19 @@ class VerificationDatabase:
     def get_guild_verification_role_name(self, guild_id: int) -> Optional[str]:
         """Get verification role name for guild (legacy support)"""
         try:
-            self.cursor.execute("""
+            # Use fresh connection to avoid cursor closed errors
+            conn = psycopg2.connect(self.db_url)
+            cursor = conn.cursor()
+            
+            cursor.execute("""
                 SELECT verified_role_name
                 FROM guild_config 
                 WHERE guild_id = %s
             """, (guild_id,))
 
-            result = self.cursor.fetchone()
+            result = cursor.fetchone()
+            cursor.close()
+            conn.close()
 
             return result[0] if result and result[0] else None
 
