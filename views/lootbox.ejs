@@ -2006,7 +2006,7 @@
             // Show spinning animation after 1 second
             setTimeout(() => {
                 animationArea.style.display = 'block';
-                startSpinningAnimation();
+                // Note: Using the improved startSpinAnimation function instead
             }, 1000);
             
             try {
@@ -2061,78 +2061,7 @@
             }
         }
 
-        // Start spinning reel animation
-        function startSpinningAnimation() {
-            const spinningReel = document.getElementById('spinningReel');
-            const crosshairWinnerText = document.getElementById('crosshairWinnerText');
-            
-            // Generate random items for the reel
-            const rarities = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
-            const items = [
-                { name: 'Small Coin', rarity: 'common' },
-                { name: 'Medium Coin', rarity: 'uncommon' },
-                { name: 'Large Coin', rarity: 'rare' },
-                { name: 'Rare Gem', rarity: 'epic' },
-                { name: 'Golden Ticket', rarity: 'legendary' },
-                { name: 'Mythic Treasure', rarity: 'mythic' }
-            ];
-            
-            // Clear existing items
-            spinningReel.innerHTML = '';
-            
-            // Generate reel items
-            for (let i = 0; i < 20; i++) {
-                const item = items[Math.floor(Math.random() * items.length)];
-                const reelItem = document.createElement('div');
-                reelItem.className = `reel-item ${item.rarity}`;
-                reelItem.innerHTML = `
-                    <div style="font-size: 1.2rem;">${item.name}</div>
-                    <div style="font-size: 0.9rem; text-transform: uppercase;">${item.rarity}</div>
-                `;
-                spinningReel.appendChild(reelItem);
-            }
-            
-            // Start spinning animation
-            spinningReel.style.animation = 'spin 3s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
-            
-            // Show winner text after 2.8 seconds (when animation is nearly complete)
-            setTimeout(() => {
-                if (crosshairWinnerText) {
-                    // Position the winner text over the card that ends up under the crosshair
-                    const reelContainer = document.querySelector('.reel-container');
-                    const containerRect = reelContainer.getBoundingClientRect();
-                    const containerCenter = containerRect.left + containerRect.width / 2;
-                    
-                    // Find the card that's closest to the center position
-                    const reelItems = spinningReel.children;
-                    let closestCard = null;
-                    let minDistance = Infinity;
-                    
-                    for (let i = 0; i < reelItems.length; i++) {
-                        const card = reelItems[i];
-                        const cardRect = card.getBoundingClientRect();
-                        const cardCenter = cardRect.left + cardRect.width / 2;
-                        const distance = Math.abs(cardCenter - containerCenter);
-                        
-                        if (distance < minDistance) {
-                            minDistance = distance;
-                            closestCard = card;
-                        }
-                    }
-                    
-                    if (closestCard) {
-                        const cardRect = closestCard.getBoundingClientRect();
-                        const cardCenter = cardRect.left + cardRect.width / 2;
-                        const offsetFromCenter = cardCenter - containerCenter;
-                        
-                        // Position winner text over the centered card
-                        crosshairWinnerText.style.left = `calc(50% + ${offsetFromCenter}px)`;
-                    }
-                    
-                    crosshairWinnerText.style.display = 'block';
-                }
-            }, 2800);
-        }
+
 
         // Show result
         function showResult(prize) {
