@@ -1266,6 +1266,7 @@ class SCBotVerifyView(EnhancedView):
                     print(f"⚠️ No verification role found to assign")
 
                 # Set Discord nickname to RSI handle (check for forced nickname settings)
+                print(f"🏷️ STARTING NICKNAME SETTING PROCESS for {member}")
                 nickname_settings = verification_db.get_forced_nickname_settings(guild.id)
                 print(f"🏷️ Nickname settings: {nickname_settings}")
 
