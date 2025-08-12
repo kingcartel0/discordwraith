@@ -503,6 +503,57 @@
                 inset 0 0 50px rgba(255, 255, 0, 0.3);
             animation: selectionGlow 1s ease-in-out infinite;
             pointer-events: none;
+            z-index: 15;
+        }
+
+        /* Winner text overlay */
+        .winner-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2.5rem;
+            font-weight: 900;
+            font-family: 'Orbitron', monospace;
+            color: #FFD700;
+            text-shadow: 
+                0 0 20px rgba(255, 215, 0, 1),
+                0 0 40px rgba(255, 215, 0, 0.8),
+                0 0 60px rgba(255, 215, 0, 0.6),
+                2px 2px 0px #000,
+                -2px -2px 0px #000,
+                2px -2px 0px #000,
+                -2px 2px 0px #000;
+            background: linear-gradient(45deg, 
+                #FF0000 0%,
+                #FF4500 25%,
+                #FFD700 50%, 
+                #FF4500 75%,
+                #FF0000 100%
+            );
+            background-size: 300% 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: winnerGlow 0.8s ease-in-out infinite alternate;
+            z-index: 20;
+            pointer-events: none;
+            display: none;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        @keyframes winnerGlow {
+            0% { 
+                background-position: 0% 50%;
+                transform: translate(-50%, -50%) scale(1);
+                filter: brightness(1);
+            }
+            100% { 
+                background-position: 100% 50%;
+                transform: translate(-50%, -50%) scale(1.1);
+                filter: brightness(1.3);
+            }
         }
 
         @keyframes selectionGlow {
@@ -733,6 +784,7 @@
         <div class="spin-reel">
             <div class="spin-items" id="spinItems"></div>
             <div class="selection-indicator"></div>
+            <div class="winner-overlay" id="winnerOverlay">WINNER</div>
         </div>
     </div>
 
@@ -912,6 +964,7 @@
         // Start spinning animation
         async function startSpinAnimation(allPrizes, selectedPrize) {
             const spinItems = document.getElementById('spinItems');
+            const winnerOverlay = document.getElementById('winnerOverlay');
             
             // Create extended reel with random items and selected prize at the end
             const reelItems = [];
@@ -945,6 +998,13 @@
             // Start animation
             spinItems.style.transform = `translateX(${finalPosition}px)`;
             
+            // Show winner text after 3 seconds (near end of animation)
+            setTimeout(() => {
+                if (winnerOverlay) {
+                    winnerOverlay.style.display = 'block';
+                }
+            }, 3000);
+            
             // Wait for animation to complete
             await new Promise(resolve => setTimeout(resolve, 4000));
         }
@@ -956,6 +1016,7 @@
             const prizeName = document.getElementById('prizeName');
             const prizeDescription = document.getElementById('prizeDescription');
             const prizeRarity = document.getElementById('prizeRarity');
+            const winnerOverlay = document.getElementById('winnerOverlay');
             
             // Update result content
             prizeName.textContent = selectedPrize.name;
@@ -965,8 +1026,9 @@
             // Update result styling
             resultPrize.className = `result-prize ${selectedPrize.rarity}`;
             
-            // Hide spin container and show result
+            // Hide spin container, winner overlay and show result
             document.getElementById('spinContainer').style.display = 'none';
+            if (winnerOverlay) winnerOverlay.style.display = 'none';
             resultContainer.style.display = 'block';
             
             // Add celebration effects for rare items
@@ -1530,8 +1592,44 @@
                 0 0 30px rgba(255, 165, 0, 0.8),
                 inset 0 0 30px rgba(255, 165, 0, 0.3);
             pointer-events: none;
-            z-index: 10;
+            z-index: 15;
             animation: crosshairPulse 1s ease-in-out infinite alternate;
+        }
+
+        /* Winner text for crosshair */
+        .crosshair-winner-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2rem;
+            font-weight: 900;
+            font-family: 'Orbitron', monospace;
+            color: #FFD700;
+            text-shadow: 
+                0 0 15px rgba(255, 215, 0, 1),
+                0 0 30px rgba(255, 215, 0, 0.8),
+                2px 2px 0px #000,
+                -2px -2px 0px #000,
+                2px -2px 0px #000,
+                -2px 2px 0px #000;
+            z-index: 25;
+            pointer-events: none;
+            display: none;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            animation: winnerTextPulse 0.6s ease-in-out infinite alternate;
+        }
+
+        @keyframes winnerTextPulse {
+            0% { 
+                transform: translate(-50%, -50%) scale(1);
+                filter: brightness(1);
+            }
+            100% { 
+                transform: translate(-50%, -50%) scale(1.15);
+                filter: brightness(1.4);
+            }
         }
 
         @keyframes crosshairPulse {
@@ -1806,6 +1904,7 @@
         <div class="slot-machine" id="slotMachine">
             <div class="reel-container">
                 <div class="selection-crosshair"></div>
+                <div class="crosshair-winner-text" id="crosshairWinnerText">WINNER</div>
                 <div class="spinning-reel" id="spinningReel">
                     <!-- Reel items will be generated here -->
                 </div>
@@ -1946,6 +2045,7 @@
         // Start spinning reel animation
         function startSpinningAnimation() {
             const spinningReel = document.getElementById('spinningReel');
+            const crosshairWinnerText = document.getElementById('crosshairWinnerText');
             
             // Generate random items for the reel
             const rarities = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
@@ -1975,6 +2075,13 @@
             
             // Start spinning animation
             spinningReel.style.animation = 'spin 3s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+            
+            // Show winner text after 2.5 seconds (near end of animation)
+            setTimeout(() => {
+                if (crosshairWinnerText) {
+                    crosshairWinnerText.style.display = 'block';
+                }
+            }, 2500);
         }
 
         // Show result
@@ -1983,9 +2090,11 @@
             const resultPrize = document.getElementById('resultPrize');
             const resultDescription = document.getElementById('resultDescription');
             const animationArea = document.getElementById('animationArea');
+            const crosshairWinnerText = document.getElementById('crosshairWinnerText');
             
-            // Hide animation area
+            // Hide animation area and winner text
             animationArea.style.display = 'none';
+            if (crosshairWinnerText) crosshairWinnerText.style.display = 'none';
             
             // Show result
             resultPrize.textContent = prize.name;
