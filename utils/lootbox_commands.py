@@ -371,7 +371,7 @@ class LootboxCommands:
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
     async def handle_list_lootboxes(self, interaction: discord.Interaction):
-        """Handle listing available lootboxes"""
+        """Handle listing available lootboxes with role-based filtering"""
         if not interaction.guild or not interaction.guild_id:
             await interaction.followup.send("❌ This command can only be used in a server!", ephemeral=True)
             return
@@ -388,12 +388,10 @@ class LootboxCommands:
             )
             return
 
-        embed = discord.Embed(
-            title="Available Lootboxes",
-            description=f"All lootboxes in {interaction.guild.name}:",
-            color=0xFFD700
-        )
-
+        # Filter lootboxes based on user's role permissions
+        accessible_lootboxes = []
+        restricted_count = 0
+        
         for lootbox in lootboxes:
             # Skip if lootbox is None or doesn't have required fields
             if not lootbox or not isinstance(lootbox, dict):
@@ -401,6 +399,46 @@ class LootboxCommands:
             if not all(key in lootbox for key in ['id', 'name', 'cost_amount', 'cost_currency']):
                 continue
 
+            # Check if user has access to this lootbox
+            if await self.check_role_permissions_silent(interaction, lootbox['name']):
+                accessible_lootboxes.append(lootbox)
+            else:
+                restricted_count += 1
+
+        # Check if user has access to any lootboxes
+        if not accessible_lootboxes:
+            embed = discord.Embed(
+                title="🔒 No Accessible Lootboxes",
+                description="You don't have access to any lootboxes in this server.",
+                color=0xFF4444
+            )
+            if restricted_count > 0:
+                embed.add_field(
+                    name="Restricted Lootboxes",
+                    value=f"{restricted_count} lootboxes require special roles to access.",
+                    inline=False
+                )
+            embed.add_field(
+                name="Need Access?",
+                value="Contact server admins about role requirements for lootboxes.",
+                inline=False
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+
+        description = f"Lootboxes you can access in {interaction.guild.name}:"
+        
+        # Add restricted lootboxes count to description if any
+        if restricted_count > 0:
+            description += f"\n\n🔒 {restricted_count} additional lootboxes require special roles."
+        
+        embed = discord.Embed(
+            title="Available Lootboxes",
+            description=description,
+            color=0xFFD700
+        )
+
+        for lootbox in accessible_lootboxes:
             # Check user's daily limit
             try:
                 opens_today, max_opens = await self.lootbox_system.check_daily_limit(
