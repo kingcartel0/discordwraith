@@ -5,6 +5,15 @@ import discord
 import os
 import logging
 from datetime import datetime, timezone, timedelta
+# Add error logging
+import sys
+sys.path.append('.')
+try:
+    from utils.error_logger import log_error, log_workflow_start, log_workflow_crash
+except ImportError:
+    async def log_error(*args, **kwargs): pass
+    async def log_workflow_start(*args, **kwargs): pass
+    async def log_workflow_crash(*args, **kwargs): pass
 import aiohttp
 import psycopg2
 import io
@@ -889,15 +898,25 @@ async def run_main_city_monitor():
         async def on_ready():
             logger.info(f"🌍 Main City Monitor connected as {bot.user}")
 
-            # Initialize monitor
-            monitor = MainCityMonitor(bot)
+            try:
+                # Log successful startup
+                await log_workflow_start("City Monitor System", {
+                    "Bot User": str(bot.user),
+                    "Status": "Connected successfully"
+                })
 
-            # Load custom emojis and database info
-            await monitor.load_custom_emojis()
-            await monitor.load_message_id()
+                # Initialize monitor
+                monitor = MainCityMonitor(bot)
 
-            # Start monitoring loop
-            await monitor.start_monitoring()
+                # Load custom emojis and database info
+                await monitor.load_custom_emojis()
+                await monitor.load_message_id()
+
+                # Start monitoring loop
+                await monitor.start_monitoring()
+            except Exception as e:
+                logger.error(f"❌ City Monitor startup error: {e}")
+                await log_workflow_crash("City Monitor System", e, "Startup failure")
 
         # Start the bot
         discord_token = os.getenv('DISCORD_TOKEN')
