@@ -523,8 +523,8 @@ class LootboxSystem:
         # Strip whitespace and ensure case-insensitive matching
         name = name.strip()
         cursor.execute('''
-            SELECT * FROM lootbox_configs 
-            WHERE guild_id = %s AND LOWER(TRIM(name)) = LOWER(%s) AND enabled = TRUE
+            SELECT * FROM lootboxes 
+            WHERE guild_id = %s AND LOWER(TRIM(name)) = LOWER(%s)
         ''', (guild_id, name))
 
         row = cursor.fetchone()
@@ -536,14 +536,15 @@ class LootboxSystem:
                 'guild_id': row[1],
                 'name': row[2],
                 'description': row[3],
-                'cost_currency': row[4],
-                'cost_amount': row[5],
-                'max_daily_opens': row[6],
-                'enabled': row[7],
-                'custom_image_url': row[8],
-                'animation_style': row[9],
-                'created_at': row[10].isoformat() if row[10] and hasattr(row[10], 'isoformat') else str(row[10]) if row[10] else None,
-                'created_by': row[11]
+                'cost_amount': row[4],
+                'cost_currency': row[5],
+                'created_at': row[6].isoformat() if row[6] and hasattr(row[6], 'isoformat') else str(row[6]) if row[6] else None,
+                'rarity': row[7] if len(row) > 7 else None,
+                'max_daily_opens': 10,  # Default value since not in lootboxes table
+                'enabled': True,  # Default value since not in lootboxes table
+                'custom_image_url': None,  # Not in lootboxes table
+                'animation_style': 'horizontal_spin',  # Default value
+                'created_by': 0  # Default value since not in lootboxes table
             }
         return None
 
@@ -557,9 +558,9 @@ class LootboxSystem:
 
             cursor.execute('''
                 SELECT l.*, COUNT(p.id) as prize_count
-                FROM lootbox_configs l
+                FROM lootboxes l
                 LEFT JOIN lootbox_prizes p ON l.id = p.lootbox_id AND p.enabled = true
-                WHERE l.guild_id = %s AND l.enabled = true
+                WHERE l.guild_id = %s
                 GROUP BY l.id
                 ORDER BY l.name
             ''', (guild_id,))
@@ -704,8 +705,8 @@ class LootboxSystem:
                 return 0, 10  # Default values
             cursor = conn.cursor()
 
-            # Get max opens from lootbox config
-            cursor.execute('SELECT max_daily_opens FROM lootbox_configs WHERE id = %s', (lootbox_id,))
+            # Get max opens from lootbox config - use default of 10 for lootboxes table
+            cursor.execute('SELECT 10 as max_daily_opens FROM lootboxes WHERE id = %s', (lootbox_id,))
             result = cursor.fetchone()
             if not result or result[0] is None:
                 print(f"DEBUG: No lootbox config found for ID {lootbox_id}")
