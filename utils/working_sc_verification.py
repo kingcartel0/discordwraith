@@ -465,7 +465,31 @@ class VerificationDatabase:
         """Get verification role ID for guild"""
         try:
             self.cursor.execute("""
-                SELECT verification_role_id 
+                SELECT verification_role_id, verified_role_name
+                FROM guild_config 
+                WHERE guild_id = %s
+            """, (guild_id,))
+
+            result = self.cursor.fetchone()
+
+            if result:
+                # Try the new verification_role_id first
+                if result[0]:
+                    return result[0]
+                # If no verification_role_id, we can't convert verified_role_name to ID here
+                # The calling code will need to handle role name lookup
+
+            return None
+
+        except Exception as e:
+            logger.error(f"Error getting guild verification role: {e}")
+            return None
+
+    def get_guild_verification_role_name(self, guild_id: int) -> Optional[str]:
+        """Get verification role name for guild (legacy support)"""
+        try:
+            self.cursor.execute("""
+                SELECT verified_role_name
                 FROM guild_config 
                 WHERE guild_id = %s
             """, (guild_id,))
@@ -475,7 +499,7 @@ class VerificationDatabase:
             return result[0] if result and result[0] else None
 
         except Exception as e:
-            logger.error(f"Error getting guild verification role: {e}")
+            logger.error(f"Error getting guild verification role name: {e}")
             return None
 
     def get_verification(self, user_id: int) -> Optional[Dict[str, Any]]:
@@ -586,6 +610,28 @@ class VerificationDatabase:
         except Exception as e:
             logger.error(f"Error setting forced nickname settings: {e}")
             return False
+
+    def get_forced_nickname_settings(self, guild_id: int) -> Optional[Dict[str, Any]]:
+        """Get forced nickname settings for guild"""
+        try:
+            self.cursor.execute("""
+                SELECT force_nicknames, nickname_format
+                FROM guild_config 
+                WHERE guild_id = %s
+            """, (guild_id,))
+
+            result = self.cursor.fetchone()
+
+            if result:
+                return {
+                    'enabled': result[0] if result[0] is not None else False,
+                    'format': result[1] if result[1] else '{rsi_handle}'
+                }
+            return None
+
+        except Exception as e:
+            logger.error(f"Error getting forced nickname settings: {e}")
+            return None
 
     def close(self):
         """Close database connection"""

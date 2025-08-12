@@ -1237,6 +1237,14 @@ class SCBotVerifyView(EnhancedView):
                     verified_role = guild.get_role(verification_role_id)
                     print(f"🎭 Using configured verification role: {verified_role.name if verified_role else 'Role not found with that ID'}")
 
+                # If no role by ID, try to get by name from legacy config
+                if not verified_role:
+                    verification_role_name = verification_db.get_guild_verification_role_name(guild.id)
+                    print(f"🎭 Configured verification role name: {verification_role_name}")
+                    if verification_role_name:
+                        verified_role = discord.utils.get(guild.roles, name=verification_role_name)
+                        print(f"🎭 Using configured verification role by name: {verified_role.name if verified_role else 'Role not found with that name'}")
+
                 # Fallback to default roles if no configured role
                 if not verified_role:
                     verified_role = discord.utils.get(guild.roles, name="Verified") or discord.utils.get(guild.roles, name="Member") or discord.utils.get(guild.roles, name="Citizens")
