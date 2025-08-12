@@ -128,14 +128,15 @@ Sophisticated Discord membership application filtering that automatically denies
 - ✅ Fixed missing module import error for `utils.prize_card_views_new`
 - ✅ Created proper prize card views system with interactive Discord UI and dropdown selection
 - ✅ Fixed Discord form validation error (400 Bad Request) by implementing proper select menu options
-- ✅ **RESOLVED: Background bleeding issue in prize card generation**
-  - Added `create_rounded_rectangle_mask()` method for proper corner clipping
-  - Applied rounded corner mask to gradient backgrounds in `draw_item()` function
-  - Prevents color bleeding outside card boundaries during spinning animation
-- ✅ **RESOLVED: WINNER banner positioning errors**
-  - Enhanced banner positioning logic with frame boundary checks
-  - Added automatic fallback positioning for out-of-bounds banners
-  - Banner coordinates now properly calculated relative to card position
+- ✅ **RESOLVED: WINNER banner positioning errors (Final Fix - August 12, 2025)**
+  - Fixed incorrect banner positioning that showed WINNER on wrong card during animation
+  - Updated logic to only show WINNER banner when animation stops (progress >= 1.0) AND card is actually centered (distance < 50px)
+  - Ensures WINNER banner appears exclusively on the card that will be selected, not on arbitrary cards during animation
+- ✅ **RESOLVED: Visual bleeding in winner display borders (August 12, 2025)**
+  - Fixed border bleeding around rounded card corners in final winner display screenshot
+  - Modified border drawing to stay within card boundaries by adding proper margin calculations
+  - Borders now drawn with `border_margin = border_width // 2 + 2` to prevent bleeding outside card area
+  - Updated both instances in prize card generator for consistent visual quality
 - ✅ Enhanced `create_gradient_background` method with proper radius parameter handling
 - ✅ Resolved synchronous/asynchronous initialization conflicts in Discord UI components
 - ✅ Lootbox system now running error-free with professional card generation and proper form validation

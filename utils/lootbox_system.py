@@ -1341,9 +1341,10 @@ class LootboxSystem:
                         (card_x + card_width + border_width + 1, card_y + card_height + border_width + 1)
                     ], radius=16, outline=glow_color, width=2)  # Thinner glow
 
-                    # Draw prominent "WINNER!" banner at the top of the card
-                    if progress > 0.75:  # Show banner much earlier when slowing down
-                        print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress}")
+                    # Draw prominent "WINNER!" banner - but ONLY show on final center card at progress 1.0
+                    # This ensures the banner only appears on the card that will actually be selected
+                    if progress >= 1.0 and distance_from_center < 50:  # Only when stopped AND card is actually centered
+                        print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress} (center card)")
                         banner_height = 30  # Taller banner
                         banner_y = card_y - banner_height - 8
                         banner_width = card_width

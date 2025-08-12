@@ -357,14 +357,18 @@ class PrizeCardGenerator:
         # Draw on card
         draw = ImageDraw.Draw(card)
 
-        # Add rarity border with significantly thicker thickness as requested
+        # Add rarity border with proper bounds to prevent bleeding
         border_width = 8 if rarity in ['legendary', 'mythic'] else 6  # Much thicker borders
         border_color = self.hex_to_rgb(colors['glow'])
 
+        # Calculate proper border bounds to prevent bleeding outside card area
+        # Border is drawn INSIDE the card boundaries, not outside
+        border_margin = border_width // 2 + 2  # Extra margin to prevent any bleeding
+        
         draw.rounded_rectangle(
-            [border_width//2, border_width//2, 
-             self.card_width - border_width//2, self.card_height - border_width//2],
-            radius=self.corner_radius,
+            [border_margin, border_margin, 
+             self.card_width - border_margin, self.card_height - border_margin],
+            radius=max(1, self.corner_radius - border_margin),  # Adjust radius to match smaller bounds
             outline=border_color,
             width=border_width
         )
@@ -685,14 +689,18 @@ class PrizeCardGenerator:
         # Draw on card
         draw = ImageDraw.Draw(card)
 
-        # Add rarity border with significantly thicker thickness as requested
+        # Add rarity border with proper bounds to prevent bleeding
         border_width = 8 if rarity in ['legendary', 'mythic'] else 6  # Much thicker borders
         border_color = self.hex_to_rgb(colors['glow'])
 
+        # Calculate proper border bounds to prevent bleeding outside card area
+        # Border is drawn INSIDE the card boundaries, not outside
+        border_margin = border_width // 2 + 2  # Extra margin to prevent any bleeding
+        
         draw.rounded_rectangle(
-            [border_width//2, border_width//2, 
-             self.card_width - border_width//2, self.card_height - border_width//2],
-            radius=self.corner_radius,
+            [border_margin, border_margin, 
+             self.card_width - border_margin, self.card_height - border_margin],
+            radius=max(1, self.corner_radius - border_margin),  # Adjust radius to match smaller bounds
             outline=border_color,
             width=border_width
         )
