@@ -549,6 +549,10 @@ class PrizeCardGenerator:
             card = self.add_glow_effect(card, colors['glow'], 
                                       intensity=15 if rarity == 'mythic' else 10)
 
+        # Apply final rounded corner clipping to prevent any border bleeding
+        # This ensures all drawn elements (including borders) are properly clipped to rounded corners
+        card = self.create_rounded_rectangle(card, (0, 0, 0), self.corner_radius)
+
         return card
 
     def _get_prize_icon(self, prize_type: str, prize_data: Dict) -> str:
@@ -879,6 +883,10 @@ class PrizeCardGenerator:
         if rarity in ['epic', 'legendary', 'mythic']:
             card = self.add_glow_effect(card, colors['glow'], 
                                       intensity=15 if rarity == 'mythic' else 10)
+
+        # Apply final rounded corner clipping to prevent any border bleeding
+        # This ensures all drawn elements (including borders) are properly clipped to rounded corners
+        card = self.create_rounded_rectangle(card, (0, 0, 0), self.corner_radius)
 
         return card
 
