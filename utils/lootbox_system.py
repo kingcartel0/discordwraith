@@ -1328,22 +1328,25 @@ class LootboxSystem:
 
                     border_width = 4 if progress > 0.90 else 3  # Thinner borders as requested
 
-                    # Draw multiple border layers for bright yellow border (thinner)
+                    # Draw multiple border layers for bright yellow border with proper margins to prevent bleeding
+                    border_margin = border_width // 2 + 2  # Proper margin calculation to stay within rounded corners
+                    
                     for i in range(border_width):
                         draw.rounded_rectangle([
-                            (card_x - i - 1, card_y - i - 1),
-                            (card_x + card_width + i, card_y + card_height + i)
-                        ], radius=12 + i, outline=border_color, width=1)  # Thinner border lines
+                            (card_x + border_margin, card_y + border_margin),
+                            (card_x + card_width - border_margin, card_y + card_height - border_margin)
+                        ], radius=12 - border_margin, outline=border_color, width=1)  # Proper border positioning
 
-                    # Add outer glow around the card - subtle glow
+                    # Add outer glow around the card with proper margins
+                    glow_margin = border_margin + 1
                     draw.rounded_rectangle([
-                        (card_x - border_width - 2, card_y - border_width - 2),
-                        (card_x + card_width + border_width + 1, card_y + card_height + border_width + 1)
-                    ], radius=16, outline=glow_color, width=2)  # Thinner glow
+                        (card_x + glow_margin, card_y + glow_margin),
+                        (card_x + card_width - glow_margin, card_y + card_height - glow_margin)
+                    ], radius=12 - glow_margin, outline=glow_color, width=2)  # Proper glow positioning
 
-                    # Draw prominent "WINNER!" banner - show when animation is nearly complete OR completely stopped
-                    # This ensures the banner appears at the right time during the selection process
-                    if (progress >= 0.95 and distance_from_center < 80) or (progress >= 1.0):  # Near completion OR fully stopped
+                    # Draw prominent "WINNER!" banner - show when animation is nearly complete or stopped
+                    # Updated logic: show during final phase when card is centered or when animation is paused
+                    if (progress >= 0.88 and distance_from_center < 100) or (progress >= 1.0):  # Final phase OR completely stopped
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress} (center card)")
                         banner_height = 30  # Taller banner
                         banner_y = card_y - banner_height - 8
@@ -2107,22 +2110,25 @@ class LootboxSystem:
         # Create clean border using multiple outlines to prevent bleeding
         border_width = 4
 
-        # Draw multiple outline layers for thick, clean border
+        # Draw multiple outline layers for thick, clean border with proper margins to prevent bleeding
+        border_margin = border_width // 2 + 2  # Proper margin calculation to stay within rounded corners
+        
         for i in range(border_width):
             # Use brighter rarity color for visibility
             bright_color = (min(255, rarity_color[0] + 60), min(255, rarity_color[1] + 60), min(255, rarity_color[2] + 60))
 
             draw.rounded_rectangle([
-                (card_x - i - 1, card_y - i - 1), 
-                (card_x + card_width + i, card_y + card_height + i)
-            ], radius=12 + i, outline=(*bright_color, 255), width=1)
+                (card_x + border_margin, card_y + border_margin), 
+                (card_x + card_width - border_margin, card_y + card_height - border_margin)
+            ], radius=12 - border_margin, outline=(*bright_color, 255), width=1)
 
-        # Add inner glow effect for premium look
+        # Add inner glow effect for premium look with proper margins
         glow_color = rarity_color[:3] + (80,)
+        glow_margin = border_margin + 1
         draw.rounded_rectangle([
-            (card_x - border_width - 1, card_y - border_width - 1), 
-            (card_x + card_width + border_width, card_y + card_height + border_width)
-        ], radius=16, outline=glow_color, width=2)
+            (card_x + glow_margin, card_y + glow_margin), 
+            (card_x + card_width - glow_margin, card_y + card_height - glow_margin)
+        ], radius=12 - glow_margin, outline=glow_color, width=2)
 
         # Load fonts
         try:
