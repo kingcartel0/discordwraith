@@ -333,28 +333,141 @@ class WorkingSCVerifier:
                                 profile_data['display_title'] = org_title
                                 break
                     else:
-                        profile_data['title'] = None
-                        profile_data['display_title'] = None
+                # Extract Star Citizen badge/title from HTML (most important for display titles)
+                badge_patterns = [
+                    # New RSI website badge patterns
+                    r'<div[^>]*class="[^"]*badge[^"]*"[^>]*>([^<]+)</div>',
+                    r'<span[^>]*class="[^"]*badge[^"]*"[^>]*>([^<]+)</span>',
+                    r'<p[^>]*class="[^"]*badge[^"]*"[^>]*>([^<]+)</p>',
+                    # Title/role patterns that might contain Star Citizen badges
+                    r'<div[^>]*class="[^"]*role[^"]*"[^>]*>([^<]+)</div>',
+                    r'<span[^>]*class="[^"]*role[^"]*"[^>]*>([^<]+)</span>',
+                    # Look for specific Star Citizen badge terms
+                    r'(Bounty Hunter|Developer|Veteran Backer|Golden Ticket|Original Backer|Vice Admiral|Rear Admiral|Commodore|Captain|Commander|Lieutenant Commander|Lieutenant|Sub Lieutenant|Flight Lieutenant|Squadron Leader|Wing Commander|Group Captain|Air Commodore|Air Vice-Marshal|Air Marshal|Air Chief Marshal)',
+                ]
+                
+                badge_found = None
+                for pattern in badge_patterns:
+                    badge_match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
+                    if badge_match:
+                        potential_badge = badge_match.group(1).strip()
+                        # Clean up any extra whitespace or HTML entities
+                        potential_badge = re.sub(r'\s+', ' ', potential_badge).strip()
+                        # Skip common UI text that's not a badge
+                        if potential_badge.lower() not in ['profile', 'unknown', 'n/a', 'citizen', 'rsi', '']:
+                            badge_found = potential_badge
+                            print(f"🏷️ Found Star Citizen badge from HTML: {badge_found}")
+                            break
+
+                if badge_found:
+                    profile_data['badge'] = badge_found
+                    profile_data['display_title'] = badge_found
+                    profile_data['title'] = badge_found
+                else:
+                    profile_data['badge'] = None
+                    profile_data['title'] = None
+                    profile_data['display_title'] = None
 
                 return profile_data
 
         except Exception as e:
             logger.error(f"Error getting profile data for {handle}: {e}")
             return None
+    
+    async def get_api_data_with_verification(self, handle: str, verification_code: str) -> Optional[Dict[str, Any]]:
+        """Get API data that was fetched during verification process"""
+        try:
+            # Use the same API endpoint that works during verification
+            session = await self.get_session()
+            api_url = f"https://api.starcitizen-api.com/v1/live/user/{handle}"
+            
+            # Add API key authentication
+            import os
+            api_key = os.getenv('STARCITIZEN_API_KEY')
+            headers = {'User-Agent': 'Mozilla/5.0'}
+            if api_key:
+                headers['Authorization'] = f'Bearer {api_key}'
+                headers['X-API-Key'] = api_key
+            
+            async with session.get(api_url, headers=headers) as api_response:
+                if api_response.status == 200:
+                    api_data = await api_response.json()
+                    if api_data and api_data.get('success') and 'data' in api_data:
+                        data_section = api_data['data']
+                        
+                        # Extract the same data structure as in check_verification_code
+                        result = {}
+                        if 'profile' in data_section:
+                            profile = data_section['profile']
+                            if 'badge' in profile and profile['badge']:
+                                result['badge'] = profile['badge']
+                                print(f"🏷️ Retrieved API badge: {profile['badge']}")
+                            if 'display_name' in profile:
+                                result['display_name'] = profile['display_name']
+                                
+                        if 'organization' in data_section and data_section['organization']:
+                            result['organization'] = data_section['organization']
+                            
+                        return result if result else None
+                        
+                    else:
+                        print(f"⚠️ API returned unsuccessful response: {api_data}")
+                        return None
+                else:
+                    print(f"⚠️ API request failed with status: {api_response.status}")
+                    return None
+                    
+        except Exception as e:
+            logger.error(f"Error fetching API data for {handle}: {e}")
+            print(f"⚠️ Exception getting API data: {e}")
+            return None
 
     async def check_verification_code(self, handle: str, verification_code: str) -> bool:
-        """Check if verification code is present in RSI profile bio"""
+        """Check if verification code is present in RSI profile bio and fetch API data"""
         try:
             session = await self.get_session()
+            
+            # First check the HTML for verification code
             url = f"https://robertsspaceindustries.com/citizens/{handle}"
-
             async with session.get(url) as response:
                 if response.status != 200:
                     return False
 
                 html = await response.text()
-                # Look for verification code in the HTML
-                return verification_code in html
+                code_found = verification_code in html
+                
+                if not code_found:
+                    return False
+            
+            # If code found, also fetch API data with proper authentication
+            try:
+                import os
+                api_url = f"https://api.starcitizen-api.com/v1/live/user/{handle}"
+                api_key = os.getenv('STARCITIZEN_API_KEY')
+                
+                headers = {'User-Agent': 'Mozilla/5.0'}
+                if api_key:
+                    headers['Authorization'] = f'Bearer {api_key}'
+                    headers['X-API-Key'] = api_key
+                
+                async with session.get(api_url, headers=headers) as api_response:
+                    if api_response.status == 200:
+                        api_data = await api_response.json()
+                        if api_data and api_data.get('success') and 'data' in api_data:
+                            data_section = api_data['data']
+                            if 'profile' in data_section and 'badge' in data_section['profile']:
+                                badge = data_section['profile']['badge']
+                                print(f"✅ API verification successful - Badge: {badge}")
+                            else:
+                                print(f"⚠️ API successful but no badge found in profile")
+                        else:
+                            print(f"⚠️ API returned error: {api_data}")
+                    else:
+                        print(f"⚠️ API request failed with status: {api_response.status}")
+            except Exception as api_error:
+                print(f"⚠️ API fetch failed: {api_error}")
+                
+            return True
 
         except Exception as e:
             logger.error(f"Error checking verification code for {handle}: {e}")

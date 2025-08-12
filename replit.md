@@ -125,11 +125,18 @@ Sophisticated Discord membership application filtering that automatically denies
 - Price refresh workflow now displaying Monaco flag correctly
 - Server name rotation now working properly through all 5 cryptocurrency-themed names
 
-### Display Title Extraction Fix
-- **CRITICAL FIX (August 12, 2025)**: Fixed Star Citizen badge extraction from API response
-- Added badge field extraction to API processing (`real_profile_data['badge'] = data.get('badge')`)
-- Fixed display title extraction logic to properly prioritize Star Citizen badge over generic "Profile" text
-- Updated extraction order: badge first, then fallback to title/role/occupation (removed display_title which showed "Profile")
+### Display Title Extraction & Role Assignment Fix
+- **CRITICAL FIX (August 12, 2025)**: Comprehensive verification system repair
+- ✅ **Role Assignment Fixed**: Resolved database cursor errors preventing role assignment
+  - Updated all database methods to use fresh connections instead of persistent cursors
+  - Fixed "cursor already closed" errors that blocked verification role assignment
+  - Verification role (ID: 1382516939598987287) now properly assigned
+- ✅ **Badge Data Preservation Fixed**: Created `get_api_data_with_verification()` method
+  - API data (badge: "Bounty Hunter") now properly merged with HTML profile data
+  - Fixed badge field extraction to preserve Star Citizen titles instead of generic "Profile" text
+  - Enhanced nickname logic to prioritize API badge data over HTML-scraped fallbacks
+- ✅ **Database Query Enhancement**: Added comprehensive debugging for role lookup
+  - Verification role properly configured in database and now successfully assigned
 - Nicknames should now properly display as "{rsi_handle} | {badge}" format (e.g., "dreadxvii | Bounty Hunter")
 
 ### Lootbox System Fixes
