@@ -914,74 +914,41 @@ class LootboxSystem:
             else:
                 reel_items.append(random.choice(prizes))
 
-        # Ensure final prize is at the winning position
-        winning_position = 30  # Middle of the reel
-        if winning_position < len(reel_items):
-            reel_items[winning_position] = final_prize
-
-        # Reduced frame count for faster animation generation
-        frame_count = 35  # Reduced frames for faster generation while maintaining quality
-
-        # Calculate the final position where the winning prize should be perfectly centered
-        # The winning card center should align with the center line of the reel
-        item_total_width = self.item_width + self.item_spacing
-        center_line_position = self.reel_width // 2  # Center of the reel
-        card_center_offset = self.item_width // 2  # Distance from card left edge to card center
-
-        # Calculate offset so the winning card's center aligns with the center line
-        # We want: winning_card_x + card_center_offset = center_line_position
-        # Where: winning_card_x = reel_x + winning_position * item_total_width - offset
-        # So: reel_x + winning_position * item_total_width - offset + card_center_offset = center_line_position
-        # Therefore: offset = reel_x + winning_position * item_total_width + card_center_offset - center_line_position
-
-        # But reel_x is added later in the frame creation, so we need to account for that
-        # The actual formula is: offset = winning_position * item_total_width - (center_line_position - card_center_offset)
-        final_offset = winning_position * item_total_width - (center_line_position - card_center_offset)
-
-        # Make sure the offset is positive and reasonable
-        reel_total_width = len(reel_items) * item_total_width
-        # Ensure positive offset
-        while final_offset < 0:
-            final_offset += reel_total_width
-        final_offset = final_offset % reel_total_width
-
-        print(f"DEBUG: Final offset calculation: winning_position={winning_position}, item_total_width={item_total_width}, final_offset={final_offset}")
-        print(f"DEBUG: Positioning values: center_line_position={center_line_position}, card_center_offset={card_center_offset}, reel_total_width={reel_total_width}")
-
-        # SIMPLE SLOT MACHINE ANIMATION - like real gambling
-        # Calculate total distance needed to land on winning card
-        # We'll spin multiple full rounds then slow down to the winning position
+        # Put winning prize at the end of the reel for clean landing
+        reel_items.append(final_prize)  # Add to end
+        winning_index = len(reel_items) - 1
         
-        # Add 3-5 full rotations before landing on winner (like real slots)
-        full_rotations = 4
-        reel_total_width = len(reel_items) * item_total_width
-        total_spin_distance = (full_rotations * reel_total_width) + final_offset
+        frame_count = 30
+        item_width_with_spacing = self.item_width + self.item_spacing
         
-        # Simple two-phase animation
-        spin_frames = 25
-        pause_frames = 10
+        # Start position (showing first cards)
+        start_offset = 0
+        
+        # End position (winning card centered in view)
+        reel_center = self.reel_width // 2
+        card_center = self.item_width // 2
+        winning_card_left_edge = winning_index * item_width_with_spacing
+        # To center: winning_card_left_edge + card_center = reel_center + offset
+        final_offset = winning_card_left_edge + card_center - reel_center
+        
+        print(f"DEBUG: SIMPLE SLOT ANIMATION")
+        print(f"DEBUG: Winning card at index {winning_index}")
+        print(f"DEBUG: Start offset: {start_offset}, Final offset: {final_offset}")
         
         for frame in range(frame_count):
-            if frame < spin_frames:
-                # Spinning phase - smooth deceleration from fast to stop
-                progress = frame / spin_frames
+            if frame < 20:  # Spinning phase
+                progress = frame / 20.0
+                # Smooth deceleration curve
+                ease_progress = 1 - (1 - progress) ** 2
                 
-                # Use smooth ease-out curve for natural deceleration
-                ease_factor = 1 - (1 - progress) ** 3  # Cubic ease-out
+                # Interpolate between start and final position
+                offset = start_offset + (final_offset - start_offset) * ease_progress
                 
-                # Calculate how far along the total distance we are
-                current_distance = total_spin_distance * ease_factor
-                
-                # Get the offset by taking modulo of the reel width
-                offset = current_distance % reel_total_width
-                
-                print(f"DEBUG: Frame {frame}, progress={progress:.3f}, distance={current_distance:.1f}, offset={offset:.1f}")
-                
-            else:
-                # Pause phase - stay exactly on winning card
+                print(f"DEBUG: Frame {frame}: progress={progress:.2f}, offset={offset:.1f}")
+            else:  # Pause on winner
                 offset = final_offset
                 progress = 1.0
-                print(f"DEBUG: Frame {frame} (pause), offset={offset:.1f} (final)")
+                print(f"DEBUG: Frame {frame}: PAUSED on winner, offset={offset:.1f}")
 
             frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0), final_prize, frame)
             frames.append(frame_image)
