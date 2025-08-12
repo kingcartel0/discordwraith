@@ -66,15 +66,15 @@ def switch_current_to_btc():
                     WHERE guild_id = 872042429472178208 AND name_order = %s
                 """, (existing_order,))
                 
-                # Set current index to this template (0-based indexing)
+                # Set current index to 0 (first template)
                 cur.execute("""
                     UPDATE server_name_config
-                    SET current_name_index = %s
+                    SET current_name_index = 0
                     WHERE guild_id = 872042429472178208
-                """, (existing_order - 1,))
+                """)
                 
                 print(f"✅ Updated existing template to BTC and set as current")
-                print(f"📊 Updated current index to: {existing_order - 1}")
+                print(f"📊 Updated current index to: 0")
             else:
                 # Insert new BTC template
                 cur.execute("""
