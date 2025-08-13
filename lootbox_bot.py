@@ -94,7 +94,10 @@ class IsolatedLootboxBot(commands.Bot):
                 # For opening specific lootboxes - get data immediately
                 if action == "open" and lootbox_name:
                     # Get lootbox config instantly
-                    config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name.strip())
+                    if not interaction.guild:
+                        await interaction.followup.send("❌ This command must be used in a server!", ephemeral=True)
+                        return
+                    config = await self.lootbox_system.get_lootbox_config(interaction.guild.id, lootbox_name.strip())
                     
                     if not config:
                         await interaction.followup.send(
@@ -148,7 +151,11 @@ class IsolatedLootboxBot(commands.Bot):
                     
                     # Import and create view
                     from utils.lootbox_views import LootboxOpenView
-                    view = LootboxOpenView(self.lootbox_system, config, interaction.user)
+                    member = interaction.user if isinstance(interaction.user, discord.Member) else None
+                    if not member:
+                        await interaction.followup.send("❌ This command must be used by a server member!", ephemeral=True)
+                        return
+                    view = LootboxOpenView(self.lootbox_system, config, member)
                     
                     # Send with followup since we already deferred
                     await interaction.followup.send(embed=embed, view=view)
@@ -156,7 +163,10 @@ class IsolatedLootboxBot(commands.Bot):
                 
                 # For other actions, use simplified handling
                 if action == "list":
-                    lootboxes = await self.lootbox_system.get_all_lootboxes(interaction.guild_id)
+                    if not interaction.guild:
+                        await interaction.followup.send("❌ This command must be used in a server!", ephemeral=True)
+                        return
+                    lootboxes = await self.lootbox_system.get_available_lootboxes(interaction.guild.id)
                     if not lootboxes:
                         await interaction.followup.send("❌ No lootboxes found in this server!", ephemeral=True)
                         return
