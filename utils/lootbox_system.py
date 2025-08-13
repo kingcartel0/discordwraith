@@ -1249,15 +1249,23 @@ class LootboxSystem:
                         (banner_x + banner_width, banner_y + banner_height)
                     ], radius=8, fill=banner_fill, outline=(255, 20, 147), width=3)  # Pink outline
 
-                    # Draw banner text - REALLY BOLD AND THICK
+                    # Draw banner text - SIMPLE BOLD FONT
                     try:
-                        banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 28)  # Increased to 28px for better visibility
+                        # Try different bold fonts in order of preference
+                        banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 26)
                     except:
                         try:
-                            # Try a different bold font if available
-                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 28)
+                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 26)
                         except:
-                            banner_font = ImageFont.load_default()
+                            try:
+                                # Try Ubuntu bold font
+                                banner_font = ImageFont.truetype("/usr/share/fonts/truetype/ubuntu/Ubuntu-Bold.ttf", 26)
+                            except:
+                                try:
+                                    # Try Noto Sans bold
+                                    banner_font = ImageFont.truetype("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", 26)
+                                except:
+                                    banner_font = ImageFont.load_default()
 
                     banner_text = "WINNER!"
                     text_bbox = draw.textbbox((0, 0), banner_text, font=banner_font)
@@ -1268,19 +1276,7 @@ class LootboxSystem:
                     text_x = banner_x + (banner_width - text_width) // 2
                     text_y = banner_y + (banner_height - text_height) // 2
 
-                    # Create SUPER THICK text by drawing multiple layers with slight offsets
-                    # This creates a bold, thick appearance
-                    offsets = [(-2, -2), (-1, -2), (0, -2), (1, -2), (2, -2),
-                              (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
-                              (-2, 0), (-1, 0),           (1, 0), (2, 0),
-                              (-2, 1), (-1, 1), (0, 1), (1, 1), (2, 1),
-                              (-2, 2), (-1, 2), (0, 2), (1, 2), (2, 2)]
-                    
-                    # Draw shadow/outline layers first
-                    for offset_x, offset_y in offsets:
-                        draw.text((text_x + offset_x, text_y + offset_y), banner_text, fill=(255, 255, 255, 180), font=banner_font)
-                    
-                    # Draw main text on top for crisp white center
+                    # Draw simple white text on solid black background
                     draw.text((text_x, text_y), banner_text, fill=(255, 255, 255, 255), font=banner_font)
 
                 else:
