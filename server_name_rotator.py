@@ -104,6 +104,22 @@ class ServerNameRotator:
             if match.lower() in self.crypto_ids:
                 symbols.append(match)
         
+        # Also check for Unicode styled crypto symbols without placeholders
+        unicode_to_symbol = {
+            '𝗲𝘁𝗵': 'eth',
+            '𝗯𝘁𝗰': 'btc',
+            '𝗹𝘁𝗰': 'ltc', 
+            '𝘅𝗺𝗿': 'xmr',
+            '𝘀𝗼𝗹': 'sol',
+            '𝗮𝗱𝗮': 'ada',
+            '𝗱𝗼𝗴𝗲': 'doge'
+        }
+        
+        for unicode_symbol, symbol in unicode_to_symbol.items():
+            if unicode_symbol in name_template and symbol not in symbols:
+                symbols.append(symbol)
+                logger.info(f"🔍 Found Unicode symbol: {unicode_symbol} → {symbol}")
+        
         logger.info(f"🔍 Template: {name_template}")
         logger.info(f"🔍 Found matches: {matches}")
         logger.info(f"🔍 Valid symbols: {symbols}")
@@ -199,10 +215,10 @@ class ServerNameRotator:
             cur = conn.cursor()
             
             cur.execute("""
-                SELECT name_text, name_order
+                SELECT name_text, id
                 FROM server_names
-                WHERE guild_id = %s AND is_active = true
-                ORDER BY name_order
+                WHERE guild_id = %s AND enabled = true
+                ORDER BY id
             """, (guild_id,))
             
             names = cur.fetchall()
@@ -269,8 +285,8 @@ class ServerNameRotator:
                 UPDATE server_names
                 SET usage_count = COALESCE(usage_count, 0) + 1,
                     last_used = %s
-                WHERE guild_id = %s AND name_order = %s
-            """, (datetime.now(timezone.utc), guild_id, next_index + 1))
+                WHERE guild_id = %s AND id = %s
+            """, (datetime.now(timezone.utc), guild_id, names[next_index][1]))
             
             conn.commit()
             conn.close()
