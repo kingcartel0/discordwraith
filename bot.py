@@ -734,6 +734,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Generate SCBot-style verification code first (shorter)
             print(f"🔐 Generating verification code...")
             import hashlib
+            import random
             unique_string = f"{interaction.user.id}{handle}{random.randint(1000, 9999)}"
             hash_part = hashlib.md5(unique_string.encode()).hexdigest()[:8]  # Only use first 8 characters
             verification_code = f"SCVER-{hash_part}"
@@ -1085,7 +1086,9 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             await interaction.followup.send(embeds=[confirmation_embed, embed], view=view, ephemeral=True)
 
         except Exception as e:
-            print(f"Modal submission error: {e}")
+            print(f"❌ CRITICAL Modal submission error: {e}")
+            print(f"❌ Error type: {type(e).__name__}")
+            print(f"❌ Error args: {e.args}")
             import traceback
             traceback.print_exc()
             error_embed = discord.Embed(
@@ -1107,7 +1110,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                     inline=False
                 )
                 # Create verify button view for retry
-                view = SCBotVerifyView(self.rsi_handle, verification_code, interaction.user.id)
+                view = SCBotVerifyView(handle, verification_code, interaction.user.id)
                 await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
             else:
                 # If no verification code was generated, just send error
@@ -1145,7 +1148,7 @@ class SCBotConfirmView(EnhancedView):
             print(f"🔐 Generated new verification code: {new_verification_code}")
 
             # Store verification attempt in database
-            await sc_verifier.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
+            verification_db.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
 
             # Create "Add to bio" embed
             embed = discord.Embed(
@@ -1239,7 +1242,7 @@ class SCBotVerifyView(EnhancedView):
                 self.verification_code = new_verification_code
 
                 # Update the verification attempt in database with new code
-                await sc_verifier.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
+                verification_db.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
                 print(f"🔐 Generated new verification code: {new_verification_code}")
 
                 # Create error embed
