@@ -706,7 +706,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             cursor.execute("""
                 SELECT sc_handle FROM verified_users 
-                WHERE discord_id = %s AND is_active = true
+                WHERE user_id = %s
             """, (interaction.user.id,))
 
             existing_verification = cursor.fetchone()
