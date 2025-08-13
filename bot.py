@@ -31,8 +31,74 @@ from star_citizen_wiki_api import StarCitizenWikiAPI
 # Import Enhanced Star Citizen Updates
 from utils.enhanced_sc_updates import EnhancedSCUpdates
 
+# Import Star Citizen Events Tracker
+from utils.starcitizen_events import StarCitizenEventsTracker
+
 # Initialize Enhanced Star Citizen Updates (will be set when bot is ready)
 enhanced_sc_updates = None
+
+# Initialize Star Citizen Events Tracker
+sc_events_tracker = StarCitizenEventsTracker()
+
+# Star Citizen events monitoring function
+async def start_sc_events_monitoring():
+    """Monitor Star Citizen events for SCBot panel updates"""
+    await asyncio.sleep(30)  # Wait for bot to fully start
+    print("🌌 Starting Star Citizen events monitoring for SCBot panel...")
+    
+    current_event_name = None
+    scbot_panel_channel_id = 1383191739010908270  # Specific channel ID
+    scbot_panel_message_id = 1403336034288144424  # Specific message ID
+    
+    while True:
+        try:
+            # Check for current event
+            event_data = await sc_events_tracker.get_current_events()
+            new_event_name = event_data.get('name') if event_data else None
+            
+            # If event has changed, update the SCBot panel
+            if new_event_name != current_event_name:
+                print(f"🔄 Star Citizen event changed: {current_event_name} → {new_event_name}")
+                current_event_name = new_event_name
+                
+                # Update the SCBot panel
+                try:
+                    channel = bot.get_channel(scbot_panel_channel_id)
+                    if channel:
+                        message = await channel.fetch_message(scbot_panel_message_id)
+                        if message:
+                            # Create updated embed
+                            embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+                            embed.add_field(
+                                name="**ORG Requirements:**",
+                                value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                                inline=False
+                            )
+                            
+                            # Add current event information
+                            event_field = sc_events_tracker.format_event_field(event_data)
+                            embed.add_field(
+                                name=event_field['name'],
+                                value=event_field['value'],
+                                inline=event_field['inline']
+                            )
+                            
+                            embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
+                            embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+                            
+                            # Update the message with persistent view
+                            view = SCBotVerificationView()
+                            await message.edit(embed=embed, view=view)
+                            print(f"✅ Updated SCBot panel with new event: {new_event_name}")
+                except Exception as e:
+                    print(f"❌ Error updating SCBot panel: {e}")
+            
+            # Wait 10 minutes before checking again
+            await asyncio.sleep(600)
+            
+        except Exception as e:
+            print(f"❌ Error in Star Citizen events monitoring: {e}")
+            await asyncio.sleep(300)  # Wait 5 minutes on error
 
 # Import crypto views
 from utils.crypto_wallet_views import WalletDashboardView
@@ -1692,6 +1758,9 @@ async def on_ready():
 
         # Schedule monitoring to start after bot connects
         asyncio.create_task(start_sc_monitoring())
+        
+        # Start Star Citizen events monitoring for SCBot panel updates
+        asyncio.create_task(start_sc_events_monitoring())
 
         # Send latest Star Citizen updates immediately
         print("✅ Enhanced Star Citizen Updates initialized")
@@ -2582,6 +2651,25 @@ async def send_verification(interaction: discord.Interaction, channel_id: str):
             value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
+        
+        # Add Star Citizen current event information
+        try:
+            current_event = await sc_events_tracker.get_current_events()
+            event_field = sc_events_tracker.format_event_field(current_event)
+            embed.add_field(
+                name=event_field['name'],
+                value=event_field['value'],
+                inline=event_field['inline']
+            )
+        except Exception as e:
+            print(f"❌ Error adding event info to SCBot panel: {e}")
+            # Add fallback event field
+            embed.add_field(
+                name="🌌 **Star Citizen Events**",
+                value="Event information temporarily unavailable",
+                inline=False
+            )
+        
         # Set the big image as specified
         embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
         # Set the thumbnail as specified
@@ -2634,6 +2722,25 @@ async def edit_verification(interaction: discord.Interaction, channel_id: str, m
             value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
+        
+        # Add Star Citizen current event information
+        try:
+            current_event = await sc_events_tracker.get_current_events()
+            event_field = sc_events_tracker.format_event_field(current_event)
+            embed.add_field(
+                name=event_field['name'],
+                value=event_field['value'],
+                inline=event_field['inline']
+            )
+        except Exception as e:
+            print(f"❌ Error adding event info to SCBot panel: {e}")
+            # Add fallback event field
+            embed.add_field(
+                name="🌌 **Star Citizen Events**",
+                value="Event information temporarily unavailable",
+                inline=False
+            )
+        
         # Set the big image as specified
         embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
         # Set the thumbnail as specified
@@ -2650,6 +2757,53 @@ async def edit_verification(interaction: discord.Interaction, channel_id: str, m
         await interaction.followup.send("❌ Invalid channel or message ID format.", ephemeral=True)
     except Exception as e:
         await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
+
+# Test Star Citizen events command (admin only)
+@bot.tree.command(name="test_sc_events", description="Test Star Citizen events API (Admin only)")
+async def test_sc_events(interaction: discord.Interaction):
+    """Test Star Citizen events API"""
+    # Check permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        # Test the Star Citizen events API
+        event_data = await sc_events_tracker.get_current_events()
+        
+        if event_data:
+            event_field = sc_events_tracker.format_event_field(event_data)
+            embed = discord.Embed(
+                title="🌌 Star Citizen Events Test",
+                description="Testing current Star Citizen events from API",
+                color=0x00bfff
+            )
+            embed.add_field(
+                name=event_field['name'],
+                value=event_field['value'],
+                inline=event_field['inline']
+            )
+            
+            # Add debug information
+            embed.add_field(
+                name="🔍 Debug Info",
+                value=f"Event Name: {event_data.get('name', 'N/A')}\nStart Unix: {event_data.get('start_unix', 'N/A')}\nEnd Unix: {event_data.get('end_unix', 'N/A')}\nYouTube ID: {event_data.get('youtube_video_id', 'N/A')}\nComm-Link: {event_data.get('comm_link_url', 'N/A')}",
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=embed)
+        else:
+            embed = discord.Embed(
+                title="🌌 Star Citizen Events Test",
+                description="No current events found from the API",
+                color=0xff9900
+            )
+            await interaction.followup.send(embed=embed)
+            
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error testing Star Citizen events: {str(e)}")
 
 # Quick update specific SCBot panel command
 @bot.tree.command(name="update_scbot_panel", description="Update the specific SCBot panel from Discord message URL")
@@ -2684,6 +2838,25 @@ async def update_scbot_panel(interaction: discord.Interaction):
             value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
+        
+        # Add Star Citizen current event information
+        try:
+            current_event = await sc_events_tracker.get_current_events()
+            event_field = sc_events_tracker.format_event_field(current_event)
+            embed.add_field(
+                name=event_field['name'],
+                value=event_field['value'],
+                inline=event_field['inline']
+            )
+        except Exception as e:
+            print(f"❌ Error adding event info to SCBot panel: {e}")
+            # Add fallback event field
+            embed.add_field(
+                name="🌌 **Star Citizen Events**",
+                value="Event information temporarily unavailable",
+                inline=False
+            )
+        
         embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
         embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
 
