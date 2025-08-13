@@ -701,6 +701,30 @@ class VerificationDatabase:
         # This method is no longer needed since we only use verification_role_id
         return None
 
+    def is_user_verified(self, user_id: int, guild_id: int = None) -> bool:
+        """Check if user is verified"""
+        try:
+            # Use fresh connection to avoid cursor closed errors
+            conn = psycopg2.connect(self.db_url)
+            cursor = conn.cursor()
+            
+            cursor.execute("""
+                SELECT verified
+                FROM sc_verifications 
+                WHERE user_id = %s AND verified = TRUE
+            """, (user_id,))
+
+            result = cursor.fetchone()
+            
+            cursor.close()
+            conn.close()
+            
+            return result is not None and result[0] is True
+
+        except Exception as e:
+            logger.error(f"Error checking if user is verified: {e}")
+            return False
+
     def get_verification(self, user_id: int) -> Optional[Dict[str, Any]]:
         """Get verification data for user"""
         try:
