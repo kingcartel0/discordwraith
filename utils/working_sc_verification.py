@@ -669,7 +669,7 @@ class VerificationDatabase:
             cursor = conn.cursor()
             
             cursor.execute("""
-                SELECT verification_role_id, verified_role_name
+                SELECT verification_role_id
                 FROM guild_config 
                 WHERE guild_id = %s
             """, (guild_id,))
@@ -684,13 +684,10 @@ class VerificationDatabase:
             print(f"🔍 Database query result for guild {guild_id}: {result}")
 
             if result:
-                # Try the new verification_role_id first
+                # Return the verification_role_id
                 if result[0]:
                     print(f"✅ Found verification role ID: {result[0]}")
                     return result[0]
-                # If no verification_role_id, we can't convert verified_role_name to ID here
-                # The calling code will need to handle role name lookup
-                print(f"⚠️ No verification_role_id found, only role name: {result[1]}")
 
             print(f"❌ No verification role found for guild {guild_id}")
             return None
@@ -701,26 +698,8 @@ class VerificationDatabase:
 
     def get_guild_verification_role_name(self, guild_id: int) -> Optional[str]:
         """Get verification role name for guild (legacy support)"""
-        try:
-            # Use fresh connection to avoid cursor closed errors
-            conn = psycopg2.connect(self.db_url)
-            cursor = conn.cursor()
-            
-            cursor.execute("""
-                SELECT verified_role_name
-                FROM guild_config 
-                WHERE guild_id = %s
-            """, (guild_id,))
-
-            result = cursor.fetchone()
-            cursor.close()
-            conn.close()
-
-            return result[0] if result and result[0] else None
-
-        except Exception as e:
-            logger.error(f"Error getting guild verification role name: {e}")
-            return None
+        # This method is no longer needed since we only use verification_role_id
+        return None
 
     def get_verification(self, user_id: int) -> Optional[Dict[str, Any]]:
         """Get verification data for user"""
