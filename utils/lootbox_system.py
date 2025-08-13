@@ -527,11 +527,11 @@ class LootboxSystem:
         # Strip whitespace and ensure case-insensitive matching
         name = name.strip()
         
-        # Use the REAL lootboxes table, not lootbox_configs
+        # Use the correct lootbox_configs table where prizes are linked
         cursor.execute('''
-            SELECT id, guild_id, name, description, cost, currency_type, 
-                   daily_limit, enabled, rarity, created_at
-            FROM lootboxes 
+            SELECT id, guild_id, name, description, cost_amount, cost_currency, 
+                   max_daily_opens, enabled, created_at
+            FROM lootbox_configs 
             WHERE guild_id = %s AND LOWER(TRIM(name)) = LOWER(%s) AND enabled = TRUE
         ''', (guild_id, name))
         
@@ -545,11 +545,11 @@ class LootboxSystem:
                 'name': result[2],
                 'description': result[3],
                 'cost_amount': float(result[4]) if result[4] else 0.0,
-                'cost_currency': result[5] or 'fake_coins',
+                'cost_currency': result[5] or 'free',
                 'max_daily_opens': result[6] or 10,
                 'enabled': result[7],
-                'rarity': result[8] or 'common',
-                'created_at': result[9]
+                'rarity': 'common',  # Default rarity
+                'created_at': result[8]
             }
         return None
 
