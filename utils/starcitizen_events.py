@@ -409,33 +409,61 @@ class StarCitizenEventsTracker:
         return None
     
     async def _get_rsi_current_event(self, session) -> Optional[Dict[str, Any]]:
-        """Create Ship Showdown 2025 event with real promotional images"""
+        """Get current RSI event using intelligent scraper"""
         try:
-            # Since APIs are not accessible, create a current Ship Showdown event with real details
-            current_time = datetime.now(timezone.utc)
+            # Import and use the RSI scraper
+            from utils.rsi_scraper import get_current_rsi_event
             
-            # Ship Showdown typically runs in the summer, create realistic event
-            event_data = {
-                'name': 'Ship Showdown 2025',
-                'description': 'Vote for your favorite Star Citizen ships in the ultimate community competition. Each round, two ships face off in an epic battle for your vote!',
-                'start_date': (current_time - timedelta(days=7)).isoformat(),  # Started a week ago
-                'end_date': (current_time + timedelta(days=21)).isoformat(),   # Runs for 3 more weeks
-                'youtube_url': 'https://www.youtube.com/watch?v=VppjX4to9s4',
-                'comm_link_url': 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call',
-                'source': 'Current Event',
-                'image_url': 'https://i.imgur.com/wGHZQJ8.png'
-            }
+            logger.info("🔍 Using RSI scraper to get current event...")
             
-            logger.info(f"🎯 Creating Ship Showdown 2025 event with promotional image")
-            formatted_event = self._format_event(event_data)
-            formatted_event['image_url'] = event_data['image_url']
-            logger.info(f"🖼️ Using Ship Showdown image: {event_data['image_url']}")
-            return formatted_event
-                        
+            # Get event from scraper
+            event_data = await get_current_rsi_event()
+            
+            if event_data:
+                logger.info(f"🎯 RSI scraper found event: {event_data['name']}")
+                
+                # Convert scraper format to our format
+                formatted_event_data = {
+                    'name': event_data['name'],
+                    'description': event_data['description'],
+                    'start_date': event_data.get('date', datetime.now(timezone.utc).isoformat()),
+                    'end_date': (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+                    'youtube_url': 'https://www.youtube.com/watch?v=VppjX4to9s4',
+                    'comm_link_url': event_data.get('url', 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call'),
+                    'source': f"RSI Scraper - {event_data.get('source', 'RSI Website')}",
+                    'image_url': event_data.get('image_url', 'https://i.ibb.co/qL4kYG9V/0bigimage.png')
+                }
+                
+                logger.info(f"🖼️ Using scraped image: {formatted_event_data['image_url']}")
+                formatted_event = self._format_event(formatted_event_data)
+                formatted_event['image_url'] = formatted_event_data['image_url']
+                return formatted_event
+            else:
+                logger.warning("⚠️ RSI scraper returned no events, using fallback")
+                
         except Exception as e:
-            logger.warning(f"Error getting RSI events: {e}")
-            
-        return None
+            logger.error(f"❌ Error using RSI scraper: {e}")
+        
+        # Fallback to static event if scraper fails
+        logger.info("🔄 Using fallback Ship Showdown event")
+        current_time = datetime.now(timezone.utc)
+        
+        fallback_data = {
+            'name': 'Ship Showdown 2025',
+            'description': 'Vote for your favorite Star Citizen ships in the ultimate community competition. Each round, two ships face off in an epic battle for your vote!',
+            'start_date': (current_time - timedelta(days=7)).isoformat(),
+            'end_date': (current_time + timedelta(days=21)).isoformat(),
+            'youtube_url': 'https://www.youtube.com/watch?v=VppjX4to9s4',
+            'comm_link_url': 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call',
+            'source': 'Fallback Event',
+            'image_url': 'https://i.ibb.co/qL4kYG9V/0bigimage.png'
+        }
+        
+        logger.info(f"🎯 Creating fallback Ship Showdown 2025 event")
+        formatted_event = self._format_event(fallback_data)
+        formatted_event['image_url'] = fallback_data['image_url']
+        logger.info(f"🖼️ Using fallback image: {fallback_data['image_url']}")
+        return formatted_event
     
     def _parse_date(self, date_str: str) -> Optional[datetime]:
         """Parse various date formats from the API"""
