@@ -185,11 +185,9 @@ class IsolatedLootboxBot(commands.Bot):
                 import traceback
                 print(f"❌ Error traceback: {traceback.format_exc()}")
                 try:
-                    if not interaction.response.is_done():
-                        await interaction.response.send_message(f"❌ Error: {str(e)}", ephemeral=True)
-                    else:
-                        await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
-                except:
+                    await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
+                except Exception as follow_error:
+                    print(f"❌ Could not send followup error: {follow_error}")
                     pass
         
         # Sync commands manually (for debugging)
