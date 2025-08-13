@@ -136,37 +136,44 @@ class PriceRefreshWorkflow:
         try:
             logger.info(f"💰 Refreshing prices for guild {guild_id}")
             
-            # Get current rotation template from server_name_config and server_names
+            # Get current active template from server_names table
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
             
-            # Get current rotation index
+            # First try to get the currently active template
             cur.execute("""
-                SELECT current_name_index FROM server_name_config 
-                WHERE guild_id = %s
+                SELECT name_text, id, usage_count FROM server_names 
+                WHERE guild_id = %s AND is_active = true AND enabled = true
+                ORDER BY last_used ASC
+                LIMIT 1
             """, (guild_id,))
             
             result = cur.fetchone()
-            if not result:
-                logger.warning(f"No rotation config found for guild {guild_id}")
-                conn.close()
-                return
+            if result:
+                template, template_id, current_usage = result
+                logger.info(f"💰 Using active template: '{template}' (ID: {template_id}, Usage: {current_usage})")
+            else:
+                # Fallback: get the least recently used template to rotate properly
+                cur.execute("""
+                    SELECT name_text, id, usage_count FROM server_names 
+                    WHERE guild_id = %s AND enabled = true
+                    ORDER BY last_used ASC, usage_count ASC
+                    LIMIT 1
+                """, (guild_id,))
                 
-            current_index = result[0]
-            
-            # Get server names
-            cur.execute("""
-                SELECT name_text FROM server_names 
-                WHERE guild_id = %s AND name_order = %s
-            """, (guild_id, current_index))  # name_order matches current_name_index
-            
-            result = cur.fetchone()
-            if not result:
-                logger.warning(f"No server name found for guild {guild_id} at index {current_index}")
-                conn.close()
-                return
-            
-            template = result[0]
+                result = cur.fetchone()
+                if not result:
+                    logger.warning(f"No server names found for guild {guild_id}")
+                    conn.close()
+                    return
+                
+                template, template_id, current_usage = result
+                logger.info(f"💰 No active template, using least used: '{template}' (ID: {template_id}, Usage: {current_usage})")
+                
+                # Set this template as active and deactivate others
+                cur.execute("UPDATE server_names SET is_active = false WHERE guild_id = %s", (guild_id,))
+                cur.execute("UPDATE server_names SET is_active = true WHERE id = %s", (template_id,))
+                conn.commit()
             logger.info(f"💰 Using current rotation template: '{template}'")
             
             conn.close()
@@ -188,8 +195,9 @@ class PriceRefreshWorkflow:
             # Update server name
             await self.update_server_name(client, guild_id, template, prices)
             
-            # Update database timestamp
+            # Update database timestamp and usage tracking
             await self.update_refresh_timestamp(guild_id)
+            await self.update_template_usage(guild_id, template)
             
             logger.info(f"✅ Updated prices for guild {guild_id}: {prices}")
             
@@ -532,6 +540,60 @@ class PriceRefreshWorkflow:
         except Exception as e:
             logger.error(f"❌ Database update error: {e}")
     
+    async def update_template_usage(self, guild_id, template):
+        """Update template usage count and implement rotation logic"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            current_time = datetime.now(timezone.utc)
+            
+            # Update usage count and last_used for current template
+            cur.execute("""
+                UPDATE server_names 
+                SET usage_count = usage_count + 1, last_used = %s
+                WHERE guild_id = %s AND name_text = %s
+            """, (current_time, guild_id, template))
+            
+            # Check if we should rotate to a different template (every 10 uses)
+            cur.execute("""
+                SELECT usage_count FROM server_names 
+                WHERE guild_id = %s AND name_text = %s
+            """, (guild_id, template))
+            
+            result = cur.fetchone()
+            if result and result[0] % 10 == 0:  # Rotate every 10 price updates
+                logger.info(f"🔄 Template usage reached {result[0]}, rotating to next template")
+                
+                # Deactivate current template
+                cur.execute("""
+                    UPDATE server_names SET is_active = false 
+                    WHERE guild_id = %s AND name_text = %s
+                """, (guild_id, template))
+                
+                # Find the least recently used template and activate it
+                cur.execute("""
+                    SELECT name_text, id FROM server_names 
+                    WHERE guild_id = %s AND enabled = true AND name_text != %s
+                    ORDER BY last_used ASC, usage_count ASC
+                    LIMIT 1
+                """, (guild_id, template))
+                
+                next_result = cur.fetchone()
+                if next_result:
+                    next_template, next_id = next_result
+                    cur.execute("""
+                        UPDATE server_names SET is_active = true 
+                        WHERE id = %s
+                    """, (next_id,))
+                    logger.info(f"🔄 Rotated to next template: '{next_template}'")
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"❌ Error updating template usage: {e}")
+
     async def cleanup(self):
         """Cleanup resources"""
         self.running = False
