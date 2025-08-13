@@ -9,6 +9,8 @@ Preferred communication style: Simple, everyday language.
 ## Recent Changes (August 13, 2025)
 ✓ **VERIFICATION MODAL FLOW IMPROVED**: Connect button now opens modal immediately, verification check happens after user submits their handle
 ✓ **ALREADY VERIFIED DISPLAY**: Shows user's current RSI handle when they're already verified (e.g., "@dreadxvii")
+✓ **SCBOT VERIFICATION FLOW FIXED**: Modal submission now properly checks verification status and displays "You are already verified with RSI handle: @dreadxvii" message
+✓ **STAR CITIZEN UPDATE TRACKER RUNNING**: Successfully configured with proper Discord token and all 10 workflows operational
 ✓ **LOOTBOX SYSTEM FULLY OPERATIONAL**: Fixed database column mapping issues preventing lootbox availability  
 ✓ **61 LOOTBOXES AVAILABLE**: All lootbox tiers accessible (Initiates, Noble/Patron, Staff Team cases)
 ✓ **SPINNING ANIMATION CONFIRMED**: Casino-style wheel animation (https://files.catbox.moe/w9u2jk.gif) active during lootbox openings
