@@ -6,6 +6,14 @@ The CARTEL Discord bot is a comprehensive ecosystem for Star Citizen organizatio
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes (August 13, 2025)
+✓ Fixed SCBot panel message ID to match current Discord message (1405061867713593434)
+✓ Fixed database column mismatch (sc_handle vs rsi_handle) causing verification failures
+✓ Fixed verification code scope errors in connect button functionality
+✓ Confirmed lootbox system working with 3 CARTEL cases and proper role restrictions
+✓ Fixed price refresh system Unicode symbol detection for crypto prices in server names
+✓ All Discord bot workflows now running successfully with proper error handling
+
 ## System Architecture
 
 ### Hybrid Multi-Service Architecture

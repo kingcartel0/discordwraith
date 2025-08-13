@@ -48,7 +48,7 @@ async def start_sc_events_monitoring():
     
     current_event_name = None
     scbot_panel_channel_id = 1383191739010908270  # Specific channel ID
-    scbot_panel_message_id = 1405060079182417952  # Updated message ID
+    scbot_panel_message_id = 1405061867713593434  # Updated message ID
     
     while True:
         try:
@@ -1066,22 +1066,26 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                 color=0xff0000
             )
-            # Create a profile embed for retry instructions
-            profile_embed = discord.Embed(
-                description="Add the following text to your Star Citizen bio and click verify:",
-                color=0x2b2d31
-            )
-            profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
-            profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
-            profile_embed.add_field(
-                name="",
-                value=f"```{verification_code}```",
-                inline=False
-            )
-            # Create verify button view for retry
-            view = SCBotVerifyView(self.rsi_handle, verification_code, interaction.user.id)
-
-            await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
+            # Check if verification_code was generated before using it
+            if 'verification_code' in locals():
+                # Create a profile embed for retry instructions
+                profile_embed = discord.Embed(
+                    description="Add the following text to your Star Citizen bio and click verify:",
+                    color=0x2b2d31
+                )
+                profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
+                profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
+                profile_embed.add_field(
+                    name="",
+                    value=f"```{verification_code}```",
+                    inline=False
+                )
+                # Create verify button view for retry
+                view = SCBotVerifyView(self.rsi_handle, verification_code, interaction.user.id)
+                await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
+            else:
+                # If no verification code was generated, just send error
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
 
 
 class SCBotConfirmView(EnhancedView):
@@ -2921,9 +2925,9 @@ async def auto_update_scbot_panel():
     try:
         await asyncio.sleep(15)  # Wait for bot to be fully ready
         
-        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1405060079182417952
+        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1405061867713593434
         channel_id = 1383191739010908270
-        message_id = 1405060079182417952
+        message_id = 1405061867713593434
 
         channel = bot.get_channel(channel_id)
         if not channel:
