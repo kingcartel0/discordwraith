@@ -48,7 +48,7 @@ async def start_sc_events_monitoring():
     
     current_event_name = None
     scbot_panel_channel_id = 1383191739010908270  # Specific channel ID
-    scbot_panel_message_id = 1405061867713593434  # Updated message ID
+    scbot_panel_message_id = 1403336034288144424  # Corrected message ID
     
     while True:
         try:
@@ -652,7 +652,7 @@ class SCBotVerificationView(EnhancedView):
             # Check if user is already verified FIRST before any interaction response
             print(f"🔍 Checking verification status for user {interaction.user.id} in guild {interaction.guild.id}")
             verification_db = VerificationDatabase()
-            is_verified = verification_db.is_user_verified(interaction.user.id, interaction.guild.id)
+            is_verified = verification_db.is_user_verified(interaction.user.id)
             print(f"🔍 Verification check result: {is_verified}")
             
             if is_verified:
@@ -661,11 +661,17 @@ class SCBotVerificationView(EnhancedView):
                     description="❌ **Error:** You are already verified with Star Citizen.\n\nIf you need to update your verification or have issues, please contact an administrator.",
                     color=0xff0000
                 )
-                await interaction.response.send_message(embed=embed, ephemeral=True)
+                try:
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+                except discord.InteractionResponded:
+                    await interaction.followup.send(embed=embed, ephemeral=True)
                 return
             
             print(f"🆕 User {interaction.user} is not verified - opening modal")
-            await interaction.response.send_modal(SCBotModal())
+            try:
+                await interaction.response.send_modal(SCBotModal())
+            except discord.InteractionResponded:
+                print("❌ Interaction already responded to, cannot send modal")
             
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
@@ -1810,11 +1816,12 @@ async def on_ready():
         # Schedule monitoring to start after bot connects
         asyncio.create_task(start_sc_monitoring())
         
-        # Start Star Citizen events monitoring for SCBot panel updates
-        asyncio.create_task(start_sc_events_monitoring())
+        # Events monitoring disabled per user request
+        # asyncio.create_task(start_sc_events_monitoring())
         
         # Auto-update SCBot panel with YouTube video
-        asyncio.create_task(auto_update_scbot_panel())
+        # Auto-update disabled per user request
+        # asyncio.create_task(auto_update_scbot_panel())
 
         # Send latest Star Citizen updates immediately
         print("✅ Enhanced Star Citizen Updates initialized")
@@ -2149,8 +2156,38 @@ class ProfileConfirmationView(EnhancedView):
             from utils.working_sc_verification import VerificationDatabase
 
             db = VerificationDatabase()
+            
+            # Get the verification role for this guild
+            verification_role_id = db.get_guild_verification_role(interaction.guild.id)
+            verification_role = None
+            if verification_role_id:
+                verification_role = interaction.guild.get_role(verification_role_id)
+                print(f"🎖️ Found verification role: {verification_role}")
+            else:
+                print(f"⚠️ No verification role configured for guild {interaction.guild.id}")
+            
             if db.complete_verification(self.user_id, self.handle):
-                # Simple success message without complex role/nickname logic
+                # Handle role assignment
+                try:
+                    member = interaction.guild.get_member(self.user_id)
+                    if member and verification_role:
+                        await member.add_roles(verification_role)
+                        print(f"✅ Added verification role to {member}")
+                        
+                        # Set nickname format: {rsi_handle}
+                        try:
+                            if interaction.guild.me.guild_permissions.manage_nicknames:
+                                await member.edit(nick=self.handle)
+                                print(f"✅ Set nickname to: {self.handle}")
+                            else:
+                                print(f"❌ Bot lacks 'Manage Nicknames' permission")
+                        except Exception as nick_error:
+                            print(f"❌ Failed to set nickname: {nick_error}")
+                            
+                except Exception as role_error:
+                    print(f"❌ Failed to add role: {role_error}")
+                
+                # Success message
                 embed = discord.Embed(
                     title="✅ Verification Complete!",
                     description=f"Successfully verified RSI handle: **{self.handle}**\n\nYou can now remove the verification code from your RSI profile bio.",
@@ -2159,7 +2196,7 @@ class ProfileConfirmationView(EnhancedView):
                 
                 # Send lifecycle notification
                 try:
-                    lifecycle_channel_id = 1328948377810894858  # Replace with your lifecycle channel ID
+                    lifecycle_channel_id = 1328948377810894858
                     lifecycle_channel = interaction.guild.get_channel(lifecycle_channel_id)
                     if lifecycle_channel:
                         lifecycle_embed = discord.Embed(
@@ -2177,6 +2214,12 @@ class ProfileConfirmationView(EnhancedView):
                             value=f"{interaction.user.mention}",
                             inline=True
                         )
+                        if verification_role:
+                            lifecycle_embed.add_field(
+                                name="Role Assigned",
+                                value=verification_role.mention,
+                                inline=True
+                            )
                         lifecycle_embed.set_footer(text="CARTEL Verification System")
                         await lifecycle_channel.send(embed=lifecycle_embed)
                         print(f"✅ Sent lifecycle notification for {interaction.user} verification")
@@ -2882,9 +2925,9 @@ async def auto_update_scbot_panel():
     try:
         await asyncio.sleep(15)  # Wait for bot to be fully ready
         
-        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1405061867713593434
+        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1403336034288144424
         channel_id = 1383191739010908270
-        message_id = 1405061867713593434
+        message_id = 1403336034288144424
 
         channel = bot.get_channel(channel_id)
         if not channel:
