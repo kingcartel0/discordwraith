@@ -2809,6 +2809,35 @@ async def test_sc_events(interaction: discord.Interaction):
     except Exception as e:
         await interaction.followup.send(f"❌ Error testing Star Citizen events: {str(e)}")
 
+# Force YouTube video embed refresh command  
+@bot.tree.command(name="force_youtube_embed", description="Force refresh YouTube video in SCBot panel")
+async def force_youtube_embed(interaction: discord.Interaction):
+    """Force refresh the YouTube video embed in SCBot panel"""
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ Administrator permissions required.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+    
+    try:
+        channel_id = 1383191739010908270
+        message_id = 1403336034288144424
+        
+        channel = bot.get_channel(channel_id)
+        message = await channel.fetch_message(message_id)
+        
+        # Clear content first
+        await message.edit(content="", embed=message.embeds[0] if message.embeds else None, view=SCBotVerificationView())
+        await asyncio.sleep(1)
+        
+        # Add YouTube URL back to force rich embed
+        youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
+        await message.edit(content=youtube_url, embed=message.embeds[0] if message.embeds else None, view=SCBotVerificationView())
+        
+        await interaction.followup.send("✅ Forced YouTube embed refresh!", ephemeral=True)
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
+
 # Quick update specific SCBot panel command
 @bot.tree.command(name="update_scbot_panel", description="Update the specific SCBot panel from Discord message URL")
 async def update_scbot_panel(interaction: discord.Interaction):
@@ -2927,6 +2956,9 @@ async def auto_update_scbot_panel():
         view = SCBotVerificationView()
         youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
         
+        # Force Discord to refresh by editing twice to ensure rich embed appears
+        await message.edit(content="🔄 Updating panel...", embed=embed, view=view)
+        await asyncio.sleep(2)
         await message.edit(content=youtube_url, embed=embed, view=view)
         print("✅ Auto-updated SCBot panel with YouTube video and events")
 
