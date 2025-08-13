@@ -921,8 +921,12 @@ class LootboxSystem:
         all_prizes = list(prizes)
         if final_prize not in all_prizes:
             all_prizes.append(final_prize)
-        await self.ai_artwork.ensure_artwork_exists(guild_id, lootbox_config.get('id', 0), all_prizes)
-        print(f"DEBUG: Ensured AI artwork exists for {len(all_prizes)} prizes")
+        try:
+            await self.ai_artwork.ensure_artwork_exists(guild_id, lootbox_config.get('id', 0), all_prizes)
+            print(f"DEBUG: Ensured AI artwork exists for {len(all_prizes)} prizes")
+        except Exception as artwork_error:
+            print(f"DEBUG: AI artwork generation failed: {artwork_error}")
+            # Continue without AI artwork
 
         frames = []
 
@@ -2425,10 +2429,13 @@ class LootboxSystem:
 
         # Generate the spinning animation and winner GIF
         try:
+            print(f"DEBUG: About to call generate_spinning_animation with {len(prizes)} prizes")
             animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
             print(f"DEBUG: Animation generated successfully - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
         except Exception as anim_error:
             print(f"DEBUG: Animation generation failed: {anim_error}")
+            import traceback
+            traceback.print_exc()
             animation_frames = []
             winner_gif = None
 
