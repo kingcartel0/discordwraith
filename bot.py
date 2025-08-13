@@ -2133,101 +2133,43 @@ class ProfileConfirmationView(EnhancedView):
     @safe_button_interaction
     async def yes_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
-            # Complete the verification process
+            # Complete the verification process using the correct database method
             from utils.working_sc_verification import VerificationDatabase
 
             db = VerificationDatabase()
             if db.complete_verification(self.user_id, self.handle):
+                # Simple success message without complex role/nickname logic
                 embed = discord.Embed(
                     title="✅ Verification Complete!",
                     description=f"Successfully verified RSI handle: **{self.handle}**\n\nYou can now remove the verification code from your RSI profile bio.",
                     color=0x00ff00
                 )
-
-                # Apply verification role if configured
-                guild_id = interaction.guild.id if interaction.guild else None
-                if guild_id:
-                    verification_role_id = db.get_guild_verification_role(guild_id)
-                    if verification_role_id and interaction.guild:
-                        role = interaction.guild.get_role(verification_role_id)
-                        if role:
-                            try:
-                                await interaction.user.add_roles(role, reason=f"Star Citizen verification completed for @{self.handle}")
-                                embed.add_field(
-                                    name="✅ Role Added",
-                                    value=f"You have been given the {role.mention} role!",
-                                    inline=False
-                                )
-                                print(f"✅ Assigned verification role {role.name} to {interaction.user}")
-                                
-                                # Also handle nickname setting here
-                                try:
-                                    # Check if forced nicknames are enabled
-                                    import psycopg2
-                                    import os
-                                    from dotenv import load_dotenv
-                                    load_dotenv()
-                                    
-                                    guild_conn = psycopg2.connect(os.getenv('DATABASE_URL'))
-                                    guild_cursor = guild_conn.cursor()
-                                    guild_cursor.execute("SELECT force_nicknames, nickname_format FROM guild_config WHERE guild_id = %s", (interaction.guild.id,))
-                                    guild_config = guild_cursor.fetchone()
-                                    guild_cursor.close()
-                                    guild_conn.close()
-                                    
-                                    if guild_config and guild_config[0]:  # force_nicknames is True
-                                        nickname_format = guild_config[1] or "{rsi_handle}"
-                                        
-                                        # Get profile data to extract display title/badge
-                                        from utils.working_sc_verification import WorkingSCVerifier
-                                        verifier = WorkingSCVerifier()
-                                        profile_data = await verifier.get_profile_data(self.handle)
-                                        
-                                        # Try to get API data with badge information
-                                        api_data = await verifier.get_api_data_with_verification(self.handle, self.verification_code)
-                                        
-                                        display_title = ""
-                                        if api_data and api_data.get('badge'):
-                                            display_title = api_data['badge']
-                                            print(f"🏷️ Using API badge: {display_title}")
-                                        elif profile_data and profile_data.get('display_title'):
-                                            display_title = profile_data['display_title']
-                                            print(f"🏷️ Using profile display_title: {display_title}")
-                                        elif profile_data and profile_data.get('badge'):
-                                            display_title = profile_data['badge']
-                                            print(f"🏷️ Using profile badge: {display_title}")
-                                        
-                                        new_nickname = nickname_format.format(
-                                            rsi_handle=self.handle,
-                                            username=interaction.user.display_name,
-                                            title=display_title,
-                                            display_title=display_title
-                                        )
-                                        
-                                        await verifier.close()
-                                        
-                                        if interaction.guild.me.guild_permissions.manage_nicknames:
-                                            await interaction.user.edit(nick=new_nickname, reason=f"Star Citizen verification: @{self.handle}")
-                                            embed.add_field(
-                                                name="✅ Nickname Updated", 
-                                                value=f"Set to: **{new_nickname}**",
-                                                inline=False
-                                            )
-                                            print(f"✅ Updated nickname to: {new_nickname}")
-                                except Exception as nick_error:
-                                    print(f"❌ Error updating nickname: {nick_error}")
-                                    
-                            except discord.Forbidden:
-                                embed.add_field(
-                                    name="Note",
-                                    value="Could not automatically assign verification role. Please contact an administrator.",
-                                    inline=False
-                                )
-                                print(f"❌ Error assigning verification role: Missing Permissions")
-                        else:
-                            print(f"❌ Verification role with ID {verification_role_id} not found in guild")
-                    else:
-                        print("❌ No verification role configured for guild")
+                
+                # Send lifecycle notification
+                try:
+                    lifecycle_channel_id = 1328948377810894858  # Replace with your lifecycle channel ID
+                    lifecycle_channel = interaction.guild.get_channel(lifecycle_channel_id)
+                    if lifecycle_channel:
+                        lifecycle_embed = discord.Embed(
+                            title="✅ User Verified",
+                            description=f"{interaction.user.mention} has completed Star Citizen verification",
+                            color=0x00ff00
+                        )
+                        lifecycle_embed.add_field(
+                            name="RSI Handle",
+                            value=f"**{self.handle}**",
+                            inline=True
+                        )
+                        lifecycle_embed.add_field(
+                            name="User",
+                            value=f"{interaction.user.mention}",
+                            inline=True
+                        )
+                        lifecycle_embed.set_footer(text="CARTEL Verification System")
+                        await lifecycle_channel.send(embed=lifecycle_embed)
+                        print(f"✅ Sent lifecycle notification for {interaction.user} verification")
+                except Exception as e:
+                    print(f"❌ Error sending lifecycle notification: {e}")
 
             else:
                 embed = discord.Embed(
@@ -2338,18 +2280,15 @@ class SCBotVerifyView(discord.ui.View):
                             # Update existing record
                             cursor.execute("""
                                 UPDATE verified_users 
-                                SET sc_handle = %s, verification_code = %s, verified_at = NOW()
+                                SET sc_handle = %s, verification_date = NOW()
                                 WHERE user_id = %s
-                            """, (self.rsi_handle, self.verification_code, interaction.user.id))
+                            """, (self.rsi_handle, interaction.user.id))
                         else:
-                            # Insert new record
-                            org_data = profile_data.get('organization', {})
-                            org_name = org_data.get('name', 'Unknown') if org_data else 'Unknown'
-
+                            # Insert new record - simplified without organization column
                             cursor.execute("""
-                                INSERT INTO verified_users (user_id, guild_id, sc_handle, organization, verification_code, verified_at)
-                                VALUES (%s, %s, %s, %s, %s, NOW())
-                            """, (interaction.user.id, guild_id, self.rsi_handle, org_name, self.verification_code))
+                                INSERT INTO verified_users (user_id, guild_id, sc_handle, verification_date, verified_by, verification_method)
+                                VALUES (%s, %s, %s, NOW(), %s, %s)
+                            """, (interaction.user.id, guild_id, self.rsi_handle, 'bot_verification', 'sc_verification'))
 
                         conn.commit()
                         cursor.close()
@@ -2488,19 +2427,9 @@ class SCBotVerifyView(discord.ui.View):
                         except Exception as notif_error:
                             print(f"❌ Error sending lifecycle notification: {notif_error}")
 
-                        # Send success message to user
-                        success_description = f"✅ **Verification Complete!**\n\nYou have been successfully verified with Star Citizen handle: **@{self.rsi_handle}**"
-                        
-                        if role_assigned and verification_role:
-                            success_description += f"\n\n🎖️ **Role Assigned:** {verification_role.mention}"
-                        
-                        if nickname_updated:
-                            success_description += f"\n\n📝 **Nickname Updated:** `{new_nickname}`"
-                        
-                        success_description += "\n\nYou can now remove the verification code from your RSI profile bio."
-                        
+                        # Send simple success message
                         success_embed = discord.Embed(
-                            description=success_description,
+                            title="✅ Verification Complete!",
                             color=0x00ff00
                         )
                         await interaction.followup.send(embed=success_embed, ephemeral=True)
@@ -2558,22 +2487,9 @@ class SCBotVerifyView(discord.ui.View):
                     if fluency:
                         language_info = ", ".join(fluency)
 
-                # Format profile info with @ symbol, location, and language
-                profile_lines = [
-                    "**join discord.gg/cartel**",
-                    "",
-                    "**Handle name** **Enlisted**",
-                    f"@{self.rsi_handle}     <t:{enlisted_unix}:D>"
-                ]
-
-                if location_info:
-                    profile_lines.append(f"**Location:** {location_info}")
-                if language_info:
-                    profile_lines.append(f"**Language:** {language_info}")
-
-                profile_info = "\n".join(profile_lines)
-
-                embed.add_field(name="", value=profile_info, inline=False)
+                # Simple profile info without the problematic text
+                profile_info = f"**Handle name** **Enlisted**\n@{self.rsi_handle}     <t:{enlisted_unix}:D>"
+                embed.add_field(name="Profile Information", value=profile_info, inline=False)
 
                 # RSI profile pictures removed per user request
 
