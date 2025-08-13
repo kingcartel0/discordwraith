@@ -846,6 +846,10 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 display_name = profile_to_use.get('display_name', handle)
                 citizen_id = profile_to_use.get('citizen_id', 'N/A')
                 avatar_url = profile_to_use.get('avatar_url', '')
+                
+                # Clean display_name - replace problematic text with RSI handle
+                if display_name and "discord.gg" in display_name.lower():
+                    display_name = handle  # Use RSI handle instead of problematic display name
 
                 # Format display name with UEE Citizen Record
                 if citizen_id and citizen_id != 'N/A':
@@ -2284,11 +2288,11 @@ class SCBotVerifyView(discord.ui.View):
                                 WHERE user_id = %s
                             """, (self.rsi_handle, interaction.user.id))
                         else:
-                            # Insert new record - simplified without organization column
+                            # Insert new record - simplified without problematic columns
                             cursor.execute("""
-                                INSERT INTO verified_users (user_id, guild_id, sc_handle, verification_date, verified_by, verification_method)
-                                VALUES (%s, %s, %s, NOW(), %s, %s)
-                            """, (interaction.user.id, guild_id, self.rsi_handle, 'bot_verification', 'sc_verification'))
+                                INSERT INTO verified_users (user_id, guild_id, sc_handle, verification_date)
+                                VALUES (%s, %s, %s, NOW())
+                            """, (interaction.user.id, guild_id, self.rsi_handle))
 
                         conn.commit()
                         cursor.close()
