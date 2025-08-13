@@ -732,7 +732,7 @@ class LootboxSystem:
             # Use the existing database connection manager
             with self.db_manager.get_cursor(dict_cursor=False) as (cursor, conn):
                 # Get max opens from lootbox config
-                cursor.execute('SELECT daily_limit FROM lootboxes WHERE id = %s', (lootbox_id,))
+                cursor.execute('SELECT daily_limit FROM lootbox_configs WHERE id = %s', (lootbox_id,))
                 result = cursor.fetchone()
                 if not result or result[0] is None:
                     print(f"DEBUG: No lootbox config found for ID {lootbox_id}")
@@ -2475,7 +2475,7 @@ class LootboxSystem:
         conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
 
-        cursor.execute('SELECT * FROM lootboxes WHERE id = %s', (lootbox_id,))
+        cursor.execute('SELECT * FROM lootbox_configs WHERE id = %s', (lootbox_id,))
         result = cursor.fetchone()
 
         if result and len(result) > 0:
