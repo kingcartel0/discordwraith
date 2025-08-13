@@ -1428,19 +1428,27 @@ class SCBotVerifyView(EnhancedView):
                 print(f"🔍 Debug - profile_data: {profile_data}")
                 
                 if profile_data:
-                    # The API response structure shows badge is in profile_data['profile']['badge'] 
-                    # But our profile_data might be the flattened version
-                    if 'badge' in profile_data:
-                        display_title = profile_data['badge']
-                        print(f"🔍 Debug - Found badge directly: {display_title}")
-                    elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
-                        display_title = profile_data['profile'].get('badge')
-                        print(f"🔍 Debug - Found badge in nested profile: {display_title}")
-                    else:
-                        # Try other possible locations
-                        display_title = (profile_data.get('display_title') or 
-                                       profile_data.get('title'))
-                        print(f"🔍 Debug - Found in alternate location: {display_title}")
+                    # Priority order: organization rank > badge > other titles
+                    # Check organization rank first (most important for nickname format)
+                    if 'organization' in profile_data and isinstance(profile_data['organization'], dict):
+                        org_rank = profile_data['organization'].get('rank')
+                        if org_rank:
+                            display_title = org_rank
+                            print(f"🔍 Debug - Found organization rank: {display_title}")
+                    
+                    # If no org rank, fall back to badge
+                    if not display_title:
+                        if 'badge' in profile_data:
+                            display_title = profile_data['badge']
+                            print(f"🔍 Debug - Found badge directly: {display_title}")
+                        elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
+                            display_title = profile_data['profile'].get('badge')
+                            print(f"🔍 Debug - Found badge in nested profile: {display_title}")
+                        else:
+                            # Try other possible locations
+                            display_title = (profile_data.get('display_title') or 
+                                           profile_data.get('title'))
+                            print(f"🔍 Debug - Found in alternate location: {display_title}")
                 
                 print(f"🔍 Debug - Final display_title value: '{display_title}'")
 
@@ -1488,16 +1496,23 @@ class SCBotVerifyView(EnhancedView):
                     print(f"❌ Debug - profile_data keys: {list(profile_data.keys()) if profile_data else 'None'}")
 
             # Step 5: Store successful verification with display title
-            display_title = None
+            display_title_for_db = None
             if profile_data:
-                # Try different possible locations for display title
-                display_title = (profile_data.get('display_title') or 
-                               profile_data.get('title') or 
-                               profile_data.get('badge') or
-                               (profile_data.get('profile', {}).get('badge') if isinstance(profile_data.get('profile'), dict) else None))
+                # Priority order: organization rank > badge > other titles (same as nickname logic)
+                if 'organization' in profile_data and isinstance(profile_data['organization'], dict):
+                    org_rank = profile_data['organization'].get('rank')
+                    if org_rank:
+                        display_title_for_db = org_rank
+                
+                # If no org rank, fall back to badge or other titles
+                if not display_title_for_db:
+                    display_title_for_db = (profile_data.get('display_title') or 
+                                   profile_data.get('title') or 
+                                   profile_data.get('badge') or
+                                   (profile_data.get('profile', {}).get('badge') if isinstance(profile_data.get('profile'), dict) else None))
             
-            verification_db.complete_verification(interaction.user.id, self.rsi_handle, display_title)
-            print(f"✅ Stored verification completion in database with display title: {display_title}")
+            verification_db.complete_verification(interaction.user.id, self.rsi_handle, display_title_for_db)
+            print(f"✅ Stored verification completion in database with display title: {display_title_for_db}")
 
             # Success embed (compact and ephemeral)
             embed = discord.Embed(
@@ -3298,6 +3313,157 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
             await interaction.followup.send("❌ Error removing verification. Please try again.", ephemeral=True)
         except Exception as response_error:
             print(f"❌ Error sending error message: {response_error}")
+
+@bot.tree.command(name="refresh_nickname", description="🔄 Refresh nickname format for verified users (Admin only)")
+@app_commands.describe(user="User to refresh nickname for (optional - leave empty to refresh all verified users)")
+async def refresh_nickname_command(interaction: discord.Interaction, user: discord.Member = None):
+    """Refresh nickname format for verified users with updated organization rank"""
+    # Check permissions
+    member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
+    if not member or not (member.guild_permissions.administrator or member.guild_permissions.manage_roles):
+        await interaction.response.send_message("❌ Administrator or Manage Roles permissions required.", ephemeral=True)
+        return
+
+    if not interaction.guild:
+        await interaction.response.send_message("❌ This command can only be used in a server.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+    
+    try:
+        import psycopg2
+        import os
+        from dotenv import load_dotenv
+        from utils.rsi_scraper import RSIScraper
+        
+        load_dotenv()
+        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        cursor = conn.cursor()
+        
+        # Get verified users to refresh
+        if user:
+            # Refresh specific user
+            cursor.execute("SELECT user_id, sc_handle FROM verified_users WHERE user_id = %s", (user.id,))
+            verified_users = cursor.fetchall()
+            if not verified_users:
+                await interaction.followup.send(f"❌ {user.mention} is not verified.", ephemeral=True)
+                return
+        else:
+            # Refresh all verified users in this guild
+            cursor.execute("SELECT user_id, sc_handle FROM verified_users")
+            verified_users = cursor.fetchall()
+        
+        cursor.close()
+        conn.close()
+        
+        if not verified_users:
+            await interaction.followup.send("❌ No verified users found.", ephemeral=True)
+            return
+        
+        # Initialize RSI scraper
+        sc_verifier = RSIScraper()
+        updated_count = 0
+        error_count = 0
+        
+        nickname_settings = verification_db.get_forced_nickname_settings(interaction.guild.id)
+        
+        for user_id, sc_handle in verified_users:
+            try:
+                target_member = interaction.guild.get_member(user_id)
+                if not target_member:
+                    continue
+                
+                # Get fresh profile data
+                profile_data = await sc_verifier.get_profile_data(sc_handle)
+                if not profile_data:
+                    print(f"❌ Could not fetch profile for {sc_handle}")
+                    error_count += 1
+                    continue
+                
+                # Extract organization rank (same logic as verification)
+                display_title = None
+                if 'organization' in profile_data and isinstance(profile_data['organization'], dict):
+                    org_rank = profile_data['organization'].get('rank')
+                    if org_rank:
+                        display_title = org_rank
+                
+                # If no org rank, fall back to badge
+                if not display_title:
+                    display_title = (profile_data.get('badge') or 
+                                   profile_data.get('display_title') or 
+                                   profile_data.get('title'))
+                
+                # Calculate new nickname
+                new_nickname = sc_handle
+                if nickname_settings and nickname_settings.get('enabled'):
+                    # Use format from settings
+                    nickname_format = nickname_settings.get('format', '{rsi_handle}')
+                    if display_title and '{display_title}' in nickname_format:
+                        new_nickname = nickname_format.format(
+                            username=target_member.display_name,
+                            rsi_handle=sc_handle,
+                            display_title=display_title
+                        )
+                    else:
+                        new_nickname = nickname_format.format(
+                            username=target_member.display_name,
+                            rsi_handle=sc_handle
+                        )
+                else:
+                    # Default format: {rsi_handle} | {display_title}
+                    if display_title:
+                        new_nickname = f"{sc_handle} | {display_title}"
+                    else:
+                        new_nickname = sc_handle
+                
+                # Update nickname if different
+                if target_member.nick != new_nickname:
+                    await target_member.edit(nick=new_nickname, reason=f"Nickname refresh by {interaction.user}")
+                    print(f"✅ Updated nickname for {target_member}: {new_nickname}")
+                    updated_count += 1
+                    
+                    # Update database with new display title
+                    conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+                    cursor = conn.cursor()
+                    cursor.execute("""
+                        UPDATE verified_users 
+                        SET display_title = %s 
+                        WHERE user_id = %s
+                    """, (display_title, user_id))
+                    conn.commit()
+                    cursor.close()
+                    conn.close()
+                
+            except Exception as e:
+                print(f"❌ Error refreshing nickname for {sc_handle}: {e}")
+                error_count += 1
+        
+        # Send results
+        embed = discord.Embed(
+            title="🔄 Nickname Refresh Complete",
+            description=f"**Updated:** {updated_count} users\n**Errors:** {error_count} users",
+            color=0x00ff00 if error_count == 0 else 0xffaa00
+        )
+        embed.add_field(
+            name="Refreshed By",
+            value=interaction.user.mention,
+            inline=True
+        )
+        
+        if user:
+            embed.add_field(
+                name="Target User",
+                value=user.mention,
+                inline=True
+            )
+        
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        print(f"❌ Refresh nickname error: {e}")
+        import traceback
+        traceback.print_exc()
+        await interaction.followup.send("❌ Error refreshing nicknames. Please try again.", ephemeral=True)
 
 # Bot Manager: Reset Daily Lootbox Limits Command
 @bot.tree.command(name="resetdaily", description="🔄 Bot Manager: Reset user's daily lootbox limits")
