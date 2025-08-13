@@ -166,10 +166,17 @@ class LootboxCommands:
                     remaining = max_opens - opens_today
                     status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
 
+                    # Get actual prize count for display
+                    try:
+                        prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                        actual_prize_count = len(prizes) if prizes else 0
+                    except:
+                        actual_prize_count = lootbox.get('prize_count', 0)
+
                     embed.add_field(
                         name=f"{lootbox['name']}",
                         value=f"Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
-                          f"Prizes: {lootbox['prize_count']}\n"
+                          f"Prizes: {actual_prize_count}\n"
                           f"Today: {status}",
                         inline=True
                     )
@@ -463,10 +470,17 @@ class LootboxCommands:
                 cost_display = str(lootbox['cost_amount'])
 
             currency_str = str(lootbox['cost_currency']).upper()
+            # Get actual prize count for this lootbox
+            try:
+                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                actual_prize_count = len(prizes) if prizes else 0
+            except:
+                actual_prize_count = lootbox.get('prize_count', 0)
+
             embed.add_field(
                 name=f"{lootbox['name']}",
                 value=f"Cost: {cost_display} {currency_str}\n"
-                      f"Prizes: {lootbox['prize_count']}\n"
+                      f"Prizes: {actual_prize_count}\n"
                       f"Today: {status}\n"
                       f"📝 {(lootbox.get('description') or 'No description')[:50]}{'...' if len(lootbox.get('description') or '') > 50 else ''}",
                 inline=True
