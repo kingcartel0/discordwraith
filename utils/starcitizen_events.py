@@ -14,6 +14,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, Any, List
 import re
 import json
+from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -38,12 +39,199 @@ class StarCitizenEventsTracker:
             'dydrmr/VerseTime'
         ]
         
+        # RSI comm-link monitoring
+        self.commlink_base_url = 'https://robertsspaceindustries.com'
+        self.commlink_api_url = 'https://robertsspaceindustries.com/api/hub/getPagePosts'
+        self.last_commlink_check = None
+        self.known_posts = set()
+        self.monitoring_active = False
+        
     async def get_session(self):
         """Get or create aiohttp session"""
         if not self.session or self.session.closed:
             timeout = aiohttp.ClientTimeout(total=30)
             self.session = aiohttp.ClientSession(timeout=timeout)
         return self.session
+    
+    async def fetch_commlink_image(self, url: str) -> Optional[str]:
+        """Fetch image from RSI comm-link page"""
+        try:
+            session = await self.get_session()
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            }
+            
+            async with session.get(url, headers=headers) as response:
+                if response.status == 200:
+                    html = await response.text()
+                    soup = BeautifulSoup(html, 'html.parser')
+                    
+                    # Look for main promotional images with more comprehensive selectors
+                    image_selectors = [
+                        'meta[property="og:image"]',  # OpenGraph image
+                        'meta[name="twitter:image"]',  # Twitter card image
+                        'meta[property="twitter:image"]',  # Twitter property
+                        '.hero-image img',  # Hero section images
+                        '.banner img',  # Banner images
+                        '.content img',  # Content images
+                        '.main-content img',  # Main content images
+                        '.page-header img',  # Page header images
+                        'img[src*="ship-showdown"]',  # Ship showdown specific
+                        'img[src*="community-call"]',  # Community call specific
+                        'img[src*="comm-link"]',  # General comm-link images
+                        'img[alt*="Ship Showdown"]',  # Alt text matching
+                        'img[alt*="showdown"]',  # Alt text matching
+                        'img',  # All images as fallback
+                    ]
+                    
+                    logger.info(f"🔍 Searching for images with {len(image_selectors)} selectors...")
+                    found_images = []
+                    
+                    for selector in image_selectors:
+                        elements = soup.select(selector)
+                        logger.info(f"🔍 Selector '{selector}' found {len(elements)} elements")
+                        
+                        for element in elements:
+                            if selector.startswith('meta'):
+                                img_url = element.get('content')
+                            else:
+                                img_url = element.get('src')
+                            
+                            if img_url:
+                                # Make URL absolute if relative
+                                if img_url.startswith('//'):
+                                    img_url = 'https:' + img_url
+                                elif img_url.startswith('/'):
+                                    img_url = 'https://robertsspaceindustries.com' + img_url
+                                
+                                # Validate it's an image URL
+                                if any(ext in img_url.lower() for ext in ['.jpg', '.jpeg', '.png', '.webp', '.gif']):
+                                    found_images.append(img_url)
+                                    logger.info(f"📸 Found potential image: {img_url}")
+                    
+                    # Return the first valid image found
+                    if found_images:
+                        best_image = found_images[0]
+                        logger.info(f"✅ Selected comm-link image: {best_image}")
+                        return best_image
+                    
+                    # If no image found, try a fallback Ship Showdown image
+                    fallback_images = [
+                        "https://robertsspaceindustries.com/media/p8r78t4j3rn5br/source/ShipShowdown_2024_Ship-card-Background.jpg",
+                        "https://robertsspaceindustries.com/media/source/ShipShowdown2024.jpg",
+                        "https://cdn.robertsspaceindustries.com/static/images/ship-showdown-2024.jpg"
+                    ]
+                    
+                    for fallback in fallback_images:
+                        logger.info(f"🔄 Trying fallback image: {fallback}")
+                        return fallback
+                    
+                    logger.warning(f"⚠️ No suitable image found on {url}")
+                    return None
+                    
+        except Exception as e:
+            logger.error(f"❌ Error fetching comm-link image from {url}: {e}")
+            return None
+    
+    async def monitor_commlink_events(self) -> List[Dict[str, Any]]:
+        """Monitor RSI comm-link for new events and announcements"""
+        try:
+            session = await self.get_session()
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                'Accept': 'application/json, text/plain, */*',
+                'Referer': 'https://robertsspaceindustries.com/comm-link'
+            }
+            
+            # Get latest comm-link posts
+            params = {
+                'page': 1,
+                'limit': 20,
+                'series': 'comm-link',
+                'sort': 'publish_new',
+                'format': 'json'
+            }
+            
+            async with session.get(self.commlink_api_url, headers=headers, params=params) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    posts = data.get('data', {}).get('posts', [])
+                    
+                    new_events = []
+                    current_time = datetime.now(timezone.utc)
+                    
+                    for post in posts:
+                        post_id = post.get('id')
+                        title = post.get('title', '')
+                        excerpt = post.get('excerpt', '')
+                        url = f"{self.commlink_base_url}{post.get('url', '')}"
+                        pub_date = post.get('publish_date')
+                        
+                        # Check if this is an event-related post
+                        event_keywords = [
+                            'event', 'showdown', 'competition', 'contest', 'community',
+                            'live', 'stream', 'call', 'expo', 'citizencon', 'patch',
+                            'update', 'release', 'free', 'week', 'flight'
+                        ]
+                        
+                        title_lower = title.lower()
+                        excerpt_lower = excerpt.lower()
+                        
+                        if any(keyword in title_lower or keyword in excerpt_lower for keyword in event_keywords):
+                            if post_id not in self.known_posts:
+                                # Fetch image from the comm-link page
+                                image_url = await self.fetch_commlink_image(url)
+                                
+                                event = {
+                                    'id': post_id,
+                                    'name': title,
+                                    'description': excerpt[:200] + '...' if len(excerpt) > 200 else excerpt,
+                                    'comm_link_url': url,
+                                    'image_url': image_url,
+                                    'publish_date': pub_date,
+                                    'source': 'RSI Comm-Link'
+                                }
+                                
+                                new_events.append(event)
+                                self.known_posts.add(post_id)
+                                logger.info(f"🆕 New RSI event detected: {title}")
+                    
+                    return new_events
+                    
+        except Exception as e:
+            logger.error(f"❌ Error monitoring comm-link events: {e}")
+            return []
+    
+    async def start_24_7_monitoring(self, update_callback=None):
+        """Start 24/7 monitoring for new events"""
+        if self.monitoring_active:
+            logger.info("📡 Event monitoring already active")
+            return
+            
+        self.monitoring_active = True
+        logger.info("🚀 Starting 24/7 Star Citizen event monitoring...")
+        
+        while self.monitoring_active:
+            try:
+                # Check for new comm-link events
+                new_events = await self.monitor_commlink_events()
+                
+                for event in new_events:
+                    logger.info(f"🎯 Processing new event: {event['name']}")
+                    if update_callback:
+                        await update_callback(event)
+                
+                # Wait 5 minutes before next check
+                await asyncio.sleep(300)
+                
+            except Exception as e:
+                logger.error(f"❌ Error in 24/7 monitoring loop: {e}")
+                await asyncio.sleep(60)  # Wait 1 minute on error
+    
+    def stop_monitoring(self):
+        """Stop 24/7 monitoring"""
+        self.monitoring_active = False
+        logger.info("⏹️ Stopped 24/7 event monitoring")
     
     async def get_current_events(self) -> Optional[Dict[str, Any]]:
         """Get current Star Citizen events from multiple sources"""
@@ -80,16 +268,22 @@ class StarCitizenEventsTracker:
             end_time = current_time + timedelta(days=14)
             
             demo_event = {
-                'name': 'Ship Showdown 2024',
+                'name': 'Ship Showdown 2025',
                 'description': 'Vote for your favorite Star Citizen ships in this annual community competition.',
                 'start_date': start_time.isoformat(),
                 'end_date': end_time.isoformat(),
                 'youtube_url': 'https://www.youtube.com/watch?v=VppjX4to9s4',
-                'comm_link_url': 'https://robertsspaceindustries.com/comm-link',
+                'comm_link_url': 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call',
                 'source': 'Demonstration'
             }
             
-            return self._format_event(demo_event)
+            # Fetch the real image from the comm-link page
+            formatted_event = self._format_event(demo_event)
+            image_url = await self.fetch_commlink_image(demo_event['comm_link_url'])
+            if image_url:
+                formatted_event['image_url'] = image_url
+            
+            return formatted_event
                     
         except Exception as e:
             logger.error(f"Error fetching Star Citizen events: {e}")
@@ -323,7 +517,8 @@ class StarCitizenEventsTracker:
             return {
                 'name': '🌌 **Star Citizen Events**',
                 'value': 'No active events currently',
-                'inline': False
+                'inline': False,
+                'image_url': None
             }
         
         name = event_data['name']
@@ -333,6 +528,7 @@ class StarCitizenEventsTracker:
         end_unix = event_data['end_unix']
         youtube_video_id = event_data['youtube_video_id']
         comm_link_url = event_data['comm_link_url']
+        image_url = event_data.get('image_url')
         
         # Build the field value
         field_value_parts = [f"{status_emoji} **{name}**"]
@@ -359,7 +555,8 @@ class StarCitizenEventsTracker:
         return {
             'name': '🌌 **Current Star Citizen Event**',
             'value': field_value,
-            'inline': False
+            'inline': False,
+            'image_url': image_url
         }
     
     async def close(self):

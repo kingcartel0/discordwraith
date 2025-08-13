@@ -2951,6 +2951,10 @@ async def auto_update_scbot_panel():
                     value=event_field['value'],
                     inline=event_field['inline']
                 )
+                
+                # Set large image if available from comm-link
+                if event_field.get('image_url'):
+                    embed.set_image(url=event_field['image_url'])
             except:
                 embed.add_field(
                     name="🌌 **Star Citizen Events**",
@@ -2961,7 +2965,7 @@ async def auto_update_scbot_panel():
             embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
             view = SCBotVerificationView()
             
-            await new_message.edit(content=youtube_url, embed=embed, view=view)
+            await new_message.edit(content=None, embed=embed, view=view)
             print("✅ Created new SCBot panel with YouTube video")
             return
 
@@ -2994,6 +2998,16 @@ async def auto_update_scbot_panel():
         # Set thumbnail
         embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
         
+        # Set large image if available from comm-link
+        try:
+            current_event = await sc_events_tracker.get_current_events()
+            event_field = sc_events_tracker.format_event_field(current_event)
+            if event_field.get('image_url'):
+                embed.set_image(url=event_field['image_url'])
+                print(f"✅ Set large image: {event_field['image_url']}")
+        except:
+            pass
+        
         # Edit with persistent verification button and YouTube video as content
         view = SCBotVerificationView()
         youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
@@ -3006,8 +3020,8 @@ async def auto_update_scbot_panel():
         new_message = await channel.send(content=youtube_url)
         await asyncio.sleep(3)  # Wait for Discord to generate rich embed
         
-        # Edit to add the embed and view
-        await new_message.edit(content=youtube_url, embed=embed, view=view)
+        # Edit to add the embed and view  
+        await new_message.edit(content=None, embed=embed, view=view)
         print("✅ Auto-updated SCBot panel with YouTube video and events")
 
     except Exception as e:
