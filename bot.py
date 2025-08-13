@@ -2154,7 +2154,7 @@ class ProfileConfirmationView(EnhancedView):
                             try:
                                 await interaction.user.add_roles(role, reason=f"Star Citizen verification completed for @{self.handle}")
                                 embed.add_field(
-                                    name="Role Added",
+                                    name="✅ Role Added",
                                     value=f"You have been given the {role.mention} role!",
                                     inline=False
                                 )
@@ -2209,8 +2209,8 @@ class ProfileConfirmationView(EnhancedView):
                                         if interaction.guild.me.guild_permissions.manage_nicknames:
                                             await interaction.user.edit(nick=new_nickname, reason=f"Star Citizen verification: @{self.handle}")
                                             embed.add_field(
-                                                name="Nickname Updated", 
-                                                value=f"Set to: {new_nickname}",
+                                                name="✅ Nickname Updated", 
+                                                value=f"Set to: **{new_nickname}**",
                                                 inline=False
                                             )
                                             print(f"✅ Updated nickname to: {new_nickname}")

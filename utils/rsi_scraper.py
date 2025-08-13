@@ -312,7 +312,7 @@ class RSIScraper:
                     'name': 'Ship Showdown 2025 - Live Showdown',
                     'description': 'It has begun! The Live Showdown is upon us, with the top 16 ships selected by you, preparing to clash in daily head-to-head battles, with the winner decided by your votes and the ultimate title on the line. What\'s more, the top 8 ships will be available to pledge throughout the tournament and will be available to FLY FOR FREE from August 31 through September 7.',
                     'url': 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call',
-                    'image_url': 'https://i.ibb.co/qL4kYG9V/0bigimage.png',
+                    'image_url': 'https://i.ibb.co/1tkvsj8f/0aaaa.jpg',
                     'date': best_event.get('date') or datetime.now(timezone.utc).isoformat(),
                     'source': 'RSI Ship Showdown 2025',
                     'type': 'ship_showdown'
@@ -329,7 +329,7 @@ class RSIScraper:
             'name': 'Ship Showdown 2025',
             'description': 'Vote for your favorite Star Citizen ships in the ultimate community competition. The annual Ship Showdown is back!',
             'url': 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call',
-            'image_url': 'https://i.ibb.co/qL4kYG9V/0bigimage.png',  # Known working image
+            'image_url': 'https://i.ibb.co/1tkvsj8f/0aaaa.jpg',  # Updated event image
             'date': current_time.isoformat(),
             'source': 'RSI Fallback Event',
             'type': 'ship_showdown'
