@@ -209,11 +209,20 @@ class PriceRefreshWorkflow:
         symbols = []
         logger.info(f"🔍 Template: {template}")
         
-        # Check for both short symbols and full cryptocurrency names
+        # Check for placeholders like {eth_price}
         for symbol in self.crypto_ids.keys():
             if f"{{{symbol}_price}}" in template:
                 symbols.append(symbol)
-                logger.info(f"🔍 Found short symbol: {symbol}")
+                logger.info(f"🔍 Found placeholder symbol: {symbol}")
+        
+        # Check for actual symbol patterns like "eth $" or "btc $" in template
+        import re
+        for symbol in self.crypto_ids.keys():
+            # Look for pattern like "eth $123" or "btc $456"
+            pattern = rf'\b{re.escape(symbol)}\s*\$[\d,.]+'
+            if re.search(pattern, template, re.IGNORECASE):
+                symbols.append(symbol)
+                logger.info(f"🔍 Found price pattern symbol: {symbol}")
         
         # Also check for full cryptocurrency names in template
         full_name_mapping = {
@@ -358,6 +367,8 @@ class PriceRefreshWorkflow:
             new_name = template
             old_name = guild.name
             
+            import re
+            
             for symbol, price in prices.items():
                 # Format price nicely
                 formatted_price = f"${price:,.0f}" if price >= 1 else f"${price:.2f}"
@@ -388,10 +399,46 @@ class PriceRefreshWorkflow:
                     if placeholder in new_name:
                         new_name = new_name.replace(placeholder, formatted_price)
                         logger.info(f"💰 Replaced {placeholder} with {formatted_price}")
+                
+                # CRITICAL: Handle actual price patterns including Unicode styled symbols
+                # Map regular symbols to Unicode styled versions
+                unicode_symbols = {
+                    'eth': '𝗲𝘁𝗵',
+                    'btc': '𝗯𝘁𝗰', 
+                    'ltc': '𝗹𝘁𝗰',
+                    'xmr': '𝘅𝗺𝗿',
+                    'sol': '𝘀𝗼𝗹',
+                    'ada': '𝗮𝗱𝗮',
+                    'doge': '𝗱𝗼𝗴𝗲'
+                }
+                
+                # Replace patterns like "symbol $oldprice" or "𝘀𝘆𝗺𝗯𝗼𝗹 $oldprice" with updated prices
+                patterns = [
+                    rf'\b{re.escape(symbol)}\s*\$[\d,]+',  # "eth $4,671"
+                    rf'\b{re.escape(symbol.upper())}\s*\$[\d,]+',  # "ETH $4,671"
+                ]
+                
+                # Add Unicode symbol patterns
+                if symbol in unicode_symbols:
+                    unicode_symbol = unicode_symbols[symbol]
+                    patterns.append(rf'{re.escape(unicode_symbol)}\s*\$[\d,]+')  # "𝗲𝘁𝗵 $4,671"
+                
+                for pattern in patterns:
+                    if re.search(pattern, new_name, re.IGNORECASE):
+                        old_match = re.search(pattern, new_name, re.IGNORECASE)
+                        if old_match:
+                            old_price_text = old_match.group()
+                            # Preserve Unicode styling if it was in the original
+                            if symbol in unicode_symbols and unicode_symbols[symbol] in old_price_text:
+                                new_price_text = f"{unicode_symbols[symbol]} {formatted_price}"
+                            else:
+                                new_price_text = f"{symbol} {formatted_price}"
+                            new_name = re.sub(pattern, new_price_text, new_name, flags=re.IGNORECASE)
+                            logger.info(f"💰 Updated price pattern: '{old_price_text}' → '{new_price_text}'")
             
             # If no price changes were made, keep the name as is
             if new_name == template:
-                logger.info(f"📊 Server name unchanged: '{old_name}' (prices: {prices})")
+                logger.info(f"📊 Server name unchanged: '{old_name}' (no price patterns found)")
                 return
             
             # Update server name if it changed
