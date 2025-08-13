@@ -2331,15 +2331,15 @@ class SCBotVerifyView(discord.ui.View):
                         cursor = conn.cursor()
 
                         # Check if user already verified
-                        cursor.execute("SELECT id FROM verified_users WHERE discord_id = %s", (interaction.user.id,))
+                        cursor.execute("SELECT id FROM verified_users WHERE user_id = %s", (interaction.user.id,))
                         existing = cursor.fetchone()
 
                         if existing:
                             # Update existing record
                             cursor.execute("""
                                 UPDATE verified_users 
-                                SET sc_handle = %s, verification_code = %s, verified_at = NOW(), is_active = TRUE
-                                WHERE discord_id = %s
+                                SET sc_handle = %s, verification_code = %s, verified_at = NOW()
+                                WHERE user_id = %s
                             """, (self.rsi_handle, self.verification_code, interaction.user.id))
                         else:
                             # Insert new record
@@ -2347,8 +2347,8 @@ class SCBotVerifyView(discord.ui.View):
                             org_name = org_data.get('name', 'Unknown') if org_data else 'Unknown'
 
                             cursor.execute("""
-                                INSERT INTO verified_users (discord_id, guild_id, sc_handle, organization, verification_code, verified_at, is_active)
-                                VALUES (%s, %s, %s, %s, %s, NOW(), TRUE)
+                                INSERT INTO verified_users (user_id, guild_id, sc_handle, organization, verification_code, verified_at)
+                                VALUES (%s, %s, %s, %s, %s, NOW())
                             """, (interaction.user.id, guild_id, self.rsi_handle, org_name, self.verification_code))
 
                         conn.commit()
@@ -3190,7 +3190,7 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
         cursor = conn.cursor()
 
         # Get current verification info
-        cursor.execute("SELECT sc_handle FROM verified_users WHERE discord_id = %s AND is_active = TRUE", (user.id,))
+        cursor.execute("SELECT sc_handle FROM verified_users WHERE user_id = %s", (user.id,))
         verification_record = cursor.fetchone()
 
         if not verification_record:
@@ -3204,8 +3204,8 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
         # Deactivate verification
         cursor.execute("""
             UPDATE verified_users 
-            SET is_active = FALSE, unverified_at = NOW(), unverified_by = %s
-            WHERE discord_id = %s
+            SET unverified_at = NOW(), unverified_by = %s
+            WHERE user_id = %s
         """, (interaction.user.id, user.id))
 
         conn.commit()
@@ -3480,9 +3480,9 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
 
         # Query verified users
         cursor.execute("""
-            SELECT discord_id, sc_handle, organization, verified_at 
+            SELECT user_id, sc_handle, organization, verified_at 
             FROM verified_users 
-            WHERE is_active = true 
+ 
             ORDER BY verified_at DESC 
             LIMIT %s
         """, (limit,))
@@ -3506,19 +3506,19 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
             color=0x5865F2
         )
 
-        for discord_id, sc_handle, organization, verified_at in users:
+        for user_id, sc_handle, organization, verified_at in users:
             try:
-                user = bot.get_user(discord_id)
-                username = user.display_name if user else f"Unknown User ({discord_id})"
+                user = bot.get_user(user_id)
+                username = user.display_name if user else f"Unknown User ({user_id})"
             except:
-                username = f"Unknown User ({discord_id})"
+                username = f"Unknown User ({user_id})"
 
             verified_date = verified_at.strftime("%m/%d/%Y") if verified_at else "Unknown"
             org_text = f" • {organization}" if organization else ""
 
             embed.add_field(
                 name=f"@{sc_handle}",
-                value=f"**Discord:** {username}\n**ID:** {discord_id}\n**Verified:** {verified_date}{org_text}",
+                value=f"**Discord:** {username}\n**ID:** {user_id}\n**Verified:** {verified_date}{org_text}",
                 inline=True
             )
 
@@ -3549,16 +3549,16 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
         if rsi_handle:
             # Search by RSI handle
             cursor.execute("""
-                SELECT discord_id, sc_handle, organization, verified_at 
+                SELECT user_id, sc_handle, organization, verified_at 
                 FROM verified_users 
-                WHERE sc_handle ILIKE %s AND is_active = true
+                WHERE sc_handle ILIKE %s
             """, (f"%{rsi_handle}%",))
         else:
             # Search by Discord user
             cursor.execute("""
-                SELECT discord_id, sc_handle, organization, verified_at 
+                SELECT user_id, sc_handle, organization, verified_at 
                 FROM verified_users 
-                WHERE discord_id = %s AND is_active = true
+                WHERE user_id = %s
             """, (discord_user.id,))
 
         result = cursor.fetchone()
@@ -3575,10 +3575,10 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
 
-        discord_id, sc_handle, organization, verified_at = result
+        user_id, sc_handle, organization, verified_at = result
 
         try:
-            user = bot.get_user(discord_id)
+            user = bot.get_user(user_id)
             username = user.display_name if user else f"Unknown User"
         except:
             username = "Unknown User"
@@ -3598,7 +3598,7 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
 
         embed.add_field(
             name="Discord User", 
-            value=f"{username}\nID: {discord_id}",
+            value=f"{username}\nID: {user_id}",
             inline=True
         )
 
