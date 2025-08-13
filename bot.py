@@ -76,12 +76,13 @@ async def start_sc_events_monitoring():
                             )
                             
                             # Add current event information
-                            event_field = sc_events_tracker.format_event_field(event_data)
-                            embed.add_field(
-                                name=event_field['name'],
-                                value=event_field['value'],
-                                inline=event_field['inline']
-                            )
+                            if event_data:
+                                event_field = sc_events_tracker.format_event_field(event_data)
+                                embed.add_field(
+                                    name=event_field['name'],
+                                    value=event_field['value'],
+                                    inline=event_field.get('inline', False)
+                                )
                             
                             embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
                             embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
@@ -2857,9 +2858,16 @@ async def update_scbot_panel(interaction: discord.Interaction):
                 inline=False
             )
         
-        embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
+        # Use video embed instead of static image
         embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
 
+        # Add YouTube video to embed
+        embed.add_field(
+            name="🎥 **Watch Our Trailer**",
+            value="[CARTEL Official Trailer](https://www.youtube.com/watch?v=VppjX4to9s4)",
+            inline=False
+        )
+        
         # Edit with persistent verification button
         view = SCBotVerificationView()
         await message.edit(embed=embed, view=view)
