@@ -609,7 +609,7 @@ class MainCityMonitor:
             if self.main_message_id is None:
                 await self.load_message_id()
 
-            # Try to edit existing message, or skip if not found
+            # Try to edit existing message, or create new one if not found
             if self.main_message_id:
                 try:
                     # Try to get and edit existing message
@@ -618,13 +618,27 @@ class MainCityMonitor:
                     logger.info(f"✅ Updated city embed for {city['name']} (Message ID: {self.main_message_id})")
                     return
                 except discord.NotFound:
-                    logger.warning(f"Message {self.main_message_id} not found - will not create spam")
-                    return
+                    logger.warning(f"Message {self.main_message_id} not found - creating new embed")
+                    # Clear the invalid message ID
+                    self.main_message_id = None
+                    await self.store_message_id(None)
                 except Exception as e:
                     logger.error(f"Failed to edit existing message: {e}")
+                    # Clear the invalid message ID on error
+                    self.main_message_id = None
+                    await self.store_message_id(None)
+            
+            # Create new message if no valid message ID exists
+            if not self.main_message_id:
+                try:
+                    message = await channel.send(embed=embed, view=view)
+                    self.main_message_id = message.id
+                    await self.store_message_id(self.main_message_id)
+                    logger.info(f"✅ Created new city embed for {city['name']} (Message ID: {self.main_message_id})")
                     return
-            else:
-                logger.warning("No message ID stored - city monitor needs manual setup")
+                except Exception as e:
+                    logger.error(f"Failed to create new message: {e}")
+                    return
 
         except Exception as e:
             logger.error(f"Error updating main embed: {e}")
@@ -650,6 +664,29 @@ class MainCityMonitor:
 
         except Exception as e:
             logger.error(f"Database load error: {e}")
+
+    async def store_message_id(self, message_id):
+        """Store message ID in database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+
+            # Insert or update the record
+            cur.execute("""
+                INSERT INTO city_monitor_status (guild_id, channel_id, message_id, current_city_index, last_rotation, last_update)
+                VALUES (%s, %s, %s, %s, NOW(), NOW())
+                ON CONFLICT (guild_id, channel_id)
+                DO UPDATE SET 
+                    message_id = EXCLUDED.message_id,
+                    last_update = NOW()
+            """, (self.guild_id, self.channel_id, message_id, self.current_city_index))
+
+            conn.commit()
+            conn.close()
+            logger.info(f"✅ Stored message ID {message_id} in database")
+
+        except Exception as e:
+            logger.error(f"Database store error: {e}")
 
     async def update_database_status(self):
         """Update database with current status"""
@@ -766,10 +803,8 @@ class MainCityMonitor:
         """Start the city rotation monitoring with weather updates"""
         logger.info("🌍 Starting Main City Monitor (update only, no new embeds)")
 
-        # Ensure the message ID is set and stored initially if not already in DB
-        if self.main_message_id is None:
-            await self.store_message_id(1403206083245248648) # Set the existing message ID to the one you specified
-            await self.load_message_id() # Reload to ensure it's in self.main_message_id
+        # Load message ID from database - don't force old ID
+        await self.load_message_id()
 
         # Initial embed update
         await self.update_main_embed()
