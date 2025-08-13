@@ -431,7 +431,7 @@ class StarCitizenEventsTracker:
                     'youtube_url': 'https://www.youtube.com/watch?v=VppjX4to9s4',
                     'comm_link_url': event_data.get('url', 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call'),
                     'source': f"RSI Scraper - {event_data.get('source', 'RSI Website')}",
-                    'image_url': event_data.get('image_url', 'https://i.ibb.co/qL4kYG9V/0bigimage.png')
+                    'image_url': event_data.get('image_url', 'https://i.ibb.co/1tkvsj8f/0aaaa.jpg')
                 }
                 
                 logger.info(f"🖼️ Using scraped image: {formatted_event_data['image_url']}")
@@ -456,7 +456,7 @@ class StarCitizenEventsTracker:
             'youtube_url': 'https://www.youtube.com/watch?v=VppjX4to9s4',
             'comm_link_url': 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call',
             'source': 'Fallback Event',
-            'image_url': 'https://i.ibb.co/qL4kYG9V/0bigimage.png'
+            'image_url': 'https://i.ibb.co/1tkvsj8f/0aaaa.jpg'
         }
         
         logger.info(f"🎯 Creating fallback Ship Showdown 2025 event")
@@ -572,9 +572,7 @@ class StarCitizenEventsTracker:
         field_value_parts = [f"{status_emoji} **{name}**"]
         field_value_parts.append(status_text)
         
-        if start_unix and end_unix:
-            field_value_parts.append(f"**Start:** <t:{start_unix}:F>")
-            field_value_parts.append(f"**End:** <t:{end_unix}:F>")
+        # Date range display removed per user request
         
         # Add links
         links = []
