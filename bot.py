@@ -663,11 +663,17 @@ class SCBotVerificationView(discord.ui.View):
                     description="❌ **Error:** You are already verified with Star Citizen.\n\nIf you need to update your verification or have issues, please contact an administrator.",
                     color=0xff0000
                 )
-                await interaction.response.send_message(embed=embed, ephemeral=True)
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+                else:
+                    await interaction.followup.send(embed=embed, ephemeral=True)
                 return
             
             print(f"🆕 User {interaction.user} is not verified - opening modal")
-            await interaction.response.send_modal(SCBotModal())
+            if not interaction.response.is_done():
+                await interaction.response.send_modal(SCBotModal())
+            else:
+                print("❌ Interaction already responded to, cannot send modal")
             
         except discord.InteractionResponded:
             print("❌ Interaction already responded to")
@@ -682,7 +688,10 @@ class SCBotVerificationView(discord.ui.View):
             try:
                 if not interaction.response.is_done():
                     await interaction.response.send_message("❌ Error processing request. Please try again.", ephemeral=True)
-            except:
+                else:
+                    await interaction.followup.send("❌ Error processing request. Please try again.", ephemeral=True)
+            except Exception as follow_error:
+                print(f"❌ Error in error handling: {follow_error}")
                 pass
 
 class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
@@ -745,8 +754,14 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             # Get profile data first for validation and display
             print(f"🔍 Getting profile data for {handle}...")
-            profile_data = await sc_verifier.get_profile_data(handle)
-            print(f"✅ Profile data retrieved: {profile_data is not None}")
+            try:
+                profile_data = await sc_verifier.get_profile_data(handle)
+                print(f"✅ Profile data retrieved: {profile_data is not None}")
+                if profile_data:
+                    print(f"📊 Profile data keys: {list(profile_data.keys()) if isinstance(profile_data, dict) else 'Not a dict'}")
+            except Exception as profile_error:
+                print(f"❌ Error getting profile data: {profile_error}")
+                profile_data = None
 
             # Generate SCBot-style verification code first (shorter)
             print(f"🔐 Generating verification code...")
@@ -1106,6 +1121,10 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             view = SCBotConfirmView(handle, verification_code, interaction.user.id)
 
             print(f"✅ Sending profile confirmation with embeds and view...")
+            print(f"📋 confirmation_embed: {confirmation_embed.to_dict() if confirmation_embed else 'None'}")
+            print(f"📋 embed: {embed.to_dict() if embed else 'None'}")
+            print(f"📋 view: {view}")
+            print(f"📋 view type: {type(view)}")
             await interaction.followup.send(embeds=[confirmation_embed, embed], view=view, ephemeral=True)
             print(f"✅ Profile confirmation sent successfully to {interaction.user}")
 
@@ -1113,6 +1132,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             print(f"❌ CRITICAL Modal submission error: {e}")
             print(f"❌ Error type: {type(e).__name__}")
             print(f"❌ Error args: {e.args}")
+            print(f"❌ Error at step: Profile confirmation generation/sending")
             import traceback
             traceback.print_exc()
             error_embed = discord.Embed(
