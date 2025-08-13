@@ -84,9 +84,11 @@ class IsolatedLootboxBot(commands.Bot):
         async def lootbox_command(interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
             """Handle lootbox operations with immediate response"""
             try:
-                # NO DEFER - Direct immediate response with data
+                # IMMEDIATE DEFER to prevent timeout
+                await interaction.response.defer(ephemeral=False)
+                
                 if not self.lootbox_system:
-                    await interaction.response.send_message("❌ Lootbox system not initialized", ephemeral=True)
+                    await interaction.followup.send("❌ Lootbox system not initialized", ephemeral=True)
                     return
                 
                 # For opening specific lootboxes - get data immediately
@@ -95,7 +97,7 @@ class IsolatedLootboxBot(commands.Bot):
                     config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name.strip())
                     
                     if not config:
-                        await interaction.response.send_message(
+                        await interaction.followup.send(
                             f"❌ Lootbox '{lootbox_name}' not found!\n**Available**: CARTEL Initiates Case, CARTEL Noble/Patron Case, CARTEL Staff Team Case",
                             ephemeral=True
                         )
@@ -148,8 +150,7 @@ class IsolatedLootboxBot(commands.Bot):
                     from utils.lootbox_views import LootboxOpenView
                     view = LootboxOpenView(self.lootbox_system, config, interaction.user)
                     
-                    # Send immediately with defer and followup to prevent timeout
-                    await interaction.response.defer(ephemeral=False)
+                    # Send with followup since we already deferred
                     await interaction.followup.send(embed=embed, view=view)
                     return
                 
@@ -157,7 +158,7 @@ class IsolatedLootboxBot(commands.Bot):
                 if action == "list":
                     lootboxes = await self.lootbox_system.get_all_lootboxes(interaction.guild_id)
                     if not lootboxes:
-                        await interaction.response.send_message("❌ No lootboxes found in this server!", ephemeral=True)
+                        await interaction.followup.send("❌ No lootboxes found in this server!", ephemeral=True)
                         return
                     
                     embed = discord.Embed(title="Available Lootboxes", color=0xFFD700)
@@ -170,11 +171,11 @@ class IsolatedLootboxBot(commands.Bot):
                             inline=True
                         )
                     
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
+                    await interaction.followup.send(embed=embed, ephemeral=True)
                     return
                 
                 # For all other actions, fall back to commands
-                await interaction.response.send_message("⏳ Loading...", ephemeral=True)
+                await interaction.followup.send("⏳ Loading...", ephemeral=True)
                 if self.lootbox_commands:
                     await self.lootbox_commands.lootbox(interaction, action, lootbox_name)
             except Exception as e:

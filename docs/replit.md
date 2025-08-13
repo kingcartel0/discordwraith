@@ -11,6 +11,9 @@ Preferred communication style: Simple, everyday language.
 ## Recent Changes
 
 **August 13, 2025:**
+- ✅ **CRITICAL DISCORD TIMEOUT FIX**: Fixed "Unknown interaction" errors in lootbox slash commands
+- ✅ **IMMEDIATE DEFER PATTERN**: All lootbox commands now use interaction.response.defer() at start to prevent 3-second timeout
+- ✅ **FOLLOWUP RESPONSE SYSTEM**: Switched all responses to interaction.followup.send() for proper async handling
 - ✅ Resolved "0 different prizes" lootbox system issue by populating prize database
 - ✅ Added 20-22 prizes to all three lootbox tiers: Initiates Case, Noble/Patron Case, Staff Team Case
 - ✅ Fixed Isolated Lootbox Bot initialization error - added missing LootboxSystem attribute
