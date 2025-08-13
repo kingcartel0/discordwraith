@@ -47,9 +47,9 @@ async def main():
         logger.info("🎨 Background rotation system is now active")
     
     # Run bot
-    token = os.environ.get('DISCORD_TOKEN')
+    token = os.environ.get('DISCORD_TOKEN') or os.environ.get('DISCORD_BOT_TOKEN')
     if not token:
-        logger.error("❌ DISCORD_TOKEN not found in environment")
+        logger.error("❌ DISCORD_TOKEN or DISCORD_BOT_TOKEN not found in environment")
         return
     
     try:

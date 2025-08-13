@@ -743,11 +743,11 @@ async def run_verification_announcements():
             await announcer.start_announcements()
 
         # Start the bot
-        discord_token = os.getenv('DISCORD_TOKEN')
+        discord_token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
         if discord_token:
             await bot.start(discord_token)
         else:
-            logger.error("❌ DISCORD_TOKEN not found")
+            logger.error("❌ DISCORD_TOKEN or DISCORD_BOT_TOKEN not found")
 
     except Exception as e:
         logger.error(f"Verification announcement system error: {e}")
