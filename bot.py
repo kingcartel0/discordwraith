@@ -3091,10 +3091,12 @@ async def force_nickname_command(interaction: discord.Interaction, enabled: bool
         print(f"Force nickname error: {e}")
         await interaction.response.send_message("❌ Error updating nickname settings.", ephemeral=True)
 
-@bot.tree.command(name="unverify", description="Remove Star Citizen verification from a user")
+
+
+@bot.tree.command(name="unverify", description="🚫 Remove Star Citizen verification from a user (Admin only)")
 @app_commands.describe(user="User to unverify")
 async def unverify_command(interaction: discord.Interaction, user: discord.Member):
-    """Remove verification from a user (Bot managers only)"""
+    """Remove verification from a user (Admins only)"""
     # Check if user has administrator permissions or manage_roles permission
     member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
     if not member or not (member.guild_permissions.administrator or member.guild_permissions.manage_roles):
@@ -3107,19 +3109,7 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
 
     try:
         await interaction.response.defer()
-    except discord.errors.NotFound:
-        # Interaction expired, can't use followup without defer
-        print("❌ Interaction expired before defer")
-        return
-    except Exception as defer_error:
-        print(f"❌ Defer error: {defer_error}")
-        try:
-            await interaction.response.send_message("❌ Error processing command. Please try again.", ephemeral=True)
-            return
-        except:
-            return
-
-    try:
+        
         # Check if user is verified
         import psycopg2
         import os
@@ -3143,7 +3133,6 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
 
         # Remove verification (delete the record)
         cursor.execute("DELETE FROM verified_users WHERE user_id = %s AND guild_id = %s", (user.id, interaction.guild.id))
-
         conn.commit()
         cursor.close()
         conn.close()
@@ -3152,6 +3141,7 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
         role_removed = False
         verification_role = None
         try:
+            verification_db = VerificationDatabase()
             guild_config = verification_db.get_guild_organization(interaction.guild.id)
             if guild_config and guild_config.get('verification_role_id'):
                 verification_role = interaction.guild.get_role(guild_config['verification_role_id'])
@@ -3174,7 +3164,7 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
 
         # Send notification to lifecycle channel
         try:
-            lifecycle_channel = bot.get_channel(1328948377810894858)  # council-decrees channel
+            lifecycle_channel = bot.get_channel(1328948377810894858)
             if lifecycle_channel:
                 notif_embed = discord.Embed(
                     title="🔓 Star Citizen Verification Removed",
@@ -3236,10 +3226,7 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
         import traceback
         traceback.print_exc()
         try:
-            if interaction.response.is_done():
-                await interaction.followup.send("❌ Error removing verification. Please try again.", ephemeral=True)
-            else:
-                await interaction.response.send_message("❌ Error removing verification. Please try again.", ephemeral=True)
+            await interaction.followup.send("❌ Error removing verification. Please try again.", ephemeral=True)
         except Exception as response_error:
             print(f"❌ Error sending error message: {response_error}")
 
