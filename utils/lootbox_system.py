@@ -731,8 +731,8 @@ class LootboxSystem:
         try:
             # Use the existing database connection manager
             with self.db_manager.get_cursor(dict_cursor=False) as (cursor, conn):
-                # Get max opens from lootbox config
-                cursor.execute('SELECT daily_limit FROM lootbox_configs WHERE id = %s', (lootbox_id,))
+                # Get max opens from lootbox config using correct column name
+                cursor.execute('SELECT max_daily_opens FROM lootbox_configs WHERE id = %s', (lootbox_id,))
                 result = cursor.fetchone()
                 if not result or result[0] is None:
                     print(f"DEBUG: No lootbox config found for ID {lootbox_id}")
@@ -1065,6 +1065,10 @@ class LootboxSystem:
             active_theme = await self.theme_manager.get_active_theme(guild_id)
             self._animation_theme = active_theme
             print(f"DEBUG: Using active theme: {self._animation_theme['name']}")
+            
+            # Apply theme background if available
+            if active_theme.get('background_image_url'):
+                print(f"DEBUG: Loading theme background from URL: {active_theme['background_image_url']}")
         except Exception as theme_error:
             print(f"DEBUG: Error getting active theme: {theme_error}")
             # Fallback if no theme is set
@@ -1161,7 +1165,7 @@ class LootboxSystem:
             if item_x < reel_x - self.item_width or item_x > reel_x + self.reel_width:
                 continue
 
-            await self.draw_item(draw, item, item_x, progress)
+            await self.draw_item(draw, item, item_x, progress, img)  # Pass img for proper compositing
 
         # CRITICAL: Re-create the draw object to ensure indicators are drawn ON TOP
         # This is necessary because draw_item uses paste operations that overwrite previous drawing
