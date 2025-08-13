@@ -979,7 +979,11 @@ class LootboxSystem:
                 print(f"DEBUG: Frame {frame}: DECELERATION progress={overall_progress:.2f}, offset={offset:.1f}")
 
             frame_image = await self.create_reel_frame(reel_items, offset, overall_progress, self.current_guild_id, lootbox_config.get('id', 0), final_prize, frame)
-            frames.append(frame_image)
+            if frame_image:
+                frames.append(frame_image)
+                print(f"DEBUG: Frame {frame} created, size: {len(frame_image)} bytes")
+            else:
+                print(f"DEBUG: Frame {frame} creation failed - no image data")
 
         # Generate final screenshot when animation ends with winning card highlighted
         print(f"DEBUG: Creating final screenshot for prize: {final_prize['name']}")
@@ -988,8 +992,12 @@ class LootboxSystem:
 
         # Create animated GIF from frames
         print(f"DEBUG: Creating animated GIF from {len(frames)} frames...")
-        animated_gif = await self.create_animated_gif(frames)
-        print(f"DEBUG: Animated GIF created, size: {len(animated_gif)} bytes")
+        if frames:
+            animated_gif = await self.create_animated_gif(frames)
+            print(f"DEBUG: Animated GIF created, size: {len(animated_gif) if animated_gif else 0} bytes")
+        else:
+            print(f"DEBUG: No frames to create animated GIF - animation will be None")
+            animated_gif = None
 
         return frames, animated_gif
 
