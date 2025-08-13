@@ -3100,13 +3100,14 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
     try:
         await interaction.response.defer()
     except discord.errors.NotFound:
-        # Interaction expired, send a new response
-        await interaction.followup.send("❌ Command timed out. Please try again.", ephemeral=True)
+        # Interaction expired, can't use followup without defer
+        print("❌ Interaction expired before defer")
         return
     except Exception as defer_error:
         print(f"❌ Defer error: {defer_error}")
         try:
             await interaction.response.send_message("❌ Error processing command. Please try again.", ephemeral=True)
+            return
         except:
             return
 
