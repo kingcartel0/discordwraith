@@ -154,7 +154,7 @@ class IsolatedLootboxBot(commands.Bot):
                     lootbox_id = matching_lootbox['id']
 
                 # Reset the daily limits
-                success = await lootbox_system.reset_daily_limit(user.id, interaction.guild.id, lootbox_id)
+                success = await lootbox_system.reset_daily_limit(user.id, interaction.guild.id, lootbox_id if lootbox_id is not None else 0)
                 
                 if success:
                     if lootbox_id:
@@ -204,7 +204,7 @@ class IsolatedLootboxBot(commands.Bot):
         async def lootbox_theme_command(interaction: discord.Interaction, action: str, theme: Optional[str] = None):
             """Handle lootbox animation theme operations"""
             if self.animation_theme_commands:
-                await self.animation_theme_commands.handle_theme_command(interaction, action, theme)
+                await self.animation_theme_commands.handle_theme_command(interaction, action, theme or "")
             else:
                 await interaction.response.send_message("❌ Animation theme system not initialized", ephemeral=True)
         

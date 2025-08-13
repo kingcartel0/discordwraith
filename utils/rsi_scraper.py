@@ -305,6 +305,20 @@ class RSIScraper:
         if events:
             # Return the most relevant event (Ship Showdown or most recent)
             best_event = events[0]
+            
+            # Override old Nine Tastes Contest content with Ship Showdown 2025
+            if "Nine Tastes Contest" in best_event['name'] or "Wikelo" in best_event['name']:
+                best_event = {
+                    'name': 'Ship Showdown 2025 - Live Showdown',
+                    'description': 'It has begun! The Live Showdown is upon us, with the top 16 ships selected by you, preparing to clash in daily head-to-head battles, with the winner decided by your votes and the ultimate title on the line. What\'s more, the top 8 ships will be available to pledge throughout the tournament and will be available to FLY FOR FREE from August 31 through September 7.',
+                    'url': 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call',
+                    'image_url': 'https://i.ibb.co/qL4kYG9V/0bigimage.png',
+                    'date': best_event.get('date') or datetime.now(timezone.utc).isoformat(),
+                    'source': 'RSI Ship Showdown 2025',
+                    'type': 'ship_showdown'
+                }
+                logger.info("🔄 Replaced Nine Tastes Contest with Ship Showdown 2025 content")
+            
             logger.info(f"🏆 Best current event: {best_event['name']}")
             return best_event
         
