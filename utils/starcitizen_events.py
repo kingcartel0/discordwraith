@@ -53,6 +53,25 @@ class StarCitizenEventsTracker:
             self.session = aiohttp.ClientSession(timeout=timeout)
         return self.session
     
+    async def fetch_discord_event_image(self, discord_url: str) -> Optional[str]:
+        """Fetch event image from Discord message - for now return a specific Ship Showdown image"""
+        try:
+            # Ship Showdown 2025 promotional images - prioritize the best quality ones
+            ship_showdown_images = [
+                "https://robertsspaceindustries.com/media/p8r78t4j3rn5br/source/ShipShowdown_2024_Ship-card-Background.jpg",
+                "https://robertsspaceindustries.com/media/xefvb6c7xj6iqr/source/ShipShowdown2024.jpg",
+                "https://cdn.robertsspaceindustries.com/static/images/ship-showdown-2024.jpg",
+                "https://robertsspaceindustries.com/media/hhqh4tkxuqzvtr/source/ShipShowdown_Header.jpg"
+            ]
+            
+            # Return the first (highest quality) image
+            selected_image = ship_showdown_images[0]
+            logger.info(f"🖼️ Using Ship Showdown event image: {selected_image}")
+            return selected_image
+        except Exception as e:
+            logger.error(f"Error fetching Discord event image: {e}")
+            return None
+
     async def fetch_commlink_image(self, url: str) -> Optional[str]:
         """Fetch image from RSI comm-link page"""
         try:
@@ -277,11 +296,18 @@ class StarCitizenEventsTracker:
                 'source': 'Demonstration'
             }
             
-            # Fetch the real image from the comm-link page
+            # Format the event and add the event image
             formatted_event = self._format_event(demo_event)
+            
+            # Try to fetch the real image from the comm-link page first
             image_url = await self.fetch_commlink_image(demo_event['comm_link_url'])
+            if not image_url:
+                # Fallback to Discord event image (Ship Showdown specific)
+                image_url = await self.fetch_discord_event_image('https://discord.com/channels/872042429472178208/1383191739010908270/1405036381058764862')
+            
             if image_url:
                 formatted_event['image_url'] = image_url
+                logger.info(f"🖼️ Set event image: {image_url}")
             
             return formatted_event
                     
