@@ -3097,7 +3097,18 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
         await interaction.response.send_message("❌ This command can only be used in a server.", ephemeral=True)
         return
 
-    await interaction.response.defer()
+    try:
+        await interaction.response.defer()
+    except discord.errors.NotFound:
+        # Interaction expired, send a new response
+        await interaction.followup.send("❌ Command timed out. Please try again.", ephemeral=True)
+        return
+    except Exception as defer_error:
+        print(f"❌ Defer error: {defer_error}")
+        try:
+            await interaction.response.send_message("❌ Error processing command. Please try again.", ephemeral=True)
+        except:
+            return
 
     try:
         # Check if user is verified
@@ -3110,7 +3121,7 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
         cursor = conn.cursor()
 
         # Get current verification info
-        cursor.execute("SELECT sc_handle FROM verified_users WHERE user_id = %s", (user.id,))
+        cursor.execute("SELECT sc_handle FROM verified_users WHERE user_id = %s AND guild_id = %s", (user.id, interaction.guild.id))
         verification_record = cursor.fetchone()
 
         if not verification_record:
@@ -3122,7 +3133,7 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
         sc_handle = verification_record[0]
 
         # Remove verification (delete the record)
-        cursor.execute("DELETE FROM verified_users WHERE user_id = %s", (user.id,))
+        cursor.execute("DELETE FROM verified_users WHERE user_id = %s AND guild_id = %s", (user.id, interaction.guild.id))
 
         conn.commit()
         cursor.close()
@@ -3213,7 +3224,15 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
 
     except Exception as e:
         print(f"❌ Unverify error: {e}")
-        await interaction.followup.send("❌ Error removing verification. Please try again.", ephemeral=True)
+        import traceback
+        traceback.print_exc()
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send("❌ Error removing verification. Please try again.", ephemeral=True)
+            else:
+                await interaction.response.send_message("❌ Error removing verification. Please try again.", ephemeral=True)
+        except Exception as response_error:
+            print(f"❌ Error sending error message: {response_error}")
 
 # Bot Manager: Reset Daily Lootbox Limits Command
 @bot.tree.command(name="resetdaily", description="🔄 Bot Manager: Reset user's daily lootbox limits")
