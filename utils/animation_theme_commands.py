@@ -37,7 +37,7 @@ class AnimationThemeCommands:
                                 theme_name: str, 
                                 background_image: str,
                                 overlay_opacity: Optional[float] = 0.7,
-                                background_color: Optional[str] = "40,40,50,255"):
+                                background_color: Optional[str] = "0,0,0,255"):
         """Add a new animation theme for lootbox spinning animations"""
         
         # Check permissions
@@ -58,12 +58,12 @@ class AnimationThemeCommands:
             )
             return
         
-        # Add the theme
+        # Add the theme with black background (ensures it appears behind spinning animation)
         success = await self.theme_manager.add_theme(
             guild_id=interaction.guild_id or 0,
             theme_name=theme_name,
             background_image_url=background_image,
-            background_color=background_color or "40,40,50,255",
+            background_color=background_color or "0,0,0,255",  # Black background for proper layering
             overlay_opacity=overlay_opacity or 0.7
         )
         
@@ -75,7 +75,8 @@ class AnimationThemeCommands:
             )
             embed.add_field(name="Background Image", value=background_image, inline=False)
             embed.add_field(name="Overlay Opacity", value=f"{overlay_opacity or 0.7:.1f}", inline=True)
-            embed.add_field(name="Background Color", value=background_color or "40,40,50,255", inline=True)
+            embed.add_field(name="Background Color", value=background_color or "0,0,0,255 (Black)", inline=True)
+            embed.add_field(name="⚠️ Note", value="Theme positioned behind spinning animation", inline=False)
             embed.set_footer(text="Use /set-animation-theme to activate this theme")
             
             await interaction.followup.send(embed=embed)
@@ -136,7 +137,14 @@ class AnimationThemeCommands:
             if not interaction.response.is_done():
                 await interaction.response.defer(ephemeral=True)
                 
-            if action == "list":
+            if action == "add":
+                await self.show_add_theme_instructions(interaction)
+            elif action == "remove":
+                if not theme:
+                    await interaction.followup.send("❌ Please specify a theme name to remove.", ephemeral=True)
+                    return
+                await self.remove_theme(interaction, theme)
+            elif action == "list":
                 await self.view_animation_themes_internal(interaction)
             elif action == "set":
                 if not theme:
@@ -259,6 +267,73 @@ class AnimationThemeCommands:
         except Exception as e:
             print(f"❌ Error resetting theme: {e}")
             await interaction.followup.send("❌ Error resetting theme.", ephemeral=True)
+
+    async def show_add_theme_instructions(self, interaction: discord.Interaction):
+        """Show instructions for adding a new theme"""
+        embed = discord.Embed(
+            title="➕ Add New Animation Theme",
+            description="To add a new theme, you'll need bot manager permissions and use this format:",
+            color=0x7289da
+        )
+        
+        embed.add_field(
+            name="📝 Instructions",
+            value=(
+                "1. Make sure you have Bot Manager permissions\n"
+                "2. Use `/add_animation_theme` command with:\n"
+                "   • **theme_name**: Your theme name\n" 
+                "   • **background_image**: Image URL\n"
+                "   • **overlay_opacity**: 0.0-1.0 (optional, default 0.7)\n"
+                "   • **background_color**: RGB format (optional, default: 0,0,0,255 = black)\n"
+            ),
+            inline=False
+        )
+        
+        embed.add_field(
+            name="⚠️ Important Notes",
+            value=(
+                "• New themes will appear **behind** the spinning animation\n"
+                "• This prevents interference with drawing functions\n"
+                "• Use solid black background for best results\n"
+                "• Images should be high quality and appropriate size"
+            ),
+            inline=False
+        )
+        
+        embed.set_footer(text="Contact a Bot Manager if you need help adding themes")
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    async def remove_theme(self, interaction: discord.Interaction, theme_name: str):
+        """Remove an animation theme"""
+        # Check permissions
+        if not await self.check_bot_manager_permissions(interaction):
+            await interaction.followup.send(
+                "❌ You need Bot Manager permissions to remove themes!", 
+                ephemeral=True
+            )
+            return
+        
+        try:
+            success = await self.theme_manager.remove_theme(
+                guild_id=interaction.guild_id or 0,
+                theme_name=theme_name
+            )
+            
+            if success:
+                embed = discord.Embed(
+                    title="🗑️ Theme Removed",
+                    description=f"Successfully removed theme **{theme_name}**",
+                    color=0xff6b6b
+                )
+                await interaction.followup.send(embed=embed)
+            else:
+                await interaction.followup.send(
+                    f"❌ Theme '{theme_name}' not found or couldn't be removed.", 
+                    ephemeral=True
+                )
+        except Exception as e:
+            print(f"❌ Error removing theme: {e}")
+            await interaction.followup.send("❌ Error removing theme.", ephemeral=True)
 
     async def set_animation_theme(self, interaction: discord.Interaction, theme_name: str):
         """Set the active animation theme for lootbox spinning"""

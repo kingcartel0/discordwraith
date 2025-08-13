@@ -121,3 +121,12 @@ Role-restricted lootbox mechanics with 58 meaningful Discord/Gaming prizes acros
 - **Enhanced Positioning**: Improved `winning_card_x` alignment logic with off-screen detection for consistent placement
 - **Improved Display Timing**: Banner appears at progress >= 0.60 for better visibility during animations
 - **DM Prize Delivery**: Automatic direct message system sends detailed prize information after winner display
+
+### Lootbox Animation Theme System Enhancements (August 13, 2025)
+- **Enhanced Theme Management**: Added support for adding and removing themes via `/lootbox_theme` command
+- **Bot Manager Commands**: New `/add_animation_theme` command for creating themes with Bot Manager permissions
+- **Black Background Default**: Changed default background to pure black (0,0,0,255) for optimal layering
+- **Proper Theme Layering**: New themes automatically positioned behind spinning animation to prevent drawing function interference
+- **Cleared Legacy Themes**: Removed all existing themes to start fresh with proper black background implementation
+- **Theme Validation**: Added image URL validation and permission checks for theme management
+- **Database Cleanup**: Animation themes table cleared and reconfigured with black background defaults

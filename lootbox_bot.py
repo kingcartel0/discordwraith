@@ -194,6 +194,8 @@ class IsolatedLootboxBot(commands.Bot):
             theme="Theme name (optional)"
         )
         @app_commands.choices(action=[
+            app_commands.Choice(name="➕ Add Theme", value="add"),
+            app_commands.Choice(name="❌ Remove Theme", value="remove"),
             app_commands.Choice(name="🎨 Set Theme", value="set"),
             app_commands.Choice(name="📋 List Themes", value="list"),
             app_commands.Choice(name="🎯 Current Theme", value="current"),
@@ -203,6 +205,27 @@ class IsolatedLootboxBot(commands.Bot):
             """Handle lootbox animation theme operations"""
             if self.animation_theme_commands:
                 await self.animation_theme_commands.handle_theme_command(interaction, action, theme)
+            else:
+                await interaction.response.send_message("❌ Animation theme system not initialized", ephemeral=True)
+        
+        # Add Animation Theme Command for Bot Managers
+        @self.tree.command(name="add_animation_theme", description="➕ Bot Manager: Add new lootbox animation theme")
+        @app_commands.describe(
+            theme_name="Name for the new theme",
+            background_image="URL to background image", 
+            overlay_opacity="Opacity of overlay (0.0-1.0, default: 0.7)",
+            background_color="Background color in RGB format (default: 0,0,0,255 = black)"
+        )
+        async def add_animation_theme_command(interaction: discord.Interaction, 
+                                            theme_name: str,
+                                            background_image: str,
+                                            overlay_opacity: Optional[float] = 0.7,
+                                            background_color: Optional[str] = "0,0,0,255"):
+            """Add a new animation theme (Bot Managers only)"""
+            if self.animation_theme_commands:
+                await self.animation_theme_commands.add_animation_theme_command(
+                    interaction, theme_name, background_image, overlay_opacity, background_color
+                )
             else:
                 await interaction.response.send_message("❌ Animation theme system not initialized", ephemeral=True)
         
