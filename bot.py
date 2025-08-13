@@ -647,34 +647,22 @@ class SCBotVerificationView(discord.ui.View):
     @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="<:0connect:1403284436996460614>", custom_id="scbot_connect")
     async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"🔗 SCBot Connect button clicked by {interaction.user} ({interaction.user.id})")
-        print(f"🔗 Guild: {interaction.guild.name} ({interaction.guild.id})")
-        print(f"🔗 Channel: {interaction.channel.name} ({interaction.channel.id})")
         
         try:
-            # Always open the modal, verification check will happen after submission
-            print(f"🆕 Opening modal for user {interaction.user}")
-            if not interaction.response.is_done():
-                await interaction.response.send_modal(SCBotModal())
-            else:
-                print("❌ Interaction already responded to, cannot send modal")
+            # Always open modal immediately - verification check happens after modal submission
+            await interaction.response.send_modal(SCBotModal())
+            print(f"✅ Modal opened for {interaction.user}")
             
         except discord.InteractionResponded:
             print("❌ Interaction already responded to")
-            return
         except discord.NotFound as e:
-            if "Unknown interaction" in str(e):
-                print(f"❌ Interaction expired: {e}")
-                return
-            print(f"❌ Discord error: {e}")
+            print(f"❌ Interaction expired: {e}")
         except Exception as e:
-            print(f"❌ Error in connect button: {e}")
+            print(f"❌ Error opening modal: {e}")
             try:
                 if not interaction.response.is_done():
-                    await interaction.response.send_message("❌ Error processing request. Please try again.", ephemeral=True)
-                else:
-                    await interaction.followup.send("❌ Error processing request. Please try again.", ephemeral=True)
-            except Exception as follow_error:
-                print(f"❌ Error in error handling: {follow_error}")
+                    await interaction.response.send_message("❌ Error opening verification modal. Please try again.", ephemeral=True)
+            except:
                 pass
 
 class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
