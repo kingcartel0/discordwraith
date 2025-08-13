@@ -75,7 +75,8 @@ async def start_sc_events_monitoring():
                                 inline=False
                             )
                             
-                            # Add current event information
+                            # Add current event information and set event image
+                            event_image_url = "https://i.ibb.co/qL4kYG9V/0bigimage.png"  # Default image
                             if event_data:
                                 event_field = sc_events_tracker.format_event_field(event_data)
                                 embed.add_field(
@@ -83,8 +84,12 @@ async def start_sc_events_monitoring():
                                     value=event_field['value'],
                                     inline=event_field.get('inline', False)
                                 )
+                                # Use event image if available
+                                if event_field.get('image_url'):
+                                    event_image_url = event_field['image_url']
+                                    print(f"🖼️ Using event image: {event_image_url}")
                             
-                            embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
+                            embed.set_image(url=event_image_url)
                             embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
                             
                             # Update the message with persistent view
