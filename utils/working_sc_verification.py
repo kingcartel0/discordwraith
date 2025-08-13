@@ -634,12 +634,23 @@ class VerificationDatabase:
             return False
 
     def complete_verification(self, user_id: int, handle: Optional[str] = None, display_title: Optional[str] = None) -> bool: # Added optional handle and display_title parameters
-        """Mark verification as completed"""
+        """Mark verification as completed and add to verified_users table"""
         try:
             # Use fresh connection to avoid cursor closed errors
             conn = psycopg2.connect(self.db_url)
             cursor = conn.cursor()
             
+            # First, get the verification data if handle not provided
+            if not handle:
+                cursor.execute("SELECT rsi_handle FROM sc_verifications WHERE user_id = %s", (user_id,))
+                result = cursor.fetchone()
+                if result:
+                    handle = result[0]
+                else:
+                    print(f"❌ No verification found for user {user_id}")
+                    return False
+            
+            # Update sc_verifications table
             if display_title:
                 query = "UPDATE sc_verifications SET verified = TRUE, verified_at = NOW(), display_title = %s WHERE user_id = %s"
                 params = [display_title, user_id]
@@ -652,13 +663,27 @@ class VerificationDatabase:
                 params.append(handle)
 
             cursor.execute(query, tuple(params))
+            
+            # Also insert into verified_users table for compatibility
+            cursor.execute("""
+                INSERT INTO verified_users (user_id, sc_handle, display_title, verified_at)
+                VALUES (%s, %s, %s, NOW())
+                ON CONFLICT (user_id) 
+                DO UPDATE SET 
+                    sc_handle = EXCLUDED.sc_handle,
+                    display_title = EXCLUDED.display_title,
+                    verified_at = EXCLUDED.verified_at
+            """, (user_id, handle, display_title))
+            
             conn.commit()
             cursor.close()
             conn.close()
+            print(f"✅ Verification completed for user {user_id} with handle {handle}")
             return True
 
         except Exception as e:
             logger.error(f"Error completing verification: {e}")
+            print(f"❌ Error completing verification: {e}")
             return False
 
     def get_guild_verification_role(self, guild_id: int) -> Optional[int]:
@@ -708,40 +733,32 @@ class VerificationDatabase:
             conn = psycopg2.connect(self.db_url)
             cursor = conn.cursor()
             
-            logger.info(f"🔍 Checking verification for user_id={user_id}, guild_id={guild_id}")
+            print(f"🔍 Checking verification for user_id={user_id}")
             
             # Check the verified_users table which contains the actual verified users
-            if guild_id:
-                query = """
-                    SELECT user_id, sc_handle
-                    FROM verified_users 
-                    WHERE user_id = %s AND guild_id = %s
-                """
-                params = (user_id, guild_id)
-                logger.info(f"🔍 Query with guild: {query} | Params: {params}")
-                cursor.execute(query, params)
-            else:
-                query = """
-                    SELECT user_id, sc_handle
-                    FROM verified_users 
-                    WHERE user_id = %s
-                """
-                params = (user_id,)
-                logger.info(f"🔍 Query without guild: {query} | Params: {params}")
-                cursor.execute(query, params)
+            # Note: verified_users table is global, not per-guild
+            query = """
+                SELECT user_id, sc_handle
+                FROM verified_users 
+                WHERE user_id = %s
+            """
+            params = (user_id,)
+            print(f"🔍 Query: {query} | Params: {params}")
+            cursor.execute(query, params)
 
             result = cursor.fetchone()
-            logger.info(f"🔍 Database result: {result}")
+            print(f"🔍 Database result: {result}")
             
             cursor.close()
             conn.close()
             
             is_verified = result is not None
-            logger.info(f"🔍 Final verification result: {is_verified}")
+            print(f"🔍 Final verification result: {is_verified}")
             return is_verified
 
         except Exception as e:
             logger.error(f"❌ Error checking if user is verified: {e}")
+            print(f"❌ Error checking verification: {e}")
             import traceback
             traceback.print_exc()
             return False
