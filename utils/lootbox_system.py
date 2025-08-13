@@ -561,13 +561,17 @@ class LootboxSystem:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
 
-            # Use the correct lootboxes table column names including role restrictions
+            # Use the correct lootbox_configs table and get prize counts
             cursor.execute('''
-                SELECT id, guild_id, name, description, cost, currency_type, 
-                       created_at, rarity, daily_limit, enabled, required_role_ids, is_active
-                FROM lootboxes 
-                WHERE guild_id = %s AND (enabled = TRUE OR is_active = TRUE)
-                ORDER BY name
+                SELECT lc.id, lc.guild_id, lc.name, lc.description, lc.cost_amount, lc.cost_currency, 
+                       lc.created_at, 'common' as rarity, lc.max_daily_opens, lc.enabled, 
+                       '' as required_role_ids, TRUE as is_active, COUNT(lp.id) as prize_count
+                FROM lootbox_configs lc
+                LEFT JOIN lootbox_prizes lp ON lc.id = lp.lootbox_id 
+                WHERE lc.guild_id = %s AND lc.enabled = TRUE
+                GROUP BY lc.id, lc.guild_id, lc.name, lc.description, lc.cost_amount, lc.cost_currency, 
+                         lc.created_at, lc.max_daily_opens, lc.enabled
+                ORDER BY lc.name
             ''', (guild_id,))
 
             rows = cursor.fetchall()
@@ -583,8 +587,9 @@ class LootboxSystem:
                     continue
 
                 # Direct mapping from the query result - order matters!
-                # SELECT id, guild_id, name, description, cost, currency_type, 
-                #        created_at, rarity, daily_limit, enabled, required_role_ids, is_active
+                # SELECT lc.id, lc.guild_id, lc.name, lc.description, lc.cost_amount, lc.cost_currency, 
+                #        lc.created_at, 'common' as rarity, lc.max_daily_opens, lc.enabled, 
+                #        '' as required_role_ids, TRUE as is_active, COUNT(lp.id) as prize_count
                 try:
                     safe_lootbox = {
                         'id': row[0],
@@ -592,7 +597,7 @@ class LootboxSystem:
                         'name': row[2] or 'Unknown Lootbox',
                         'description': row[3] or 'No description available',
                         'cost_amount': float(row[4]) if row[4] else 0.0,
-                        'cost_currency': row[5] or 'fake_coins',
+                        'cost_currency': row[5] or 'free',
                         'created_at': row[6].isoformat() if row[6] and hasattr(row[6], 'isoformat') else str(row[6]) if row[6] else None,
                         'rarity': row[7] or 'common',
                         'max_daily_opens': row[8] or 10,
@@ -602,7 +607,7 @@ class LootboxSystem:
                         'custom_image_url': None,  # Not in current schema
                         'animation_style': 'horizontal_spin',  # Default value
                         'created_by': 0,  # Not in current schema
-                        'prize_count': 0  # We'll calculate this separately if needed
+                        'prize_count': int(row[12]) if row[12] else 0  # Actual prize count from JOIN
                     }
 
                     lootboxes.append(safe_lootbox)
@@ -618,31 +623,21 @@ class LootboxSystem:
             return []  # Return empty list instead of None on error
 
     async def get_lootbox_prizes(self, lootbox_id: int) -> List[dict]:
-        """Get all prizes for a lootbox from the REAL lootbox_items table"""
+        """Get all prizes for a lootbox from the lootbox_prizes table"""
         import psycopg2
 
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
 
-            # Query the REAL lootbox_items table - but we need to find the connection
-            # First get the lootbox info to find guild_id
-            cursor.execute('SELECT guild_id FROM lootboxes WHERE id = %s', (lootbox_id,))
-            lootbox_result = cursor.fetchone()
-            if not lootbox_result:
-                conn.close()
-                return []
-            
-            guild_id = lootbox_result[0]
-
-            # Get all items for this guild - using simplified query for existing schema
+            # Query the correct lootbox_prizes table
             cursor.execute('''
-                SELECT id, item_name, item_type, rarity, value, description, 
-                       image_url, drop_rate, is_active, created_at
-                FROM lootbox_items 
-                WHERE is_active = TRUE
-                ORDER BY rarity, drop_rate DESC
-            ''')
+                SELECT id, lootbox_id, name, description, rarity, prize_type, 
+                       prize_value, custom_image_url, weight, enabled, created_at
+                FROM lootbox_prizes 
+                WHERE lootbox_id = %s AND enabled = TRUE
+                ORDER BY rarity, weight DESC
+            ''', (lootbox_id,))
 
             results = cursor.fetchall()
             conn.close()
@@ -655,23 +650,29 @@ class LootboxSystem:
                 if not result:
                     continue
 
-                # Map lootbox_items to expected prize format (adjusted for new query structure)
+                # Map lootbox_prizes to expected prize format
+                try:
+                    prize_value_json = result[6] if result[6] else '{}'
+                    if isinstance(prize_value_json, str):
+                        prize_value = self._safe_json_loads(prize_value_json)
+                    else:
+                        prize_value = prize_value_json
+                except:
+                    prize_value = {}
+
                 safe_prize = {
                     'id': result[0],
-                    'lootbox_id': lootbox_id,  # Assign to current lootbox
-                    'name': result[1] or 'Unknown Prize',    # item_name is now index 1
-                    'description': result[5] or 'No description',  # description is now index 5
-                    'rarity': result[3] or 'common',         # rarity is now index 3
-                    'prize_type': result[2] or 'currency',   # item_type is now index 2
-                    'prize_value': {
-                        'amount': result[4] if result[4] else 1,  # value is now index 4
-                        'currency': 'currency' if result[2] == 'currency' else result[2]  # item_type is index 2
-                    },
-                    'custom_image_url': result[6],  # image_url is now index 6
+                    'lootbox_id': result[1],
+                    'name': result[2] or 'Unknown Prize',
+                    'description': result[3] or 'No description',
+                    'rarity': result[4] or 'common',
+                    'prize_type': result[5] or 'currency',
+                    'prize_value': prize_value,
+                    'custom_image_url': result[7],
                     'artwork_path': None,
-                    'weight': float(result[7]) if result[7] else 1.0,  # drop_rate is now index 7
-                    'enabled': result[8] if result[8] is not None else True,  # is_active is now index 8
-                    'created_at': result[9].isoformat() if result[9] and hasattr(result[9], 'isoformat') else str(result[9]) if result[9] else None  # created_at is index 9
+                    'weight': float(result[8]) if result[8] else 1.0,
+                    'enabled': result[9] if result[9] is not None else True,
+                    'created_at': result[10].isoformat() if result[10] and hasattr(result[10], 'isoformat') else str(result[10]) if result[10] else None
                 }
 
                 prizes.append(safe_prize)
