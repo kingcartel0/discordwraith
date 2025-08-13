@@ -2094,7 +2094,7 @@ class VerificationStepView(EnhancedView):
                     profile_info += f"**Enlisted** {profile_data['enlisted']}\n"
 
                 confirm_embed.add_field(
-                    name="join discord.gg/cartel",
+                    name="Profile Information",
                     value=profile_info,
                     inline=False
                 )
