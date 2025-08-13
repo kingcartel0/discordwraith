@@ -120,16 +120,9 @@ class IsolatedLootboxBot(commands.Bot):
                     # Prize count field - show actual number
                     embed.add_field(name="🎁 Prizes", value=f"**{prize_count}** different prizes", inline=True)
                     
-                    # Daily limit field  
-                    try:
-                        opens_today, max_opens = await self.lootbox_system.check_daily_limit(
-                            interaction.user.id, interaction.guild_id, config['id']
-                        )
-                        remaining = max_opens - opens_today
-                        status = f"**{remaining}** remaining" if remaining > 0 else "❌ Daily limit reached"
-                        embed.add_field(name="📅 Today", value=status, inline=True)
-                    except:
-                        embed.add_field(name="📅 Today", value="Unknown", inline=True)
+                    # Daily limit field - skip to avoid delays
+                    max_opens = config.get('max_daily_opens', 10)
+                    embed.add_field(name="📅 Daily Limit", value=f"Max {max_opens} per day", inline=True)
                     
                     # Show ALL rarities with their drop rates, regardless of current prizes
                     rarity_counts = {}
@@ -155,8 +148,9 @@ class IsolatedLootboxBot(commands.Bot):
                     from utils.lootbox_views import LootboxOpenView
                     view = LootboxOpenView(self.lootbox_system, config, interaction.user)
                     
-                    # Send immediately with all data
-                    await interaction.response.send_message(embed=embed, view=view, ephemeral=False)
+                    # Send immediately with defer and followup to prevent timeout
+                    await interaction.response.defer(ephemeral=False)
+                    await interaction.followup.send(embed=embed, view=view)
                     return
                 
                 # For other actions, use simplified handling
