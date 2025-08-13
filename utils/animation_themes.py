@@ -24,8 +24,8 @@ class AnimationThemeManager:
     def __init__(self):
         self.themes_cache = {}
         self.default_theme = {
-            'name': 'Dark CS:GO',
-            'background_color': (40, 40, 50, 255),
+            'name': 'Black Background',
+            'background_color': (0, 0, 0, 255),  # Pure black background
             'background_image': None,
             'overlay_opacity': 0.7,
             'border_color': (255, 255, 255, 150),
@@ -48,7 +48,7 @@ class AnimationThemeManager:
                     guild_id BIGINT NOT NULL,
                     theme_name VARCHAR(100) NOT NULL,
                     background_image_url TEXT,
-                    background_color VARCHAR(20) DEFAULT '40,40,50,255',
+                    background_color VARCHAR(20) DEFAULT '0,0,0,255',
                     overlay_opacity FLOAT DEFAULT 0.7,
                     border_color VARCHAR(20) DEFAULT '255,255,255,150',
                     winning_indicator_color VARCHAR(20) DEFAULT '255,215,0,255',
@@ -85,7 +85,7 @@ class AnimationThemeManager:
             logger.error(f"❌ Error initializing animation themes database: {e}")
 
     async def add_theme(self, guild_id: int, theme_name: str, background_image_url: str, 
-                       background_color: str = "40,40,50,255", overlay_opacity: float = 0.7,
+                       background_color: str = "0,0,0,255", overlay_opacity: float = 0.7,
                        border_color: str = "255,255,255,150", 
                        winning_indicator_color: str = "255,215,0,255") -> bool:
         """Add a new animation theme for a guild"""
@@ -121,6 +121,43 @@ class AnimationThemeManager:
 
         except Exception as e:
             logger.error(f"❌ Error adding animation theme: {e}")
+            return False
+
+    async def remove_theme(self, guild_id: int, theme_name: str) -> bool:
+        """Remove an animation theme for a guild"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+
+            # Check if theme exists
+            cursor.execute('''
+                SELECT id FROM animation_themes 
+                WHERE guild_id = %s AND theme_name = %s
+            ''', (guild_id, theme_name))
+            
+            theme = cursor.fetchone()
+            if not theme:
+                logger.warning(f"❌ Theme '{theme_name}' not found for guild {guild_id}")
+                return False
+
+            # Delete the theme
+            cursor.execute('''
+                DELETE FROM animation_themes 
+                WHERE guild_id = %s AND theme_name = %s
+            ''', (guild_id, theme_name))
+
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+            # Clear cache for this guild
+            self.clear_guild_cache(guild_id)
+
+            logger.info(f"✅ Removed animation theme '{theme_name}' for guild {guild_id}")
+            return True
+
+        except Exception as e:
+            logger.error(f"❌ Error removing animation theme: {e}")
             return False
 
 
