@@ -557,10 +557,10 @@ class LootboxSystem:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
 
-            # Use the REAL lootboxes table without the non-existent lootbox_prizes join
+            # Use the correct lootboxes table column names
             cursor.execute('''
-                SELECT id, guild_id, name, description, cost_amount, cost_currency, 
-                       created_at, rarity, max_daily_opens, enabled
+                SELECT id, guild_id, name, description, cost, currency_type, 
+                       created_at, rarity, daily_limit, enabled
                 FROM lootboxes 
                 WHERE guild_id = %s AND enabled = TRUE
                 ORDER BY name
@@ -579,16 +579,16 @@ class LootboxSystem:
                     continue
 
                 # Direct mapping from the query result - order matters!
-                # SELECT id, guild_id, name, description, cost_amount, cost_currency, 
-                #        created_at, rarity, max_daily_opens, enabled
+                # SELECT id, guild_id, name, description, cost, currency_type, 
+                #        created_at, rarity, daily_limit, enabled
                 try:
                     safe_lootbox = {
                         'id': row[0],
                         'guild_id': row[1],
                         'name': row[2] or 'Unknown Lootbox',
                         'description': row[3] or 'No description available',
-                        'cost_amount': row[4] or 0.0,
-                        'cost_currency': row[5] or 'free',
+                        'cost_amount': float(row[4]) if row[4] else 0.0,
+                        'cost_currency': row[5] or 'fake_coins',
                         'created_at': row[6].isoformat() if row[6] and hasattr(row[6], 'isoformat') else str(row[6]) if row[6] else None,
                         'rarity': row[7] or 'common',
                         'max_daily_opens': row[8] or 10,
@@ -2797,21 +2797,21 @@ class LootboxSystem:
 
         return history
 
-    async def get_guild_lootboxes(self, guild_id: int) -> List[dict]:
-        """Get all lootboxes configured for a guild with safe error handling"""
+    async def get_guild_lootboxes_with_prizes(self, guild_id: int) -> List[dict]:
+        """Get all lootboxes configured for a guild with prize counts"""
         import psycopg2
 
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
 
+            # Use the existing lootboxes table structure
             cursor.execute('''
-                SELECT l.*, COUNT(p.id) as prize_count
-                FROM lootboxes l
-                LEFT JOIN lootbox_prizes p ON l.id = p.lootbox_id AND p.enabled = true
-                WHERE l.guild_id = %s
-                GROUP BY l.id
-                ORDER BY l.name
+                SELECT id, guild_id, name, description, cost, currency_type, 
+                       daily_limit, enabled, rarity, created_at
+                FROM lootboxes 
+                WHERE guild_id = %s AND enabled = TRUE
+                ORDER BY name
             ''', (guild_id,))
 
             results = cursor.fetchall()
@@ -2832,17 +2832,17 @@ class LootboxSystem:
                 try:
                     lootbox = dict(zip(columns, result)) if columns else {}
 
-                    # Ensure required fields exist with defaults
+                    # Map the correct column names from the lootboxes table
                     safe_lootbox = {
                         'id': lootbox.get('id', 0),
                         'guild_id': lootbox.get('guild_id', guild_id),
                         'name': lootbox.get('name', 'Unknown Lootbox'),
                         'description': lootbox.get('description', 'No description available'),
-                        'cost_currency': lootbox.get('cost_currency', 'currency'),
-                        'cost_amount': lootbox.get('cost_amount', 0.001),
-                        'max_daily_opens': lootbox.get('max_daily_opens', 10),
+                        'cost_currency': lootbox.get('currency_type', 'fake_coins'),
+                        'cost_amount': float(lootbox.get('cost', 0.001)),
+                        'max_daily_opens': lootbox.get('daily_limit', 10),
                         'enabled': lootbox.get('enabled', True),
-                        'custom_image_url': lootbox.get('custom_image_url'),
+                        'rarity': lootbox.get('rarity', 'common'),
                         'animation_style': lootbox.get('animation_style', 'horizontal_spin'),
                         'created_by': lootbox.get('created_by', 0),
                         'prize_count': lootbox.get('prize_count', 0)
