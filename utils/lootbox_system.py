@@ -561,12 +561,12 @@ class LootboxSystem:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
 
-            # Use the correct lootboxes table column names
+            # Use the correct lootboxes table column names including role restrictions
             cursor.execute('''
                 SELECT id, guild_id, name, description, cost, currency_type, 
-                       created_at, rarity, daily_limit, enabled
+                       created_at, rarity, daily_limit, enabled, required_role_ids, is_active
                 FROM lootboxes 
-                WHERE guild_id = %s AND enabled = TRUE
+                WHERE guild_id = %s AND (enabled = TRUE OR is_active = TRUE)
                 ORDER BY name
             ''', (guild_id,))
 
@@ -584,7 +584,7 @@ class LootboxSystem:
 
                 # Direct mapping from the query result - order matters!
                 # SELECT id, guild_id, name, description, cost, currency_type, 
-                #        created_at, rarity, daily_limit, enabled
+                #        created_at, rarity, daily_limit, enabled, required_role_ids, is_active
                 try:
                     safe_lootbox = {
                         'id': row[0],
@@ -597,6 +597,8 @@ class LootboxSystem:
                         'rarity': row[7] or 'common',
                         'max_daily_opens': row[8] or 10,
                         'enabled': row[9] if row[9] is not None else True,
+                        'required_role_ids': row[10] or '',  # Role restrictions
+                        'is_active': row[11] if row[11] is not None else True,
                         'custom_image_url': None,  # Not in current schema
                         'animation_style': 'horizontal_spin',  # Default value
                         'created_by': 0,  # Not in current schema
