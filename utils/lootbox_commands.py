@@ -43,7 +43,7 @@ class LootboxCommands:
             elif lootbox_name == 'CARTEL Initiates Case':
                 required_role_names = "CARTEL Initiates"
             elif lootbox_name == 'CARTEL Staff Team Case':
-                required_role_names = "CARTEL Staff Team"
+                required_role_names = "CARTEL Staff Team (Owner, Admin, or Moderator)"
             else:
                 required_role_names = "required roles"
                 
@@ -437,8 +437,6 @@ class LootboxCommands:
                 accessible_lootboxes.append(lootbox)
             else:
                 # Add to restricted list with role requirements
-                required_roles = await self.get_required_roles_for_lootbox(lootbox)
-                lootbox['required_roles_display'] = required_roles
                 restricted_lootboxes.append(lootbox)
 
         # Check if user has access to any lootboxes
@@ -458,7 +456,7 @@ class LootboxCommands:
                 # Show what roles are needed for each restricted lootbox
                 restrictions_text = []
                 for restricted in restricted_lootboxes[:5]:  # Show max 5 to avoid embed limit
-                    role_requirements = restricted.get('required_roles_display', 'Unknown roles required')
+                    role_requirements = await self.get_required_roles_for_lootbox(restricted)
                     restrictions_text.append(f"**{restricted['name']}**: {role_requirements}")
                 
                 if restrictions_text:
@@ -548,7 +546,7 @@ class LootboxCommands:
             # Show role requirements for restricted lootboxes
             restrictions_text = []
             for restricted in restricted_lootboxes[:3]:  # Show max 3 to avoid embed limit
-                role_requirements = restricted.get('required_roles_display', 'Unknown roles required')
+                role_requirements = await self.get_required_roles_for_lootbox(restricted)
                 restrictions_text.append(f"• **{restricted['name']}**: {role_requirements}")
             
             if restrictions_text:

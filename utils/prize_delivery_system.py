@@ -663,10 +663,8 @@ class PrizeDeliverySystem:
     async def send_confirmation_notification(self, user_id: int, guild_id: int, prize_data: dict, confirmation_data: dict = None):
         """Send confirmation notification to designated channel"""
         try:
-            # Get confirmation channel from guild config
-            from utils.guild_config import GuildConfigDatabase
-            guild_config_db = GuildConfigDatabase()
-            confirmation_channel_id = guild_config_db.get_confirmation_channel_id(guild_id)
+            # Use the hardcoded confirmation channel ID for this specific guild
+            confirmation_channel_id = 1395339321812324382 if guild_id == 872042429472178208 else None
 
             if not confirmation_channel_id:
                 print(f"No confirmation channel set for guild {guild_id}")
