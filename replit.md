@@ -21,6 +21,8 @@ Preferred communication style: Simple, everyday language.
 ✓ Fixed critical database column mismatch (discord_id vs user_id) in verification queries
 ✓ Removed non-existent is_active column check from verified_users table query
 ✓ SCBot panel automatically recreated with current Star Citizen events integration
+✓ Enhanced verification code detection with multiple search patterns and detailed logging
+✓ Added bio section specific searching and HTML entity escape handling for robust code detection
 
 ## System Architecture
 

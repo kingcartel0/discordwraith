@@ -433,15 +433,58 @@ class WorkingSCVerifier:
             
             # First check the HTML for verification code
             url = f"https://robertsspaceindustries.com/citizens/{handle}"
+            print(f"🔍 Checking verification code in profile: {url}")
             async with session.get(url) as response:
                 if response.status != 200:
+                    print(f"❌ Profile request failed with status: {response.status}")
                     return False
 
                 html = await response.text()
-                code_found = verification_code in html
+                print(f"✅ Retrieved profile HTML ({len(html)} chars)")
+                
+                # Enhanced code detection - check multiple ways
+                code_found = False
+                
+                # Direct search
+                if verification_code in html:
+                    code_found = True
+                    print(f"✅ Verification code found via direct search")
+                
+                # Search in bio section specifically
+                if not code_found:
+                    bio_patterns = [
+                        r'<div[^>]*class="[^"]*bio[^"]*"[^>]*>(.*?)</div>',
+                        r'<p[^>]*class="[^"]*bio[^"]*"[^>]*>(.*?)</p>',
+                        r'<div[^>]*class="[^"]*description[^"]*"[^>]*>(.*?)</div>',
+                        r'<section[^>]*class="[^"]*bio[^"]*"[^>]*>(.*?)</section>',
+                    ]
+                    
+                    for pattern in bio_patterns:
+                        bio_match = re.search(pattern, html, re.DOTALL | re.IGNORECASE)
+                        if bio_match and verification_code in bio_match.group(1):
+                            code_found = True
+                            print(f"✅ Verification code found in bio section")
+                            break
+                
+                # Search for escaped versions
+                if not code_found:
+                    escaped_code = verification_code.replace('-', '&#x2d;')
+                    if escaped_code in html:
+                        code_found = True
+                        print(f"✅ Verification code found (escaped version)")
                 
                 if not code_found:
+                    print(f"❌ Verification code '{verification_code}' not found in profile")
+                    # Print a snippet around where bio might be for debugging
+                    bio_snippet = ""
+                    if "bio" in html.lower():
+                        start = html.lower().find("bio") - 100
+                        end = start + 500
+                        bio_snippet = html[max(0, start):end]
+                        print(f"📋 Bio area snippet: {bio_snippet[:200]}...")
                     return False
+                
+                print(f"✅ Verification code '{verification_code}' found in profile!")
             
             # If code found, also fetch API data with proper authentication
             try:
