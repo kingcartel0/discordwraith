@@ -708,29 +708,42 @@ class VerificationDatabase:
             conn = psycopg2.connect(self.db_url)
             cursor = conn.cursor()
             
+            logger.info(f"🔍 Checking verification for user_id={user_id}, guild_id={guild_id}")
+            
             # Check the verified_users table which contains the actual verified users
             if guild_id:
-                cursor.execute("""
-                    SELECT user_id
+                query = """
+                    SELECT user_id, sc_handle
                     FROM verified_users 
                     WHERE user_id = %s AND guild_id = %s
-                """, (user_id, guild_id))
+                """
+                params = (user_id, guild_id)
+                logger.info(f"🔍 Query with guild: {query} | Params: {params}")
+                cursor.execute(query, params)
             else:
-                cursor.execute("""
-                    SELECT user_id
+                query = """
+                    SELECT user_id, sc_handle
                     FROM verified_users 
                     WHERE user_id = %s
-                """, (user_id,))
+                """
+                params = (user_id,)
+                logger.info(f"🔍 Query without guild: {query} | Params: {params}")
+                cursor.execute(query, params)
 
             result = cursor.fetchone()
+            logger.info(f"🔍 Database result: {result}")
             
             cursor.close()
             conn.close()
             
-            return result is not None
+            is_verified = result is not None
+            logger.info(f"🔍 Final verification result: {is_verified}")
+            return is_verified
 
         except Exception as e:
-            logger.error(f"Error checking if user is verified: {e}")
+            logger.error(f"❌ Error checking if user is verified: {e}")
+            import traceback
+            traceback.print_exc()
             return False
 
     def get_verification(self, user_id: int) -> Optional[Dict[str, Any]]:

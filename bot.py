@@ -647,41 +647,36 @@ class SCBotVerificationView(EnhancedView):
     @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="<:0connect:1403284436996460614>", custom_id="scbot_connect")
     async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"🔗 SCBot Connect button clicked by {interaction.user} ({interaction.user.id})")
+        
         try:
-            # Check interaction validity first
-            if interaction.response.is_done():
-                print("❌ Interaction already responded to")
-                return
-                
-            # Check if user is already verified
+            # Check if user is already verified FIRST before any interaction response
+            print(f"🔍 Checking verification status for user {interaction.user.id} in guild {interaction.guild.id}")
             verification_db = VerificationDatabase()
             is_verified = verification_db.is_user_verified(interaction.user.id, interaction.guild.id)
+            print(f"🔍 Verification check result: {is_verified}")
             
             if is_verified:
-                print(f"ℹ️ User {interaction.user} is already verified")
+                print(f"✅ User {interaction.user} is already verified - showing error message")
                 embed = discord.Embed(
-                    description="✅ You are already verified with Star Citizen!",
-                    color=0x00ff00
+                    description="❌ **Error:** You are already verified with Star Citizen.\n\nIf you need to update your verification or have issues, please contact an administrator.",
+                    color=0xff0000
                 )
                 await interaction.response.send_message(embed=embed, ephemeral=True)
                 return
-                
+            
+            print(f"🆕 User {interaction.user} is not verified - opening modal")
             await interaction.response.send_modal(SCBotModal())
+            
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
                 print(f"❌ Interaction expired: {e}")
                 return
-            print(f"❌ Error sending modal: {e}")
-            try:
-                if not interaction.response.is_done():
-                    await interaction.response.send_message("Error opening verification form. Please try again.", ephemeral=True)
-            except:
-                pass
+            print(f"❌ Discord error: {e}")
         except Exception as e:
-            print(f"❌ Error sending modal: {e}")
+            print(f"❌ Error in connect button: {e}")
             try:
                 if not interaction.response.is_done():
-                    await interaction.response.send_message("Error opening verification form. Please try again.", ephemeral=True)
+                    await interaction.response.send_message("❌ Error processing request. Please try again.", ephemeral=True)
             except:
                 pass
 
