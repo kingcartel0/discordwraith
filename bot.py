@@ -3607,9 +3607,8 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
 
         # Query verified users
         cursor.execute("""
-            SELECT user_id, sc_handle, organization, verified_at 
+            SELECT user_id, sc_handle, verified_at 
             FROM verified_users 
- 
             ORDER BY verified_at DESC 
             LIMIT %s
         """, (limit,))
@@ -3633,7 +3632,7 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
             color=0x5865F2
         )
 
-        for user_id, sc_handle, organization, verified_at in users:
+        for user_id, sc_handle, verified_at in users:
             try:
                 user = bot.get_user(user_id)
                 username = user.display_name if user else f"Unknown User ({user_id})"
@@ -3641,11 +3640,10 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
                 username = f"Unknown User ({user_id})"
 
             verified_date = verified_at.strftime("%m/%d/%Y") if verified_at else "Unknown"
-            org_text = f" • {organization}" if organization else ""
 
             embed.add_field(
                 name=f"@{sc_handle}",
-                value=f"**Discord:** {username}\n**ID:** {user_id}\n**Verified:** {verified_date}{org_text}",
+                value=f"**Discord:** {username}\n**ID:** {user_id}\n**Verified:** {verified_date}",
                 inline=True
             )
 
@@ -3676,14 +3674,14 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
         if rsi_handle:
             # Search by RSI handle
             cursor.execute("""
-                SELECT user_id, sc_handle, organization, verified_at 
+                SELECT user_id, sc_handle, verified_at 
                 FROM verified_users 
                 WHERE sc_handle ILIKE %s
             """, (f"%{rsi_handle}%",))
         else:
             # Search by Discord user
             cursor.execute("""
-                SELECT user_id, sc_handle, organization, verified_at 
+                SELECT user_id, sc_handle, verified_at 
                 FROM verified_users 
                 WHERE user_id = %s
             """, (discord_user.id,))
@@ -3702,7 +3700,7 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
 
-        user_id, sc_handle, organization, verified_at = result
+        user_id, sc_handle, verified_at = result
 
         try:
             user = bot.get_user(user_id)
@@ -3730,8 +3728,8 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
         )
 
         embed.add_field(
-            name="Organization",
-            value=organization if organization else "None",
+            name="Status",
+            value="Verified",
             inline=True
         )
 
