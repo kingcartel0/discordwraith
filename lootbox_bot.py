@@ -90,6 +90,10 @@ class IsolatedLootboxBot(commands.Bot):
                     await interaction.followup.send("❌ Lootbox system not initialized", ephemeral=True)
             except Exception as e:
                 logger.error(f"❌ Lootbox command error: {e}")
+                print(f"❌ Lootbox command error: {e}")
+                print(f"❌ Full error details: {repr(e)}")
+                import traceback
+                print(f"❌ Error traceback: {traceback.format_exc()}")
                 try:
                     if not interaction.response.is_done():
                         await interaction.response.send_message(f"❌ Error: {str(e)}", ephemeral=True)

@@ -129,6 +129,7 @@ class LootboxCommands:
 
     async def handle_lootbox_open(self, interaction: discord.Interaction, lootbox_name: Optional[str], amount: int = 1):
         """Handle opening a lootbox"""
+        print(f"DEBUG: handle_lootbox_open called with lootbox_name='{lootbox_name}', guild_id={interaction.guild_id}")
         try:
             # Check if we're in a guild
             if interaction.guild_id is None:
