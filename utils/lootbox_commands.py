@@ -183,7 +183,7 @@ class LootboxCommands:
                     )
 
                 embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
-                await interaction.followup.send(embed=embed, ephemeral=True)
+                await interaction.edit_original_response(content=None, embed=embed)
                 return
 
             # Find the specific lootbox (case-insensitive)
@@ -194,10 +194,8 @@ class LootboxCommands:
                 return
 
             if not lootbox_config:
-                await interaction.followup.send(
-                    f"❌ Lootbox '{lootbox_name}' not found!\n"
-                    "Use `/lootbox list` to see available lootboxes.",
-                    ephemeral=True
+                await interaction.edit_original_response(
+                    content=f"❌ Lootbox '{lootbox_name}' not found!\nUse `/lootbox list` to see available lootboxes."
                 )
                 return
 
@@ -305,11 +303,14 @@ class LootboxCommands:
                     # Skip thumbnail if fallback fails
                     pass
 
-            # Send the lootbox interface
-            await interaction.followup.send(embed=embed, view=view, ephemeral=False)
+            # Send the lootbox interface - use edit_original_response instead of followup
+            await interaction.edit_original_response(content=None, embed=embed, view=view)
 
         except Exception as e:
-            await interaction.followup.send(f"❌ Error opening lootbox: {str(e)}", ephemeral=True)
+            try:
+                await interaction.edit_original_response(content=f"❌ Error opening lootbox: {str(e)}")
+            except:
+                pass
 
     async def handle_manage_lootboxes(self, interaction: discord.Interaction):
         """Handle lootbox management (bot managers only)"""

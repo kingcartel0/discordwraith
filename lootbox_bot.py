@@ -78,28 +78,107 @@ class IsolatedLootboxBot(commands.Bot):
             app_commands.Choice(name="📋 List All Lootboxes", value="list")
         ])
         async def lootbox_command(interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
-            """Handle lootbox operations"""
+            """Handle lootbox operations with immediate response"""
             try:
-                # IMMEDIATE response within 3 seconds - critical for Discord API
-                try:
-                    await interaction.response.defer(ephemeral=False)
-                    print(f"DEBUG: Interaction deferred successfully for user {interaction.user.id}")
-                except discord.InteractionResponded:
-                    print(f"DEBUG: Interaction already responded for user {interaction.user.id}")
-                    pass
-                except Exception as defer_error:
-                    print(f"DEBUG: Failed to defer interaction: {defer_error}")
-                    # Try to send immediate response instead
-                    try:
-                        await interaction.response.send_message("⏳ Processing lootbox request...", ephemeral=True)
-                    except:
-                        pass
+                # NO DEFER - Direct immediate response with data
+                if not self.lootbox_system:
+                    await interaction.response.send_message("❌ Lootbox system not initialized", ephemeral=True)
                     return
                 
+                # For opening specific lootboxes - get data immediately
+                if action == "open" and lootbox_name:
+                    # Get lootbox config instantly
+                    config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name.strip())
+                    
+                    if not config:
+                        await interaction.response.send_message(
+                            f"❌ Lootbox '{lootbox_name}' not found!\n**Available**: CARTEL Initiates Case, CARTEL Noble/Patron Case, CARTEL Staff Team Case",
+                            ephemeral=True
+                        )
+                        return
+                    
+                    # Get prize data instantly
+                    prizes = await self.lootbox_system.get_lootbox_prizes(config['id'])
+                    prize_count = len(prizes) if prizes else 0
+                    
+                    # Create embed with actual data
+                    embed = discord.Embed(
+                        title=f"{config['name']}",
+                        description=config['description'] or "A mysterious lootbox awaits!",
+                        color=0xFFD700
+                    )
+                    
+                    # Cost field
+                    cost_amount = float(config['cost_amount'])
+                    cost_currency = str(config['cost_currency']).upper()
+                    embed.add_field(name="💰 Cost", value=f"{cost_amount:.8f} {cost_currency}", inline=True)
+                    
+                    # Prize count field - show actual number
+                    embed.add_field(name="🎁 Prizes", value=f"**{prize_count}** different prizes", inline=True)
+                    
+                    # Daily limit field  
+                    try:
+                        opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+                            interaction.user.id, interaction.guild_id, config['id']
+                        )
+                        remaining = max_opens - opens_today
+                        status = f"**{remaining}** remaining" if remaining > 0 else "❌ Daily limit reached"
+                        embed.add_field(name="📅 Today", value=status, inline=True)
+                    except:
+                        embed.add_field(name="📅 Today", value="Unknown", inline=True)
+                    
+                    # Show ALL rarities with their drop rates, regardless of current prizes
+                    rarity_counts = {}
+                    if prizes:
+                        for prize in prizes:
+                            rarity_counts[prize['rarity']] = rarity_counts.get(prize['rarity'], 0) + 1
+                    
+                    rarity_text = []
+                    # Show all rarities in order from common to mythic
+                    for rarity in ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']:
+                        if rarity in self.lootbox_system.rarities:
+                            rarity_info = self.lootbox_system.rarities[rarity]
+                            emoji = rarity_info.get('emoji', '⭐')
+                            count = rarity_counts.get(rarity, 0)
+                            chance = rarity_info['chance']
+                            status = f"{count} prizes" if count > 0 else "No prizes"
+                            rarity_text.append(f"{emoji} **{rarity_info['name']}**: {status} ({chance}%)")
+                    
+                    if rarity_text:
+                        embed.add_field(name="🎯 Drop Rates & Prize Distribution", value="\n".join(rarity_text), inline=False)
+                    
+                    # Import and create view
+                    from utils.lootbox_views import LootboxOpenView
+                    view = LootboxOpenView(self.lootbox_system, config, interaction.user)
+                    
+                    # Send immediately with all data
+                    await interaction.response.send_message(embed=embed, view=view, ephemeral=False)
+                    return
+                
+                # For other actions, use simplified handling
+                if action == "list":
+                    lootboxes = await self.lootbox_system.get_all_lootboxes(interaction.guild_id)
+                    if not lootboxes:
+                        await interaction.response.send_message("❌ No lootboxes found in this server!", ephemeral=True)
+                        return
+                    
+                    embed = discord.Embed(title="Available Lootboxes", color=0xFFD700)
+                    for lootbox in lootboxes:
+                        prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                        prize_count = len(prizes) if prizes else 0
+                        embed.add_field(
+                            name=lootbox['name'],
+                            value=f"Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\nPrizes: **{prize_count}**",
+                            inline=True
+                        )
+                    
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+                    return
+                
+                # For all other actions, fall back to commands
+                await interaction.response.send_message("⏳ Loading...", ephemeral=True)
                 if self.lootbox_commands:
                     await self.lootbox_commands.lootbox(interaction, action, lootbox_name)
-                else:
-                    await interaction.followup.send("❌ Lootbox system not initialized", ephemeral=True)
             except Exception as e:
                 logger.error(f"❌ Lootbox command error: {e}")
                 print(f"❌ Lootbox command error: {e}")
