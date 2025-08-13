@@ -218,8 +218,21 @@ class PriceRefreshWorkflow:
         # Check for actual symbol patterns like "eth $" or "btc $" in template
         import re
         for symbol in self.crypto_ids.keys():
-            # Look for pattern like "eth $123" or "btc $456"
-            pattern = rf'\b{re.escape(symbol)}\s*\$[\d,.]+'
+            # Look for pattern like "eth $123" or "btc $456", including Unicode variants
+            # Create pattern that matches both regular and Unicode characters
+            symbol_pattern = ""
+            for char in symbol:
+                # Create character class that includes Unicode variations
+                if char == 'b':
+                    symbol_pattern += r'[b𝗯𝘁𝗰𝔟𝖇𝕓𝑏ᵇ]?'
+                elif char == 't':
+                    symbol_pattern += r'[t𝘁𝗍𝘵𝔱𝖙𝔗𝖙𝕥ᵗ]?'
+                elif char == 'c':
+                    symbol_pattern += r'[c𝗰𝘤𝔠𝖈𝕔ᶜ]?'
+                else:
+                    symbol_pattern += f'[{char}{char.upper()}]?'
+            
+            pattern = rf'{symbol_pattern}\s*\$[\d,.]+'
             if re.search(pattern, template, re.IGNORECASE):
                 symbols.append(symbol)
                 logger.info(f"🔍 Found price pattern symbol: {symbol}")
