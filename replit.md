@@ -111,3 +111,11 @@ Role-restricted lootbox mechanics with 58 meaningful Discord/Gaming prizes acros
 -   BeautifulSoup
 -   PIL (Pillow)
 -   trafilatura
+
+## Recent Enhancements (August 2025)
+
+### Lootbox System WINNER Banner Fixes
+- **Banner Positioning Fix**: Resolved banner misalignment by centering directly over winning card using `card_center` instead of `winning_card_x`
+- **Dramatically Enhanced Visibility**: Increased banner size to 280x80px (from 200x50px) and font size to 48px (from 32px)
+- **Improved Display Timing**: Banner now appears at progress >= 0.60 (earlier than 0.75) for better visibility
+- **DM Prize Delivery**: Added automatic direct message system that sends detailed prize information after winner display

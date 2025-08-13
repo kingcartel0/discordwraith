@@ -1221,22 +1221,23 @@ class LootboxSystem:
                 if should_show_banner:
                     print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress}")
                     
-                    # BANNER CENTERED OVER WINNING CARD
-                    banner_height = 50
-                    banner_width = 200
+                    # BANNER CENTERED OVER WINNING CARD - MUCH LARGER AND PROPERLY ALIGNED
+                    banner_height = 80  # Increased from 50 to 80
+                    banner_width = 280  # Increased from 200 to 280
                     
-                    # Position banner centered above the winning card, but ensure it stays visible
-                    # If winning card is off-screen, center banner in the frame
-                    if winning_card_x < 0 or winning_card_x > self.total_width - self.item_width:
-                        # Winning card is off-screen, center banner in frame
-                        banner_x = (self.total_width - banner_width) // 2
-                    else:
-                        # Winning card is visible, center banner over it
-                        banner_x = winning_card_x + (self.item_width - banner_width) // 2
-                        # But ensure banner doesn't go off-screen
-                        banner_x = max(10, min(banner_x, self.total_width - banner_width - 10))
+                    # Position banner directly over the center of the winning card
+                    # Use the card center position for perfect alignment
+                    banner_x = card_center - (banner_width // 2)
+                    
+                    # Ensure banner doesn't go off-screen but prioritize centering over winning card
+                    if banner_x < 10:
+                        banner_x = 10
+                    elif banner_x + banner_width > self.total_width - 10:
+                        banner_x = self.total_width - banner_width - 10
                     
                     banner_y = 10  # Fixed position near top of frame
+                    
+                    print(f"DEBUG: BANNER POSITIONING - card_center={card_center}, banner_x={banner_x}, banner_width={banner_width}, total_width={self.total_width}")
                     
                     # Gold banner background
                     banner_fill = (255, 215, 0)  # Always gold
@@ -1247,19 +1248,26 @@ class LootboxSystem:
                         (banner_x + banner_width, banner_y + banner_height)
                     ], radius=10, fill=banner_fill, outline=(255, 255, 255), width=3)
 
-                    # Draw banner text - LARGER SIZE AND NO SHADOW
+                    # Draw banner text - MUCH LARGER SIZE AND BOLD
                     try:
-                        banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 32)
+                        banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 48)  # Increased from 32 to 48
                     except:
-                        banner_font = ImageFont.load_default()
+                        try:
+                            # Try a different bold font if available
+                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 48)
+                        except:
+                            banner_font = ImageFont.load_default()
 
                     banner_text = "WINNER!"
                     text_bbox = draw.textbbox((0, 0), banner_text, font=banner_font)
                     text_width = text_bbox[2] - text_bbox[0]
+                    text_height = text_bbox[3] - text_bbox[1]
+                    
+                    # Center text perfectly in banner
                     text_x = banner_x + (banner_width - text_width) // 2
-                    text_y = banner_y + 8
+                    text_y = banner_y + (banner_height - text_height) // 2
 
-                    # Draw text without shadow - just clean white text
+                    # Draw text without shadow - just clean white text, larger and bolder
                     draw.text((text_x, text_y), banner_text, fill=(255, 255, 255, 255), font=banner_font)
 
                 else:
