@@ -708,18 +708,26 @@ class VerificationDatabase:
             conn = psycopg2.connect(self.db_url)
             cursor = conn.cursor()
             
-            cursor.execute("""
-                SELECT verified
-                FROM sc_verifications 
-                WHERE user_id = %s AND verified = TRUE
-            """, (user_id,))
+            # Check the verified_users table which contains the actual verified users
+            if guild_id:
+                cursor.execute("""
+                    SELECT user_id
+                    FROM verified_users 
+                    WHERE user_id = %s AND guild_id = %s
+                """, (user_id, guild_id))
+            else:
+                cursor.execute("""
+                    SELECT user_id
+                    FROM verified_users 
+                    WHERE user_id = %s
+                """, (user_id,))
 
             result = cursor.fetchone()
             
             cursor.close()
             conn.close()
             
-            return result is not None and result[0] is True
+            return result is not None
 
         except Exception as e:
             logger.error(f"Error checking if user is verified: {e}")
