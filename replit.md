@@ -115,7 +115,8 @@ Role-restricted lootbox mechanics with 58 meaningful Discord/Gaming prizes acros
 ## Recent Enhancements (August 2025)
 
 ### Lootbox System WINNER Banner Fixes
-- **Banner Positioning Fix**: Resolved banner misalignment by centering directly over winning card using `card_center` instead of `winning_card_x`
-- **Dramatically Enhanced Visibility**: Increased banner size to 280x80px (from 200x50px) and font size to 48px (from 32px)
-- **Improved Display Timing**: Banner now appears at progress >= 0.60 (earlier than 0.75) for better visibility
+- **Banner Style Redesign**: Changed to sleek black background with pink outline and pink text for better visual harmony
+- **Size Optimization**: Adjusted banner to 160x40px with 24px font for balanced visibility without overwhelming the interface
+- **Positioning**: Uses `winning_card_x` alignment as preferred by user for consistent placement
+- **Improved Display Timing**: Banner appears at progress >= 0.60 for better visibility during animations
 - **DM Prize Delivery**: Added automatic direct message system that sends detailed prize information after winner display
