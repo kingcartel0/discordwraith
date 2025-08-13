@@ -244,7 +244,7 @@ class LootboxCommands:
                 inline=True
             )
 
-            # Add rarity breakdown
+            # Add rarity breakdown with proper odds display
             rarity_counts = {}
             for prize in prizes:
                 rarity_counts[prize['rarity']] = rarity_counts.get(prize['rarity'], 0) + 1
@@ -254,10 +254,11 @@ class LootboxCommands:
                 for rarity in ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']:
                     if rarity in rarity_counts:
                         rarity_info = self.lootbox_system.rarities[rarity]
-                        rarity_text.append(f"{rarity_info['name']}: {rarity_counts[rarity]} ({rarity_info['chance']}%)")
+                        emoji = rarity_info.get('emoji', '⭐')
+                        rarity_text.append(f"{emoji} **{rarity_info['name']}**: {rarity_counts[rarity]} prizes ({rarity_info['chance']}% drop rate)")
 
                 embed.add_field(
-                    name="Rarity Distribution",
+                    name="🎯 Drop Rates & Prize Distribution",
                     value="\n".join(rarity_text),
                     inline=False
                 )
@@ -397,7 +398,7 @@ class LootboxCommands:
 
         # Filter lootboxes based on user's role permissions
         accessible_lootboxes = []
-        restricted_count = 0
+        restricted_lootboxes = []
         
         for lootbox in lootboxes:
             # Skip if lootbox is None or doesn't have required fields
@@ -410,7 +411,10 @@ class LootboxCommands:
             if await self.check_role_permissions_silent(interaction, lootbox['name']):
                 accessible_lootboxes.append(lootbox)
             else:
-                restricted_count += 1
+                # Add to restricted list with role requirements
+                required_roles = await self.get_required_roles_for_lootbox(lootbox)
+                lootbox['required_roles_display'] = required_roles
+                restricted_lootboxes.append(lootbox)
 
         # Check if user has access to any lootboxes
         if not accessible_lootboxes:
@@ -419,15 +423,29 @@ class LootboxCommands:
                 description="You don't have access to any lootboxes in this server.",
                 color=0xFF4444
             )
-            if restricted_count > 0:
+            if restricted_lootboxes:
                 embed.add_field(
                     name="Restricted Lootboxes",
-                    value=f"{restricted_count} lootboxes require special roles to access.",
+                    value=f"{len(restricted_lootboxes)} lootboxes require special roles to access.",
                     inline=False
                 )
+                
+                # Show what roles are needed for each restricted lootbox
+                restrictions_text = []
+                for restricted in restricted_lootboxes[:5]:  # Show max 5 to avoid embed limit
+                    role_requirements = restricted.get('required_roles_display', 'Unknown roles required')
+                    restrictions_text.append(f"**{restricted['name']}**: {role_requirements}")
+                
+                if restrictions_text:
+                    embed.add_field(
+                        name="Role Requirements",
+                        value="\n".join(restrictions_text),
+                        inline=False
+                    )
+                    
             embed.add_field(
                 name="Need Access?",
-                value="Contact server admins about role requirements for lootboxes.",
+                value="Contact server admins to get the required roles for lootbox access.",
                 inline=False
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
@@ -436,8 +454,8 @@ class LootboxCommands:
         description = f"Lootboxes you can access in {interaction.guild.name}:"
         
         # Add restricted lootboxes count to description if any
-        if restricted_count > 0:
-            description += f"\n\n🔒 {restricted_count} additional lootboxes require special roles."
+        if restricted_lootboxes:
+            description += f"\n\n🔒 {len(restricted_lootboxes)} additional lootboxes require special roles."
         
         embed = discord.Embed(
             title="Available Lootboxes",
@@ -493,6 +511,27 @@ class LootboxCommands:
                 value=f"Showing first 24 of {len(accessible_lootboxes)} available lootboxes.",
                 inline=False
             )
+
+        # Add restricted lootboxes section if any exist and user has access to some
+        if restricted_lootboxes and accessible_lootboxes:
+            embed.add_field(
+                name="🔒 Restricted Lootboxes",
+                value=f"{len(restricted_lootboxes)} lootboxes require special roles:",
+                inline=False
+            )
+            
+            # Show role requirements for restricted lootboxes
+            restrictions_text = []
+            for restricted in restricted_lootboxes[:3]:  # Show max 3 to avoid embed limit
+                role_requirements = restricted.get('required_roles_display', 'Unknown roles required')
+                restrictions_text.append(f"• **{restricted['name']}**: {role_requirements}")
+            
+            if restrictions_text:
+                embed.add_field(
+                    name="Role Requirements",
+                    value="\n".join(restrictions_text),
+                    inline=False
+                )
 
         embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
         await interaction.followup.send(embed=embed, ephemeral=True)
@@ -774,6 +813,45 @@ class LootboxCommands:
                 "❌ An error occurred while deleting the lootbox.",
                 ephemeral=True
             )
+
+    async def get_required_roles_for_lootbox(self, lootbox: dict) -> str:
+        """Get formatted string of required roles for a lootbox"""
+        try:
+            # Check database for role requirements first
+            import psycopg2
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT required_role_names, required_role_ids 
+                FROM lootbox_configs 
+                WHERE id = %s
+            ''', (lootbox['id'],))
+            
+            result = cursor.fetchone()
+            conn.close()
+            
+            if result and result[0]:
+                # Parse role names from database
+                role_names = [name.strip() for name in result[0].split(',') if name.strip()]
+                if role_names:
+                    return f"Requires: {', '.join(role_names)}"
+            
+            # Fallback to name-based role checking for existing lootboxes
+            lootbox_name = lootbox.get('name', '').lower()
+            
+            if 'initiate' in lootbox_name:
+                return "Requires: Initiates role"
+            elif 'noble' in lootbox_name or 'patron' in lootbox_name:
+                return "Requires: Noble or Patron role"
+            elif 'staff' in lootbox_name or 'admin' in lootbox_name:
+                return "Requires: Staff Team, Admin, or Moderator role"
+            else:
+                return "Requires special roles"
+                
+        except Exception as e:
+            print(f"Error getting required roles: {e}")
+            return "Role requirements unknown"
 
     async def handle_view_available(self, interaction: discord.Interaction):
         """Handle viewing available lootboxes"""

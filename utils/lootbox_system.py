@@ -565,12 +565,13 @@ class LootboxSystem:
             cursor.execute('''
                 SELECT lc.id, lc.guild_id, lc.name, lc.description, lc.cost_amount, lc.cost_currency, 
                        lc.created_at, 'common' as rarity, lc.max_daily_opens, lc.enabled, 
-                       '' as required_role_ids, TRUE as is_active, COUNT(lp.id) as prize_count
+                       COALESCE(lc.required_role_ids, '') as required_role_ids, TRUE as is_active, 
+                       COUNT(lp.id) as prize_count
                 FROM lootbox_configs lc
-                LEFT JOIN lootbox_prizes lp ON lc.id = lp.lootbox_id 
+                LEFT JOIN lootbox_prizes lp ON lc.id = lp.lootbox_id
                 WHERE lc.guild_id = %s AND lc.enabled = TRUE
                 GROUP BY lc.id, lc.guild_id, lc.name, lc.description, lc.cost_amount, lc.cost_currency, 
-                         lc.created_at, lc.max_daily_opens, lc.enabled
+                         lc.created_at, lc.max_daily_opens, lc.enabled, lc.required_role_ids
                 ORDER BY lc.name
             ''', (guild_id,))
 
@@ -630,12 +631,12 @@ class LootboxSystem:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
 
-            # Query the correct lootbox_prizes table
+            # Query the correct lootbox_prizes table (no enabled column)
             cursor.execute('''
                 SELECT id, lootbox_id, name, description, rarity, prize_type, 
-                       prize_value, custom_image_url, weight, enabled, created_at
+                       prize_value, image_url, weight, created_at
                 FROM lootbox_prizes 
-                WHERE lootbox_id = %s AND enabled = TRUE
+                WHERE lootbox_id = %s
                 ORDER BY rarity, weight DESC
             ''', (lootbox_id,))
 
@@ -671,13 +672,13 @@ class LootboxSystem:
                     'custom_image_url': result[7],
                     'artwork_path': None,
                     'weight': float(result[8]) if result[8] else 1.0,
-                    'enabled': result[9] if result[9] is not None else True,
-                    'created_at': result[10].isoformat() if result[10] and hasattr(result[10], 'isoformat') else str(result[10]) if result[10] else None
+                    'enabled': True,  # All prizes are enabled in this table structure
+                    'created_at': result[9].isoformat() if result[9] and hasattr(result[9], 'isoformat') else str(result[9]) if result[9] else None
                 }
 
                 prizes.append(safe_prize)
 
-            print(f"DEBUG: Found {len(prizes)} prizes for lootbox {lootbox_id} in guild {guild_id}")
+            print(f"DEBUG: Found {len(prizes)} prizes for lootbox {lootbox_id}")
             return prizes
 
         except Exception as e:
