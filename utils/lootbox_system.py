@@ -2417,7 +2417,15 @@ class LootboxSystem:
             }
 
         # Award prize FIRST to update balance
-        await self.award_prize(user_id, guild_id, selected_prize)
+        try:
+            print(f"DEBUG: About to award prize: {selected_prize['name']}")
+            await self.award_prize(user_id, guild_id, selected_prize)
+            print(f"DEBUG: Prize awarded successfully")
+        except Exception as award_error:
+            print(f"DEBUG: Prize awarding failed: {award_error}")
+            import traceback
+            traceback.print_exc()
+            # Continue anyway to test animation
 
         # Generate animation AFTER prize is awarded so balance is updated
         print(f"DEBUG: Starting animation generation for {len(prizes)} prizes")
