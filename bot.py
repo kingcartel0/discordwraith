@@ -2826,13 +2826,20 @@ async def force_youtube_embed(interaction: discord.Interaction):
         channel = bot.get_channel(channel_id)
         message = await channel.fetch_message(message_id)
         
-        # Clear content first
-        await message.edit(content="", embed=message.embeds[0] if message.embeds else None, view=SCBotVerificationView())
+        # Delete and recreate message to force rich embed
+        old_embed = message.embeds[0] if message.embeds else None
+        
+        # Delete the old message
+        await message.delete()
         await asyncio.sleep(1)
         
-        # Add YouTube URL back to force rich embed
+        # Send new message with YouTube URL first
         youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
-        await message.edit(content=youtube_url, embed=message.embeds[0] if message.embeds else None, view=SCBotVerificationView())
+        new_message = await channel.send(content=youtube_url)
+        await asyncio.sleep(3)  # Wait for Discord to generate rich embed
+        
+        # Edit to add embed and view
+        await new_message.edit(content=youtube_url, embed=old_embed, view=SCBotVerificationView())
         
         await interaction.followup.send("✅ Forced YouTube embed refresh!", ephemeral=True)
     except Exception as e:
