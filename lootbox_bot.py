@@ -40,12 +40,16 @@ class IsolatedLootboxBot(commands.Bot):
         )
         
         # Initialize lootbox system components
+        self.lootbox_system = None
         self.lootbox_commands = None
         self.animation_theme_commands = None
         
     async def setup_hook(self):
         """Initialize bot components after login"""
         try:
+            # Initialize lootbox system first
+            self.lootbox_system = LootboxSystem(self)
+            
             # Initialize lootbox commands
             self.lootbox_commands = LootboxCommands(self)
             self.animation_theme_commands = AnimationThemeCommands(self)

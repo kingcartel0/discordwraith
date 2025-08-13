@@ -10,6 +10,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**August 13, 2025:**
+- ✅ Resolved "0 different prizes" lootbox system issue by populating prize database
+- ✅ Added 20-22 prizes to all three lootbox tiers: Initiates Case, Noble/Patron Case, Staff Team Case
+- ✅ Fixed Isolated Lootbox Bot initialization error - added missing LootboxSystem attribute
+- ✅ All 10 workflows operational: Bot authentication, city monitoring, price tracking, server rotations
+- ✅ Lootbox system fully functional with comprehensive prize pools and proper database connections
+
 **August 12, 2025:**
 - ✅ Fixed Star Citizen verification display title extraction - resolved "Profile" fallback issue
 - ✅ Improved RSI profile parsing patterns to be more specific and avoid false matches
@@ -18,7 +25,6 @@ Preferred communication style: Simple, everyday language.
 - ✅ Fixed database cursor "already closed" errors preventing role assignment during verification
 - ✅ Added comprehensive debug logging to trace badge field extraction from API vs HTML scraping
 - ✅ Updated verification role assignment to use fresh database connections
-- ✅ All 10 Discord bot workflows now running successfully with proper token authentication
 
 **August 7, 2025:**
 - ✅ Successfully deployed SCBot verification panel to constellation check channel (ID: 1383191739010908270)
