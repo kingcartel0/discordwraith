@@ -274,9 +274,9 @@ class LootboxSystem:
                 guild_id BIGINT NOT NULL,
                 name TEXT NOT NULL,
                 description TEXT,
-                cost_currency TEXT DEFAULT 'free',
-                cost_amount DECIMAL(15,8) DEFAULT 0.0,
-                max_daily_opens INTEGER DEFAULT 10,
+                currency_type TEXT DEFAULT 'fake_coins',
+                cost DECIMAL(15,8) DEFAULT 0.0,
+                daily_limit INTEGER DEFAULT 10,
                 enabled BOOLEAN DEFAULT TRUE,
                 custom_image_url TEXT,
                 animation_style TEXT DEFAULT 'horizontal_spin',
@@ -380,7 +380,7 @@ class LootboxSystem:
         try:
             cursor.execute('''
                 INSERT INTO lootbox_configs 
-                (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, 
+                (guild_id, name, description, currency_type, cost, daily_limit, 
                  custom_image_url, created_by)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
             ''', (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, 
@@ -525,8 +525,8 @@ class LootboxSystem:
         
         # Use the REAL lootboxes table, not lootbox_configs
         cursor.execute('''
-            SELECT id, guild_id, name, description, cost_amount, cost_currency, 
-                   max_daily_opens, enabled, rarity, created_at
+            SELECT id, guild_id, name, description, cost, currency_type, 
+                   daily_limit, enabled, rarity, created_at
             FROM lootboxes 
             WHERE guild_id = %s AND LOWER(TRIM(name)) = LOWER(%s) AND enabled = TRUE
         ''', (guild_id, name))
@@ -540,8 +540,8 @@ class LootboxSystem:
                 'guild_id': result[1], 
                 'name': result[2],
                 'description': result[3],
-                'cost_amount': result[4] or 0.0,
-                'cost_currency': result[5] or 'free',
+                'cost_amount': float(result[4]) if result[4] else 0.0,
+                'cost_currency': result[5] or 'fake_coins',
                 'max_daily_opens': result[6] or 10,
                 'enabled': result[7],
                 'rarity': result[8] or 'common',
@@ -696,7 +696,7 @@ class LootboxSystem:
             cursor = conn.cursor()
 
             # Get max opens from lootbox config
-            cursor.execute('SELECT max_daily_opens FROM lootboxes WHERE id = %s', (lootbox_id,))
+            cursor.execute('SELECT daily_limit FROM lootboxes WHERE id = %s', (lootbox_id,))
             result = cursor.fetchone()
             if not result or result[0] is None:
                 print(f"DEBUG: No lootbox config found for ID {lootbox_id}")

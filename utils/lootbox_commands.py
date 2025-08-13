@@ -781,7 +781,8 @@ class LootboxCommands:
                 color=0x4ecdc4
             )
 
-            for lootbox in lootboxes:
+            # Limit to 20 lootboxes to prevent Discord field limit error
+            for lootbox in lootboxes[:20]:
                 # Skip if lootbox is None or doesn't have required fields
                 if not lootbox or not isinstance(lootbox, dict):
                     continue
@@ -817,7 +818,7 @@ class LootboxCommands:
                     value=f"**Cost:** {cost_display} {currency_str}\n"
                           f"**Description:** {description[:50]}{'...' if len(description) > 50 else ''}\n"
                           f"**Today:** {status}",
-                    inline=False
+                    inline=True
                 )
 
             embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
