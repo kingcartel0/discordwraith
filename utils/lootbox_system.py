@@ -625,66 +625,70 @@ class LootboxSystem:
 
     async def get_lootbox_prizes(self, lootbox_id: int) -> List[dict]:
         """Get all prizes for a lootbox from the lootbox_prizes table"""
-        import psycopg2
-
+        print(f"DEBUG: get_lootbox_prizes called with lootbox_id={lootbox_id}")
+        
         try:
-            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-            cursor = conn.cursor()
-
-            # Query the correct lootbox_prizes table (no enabled column)
-            cursor.execute('''
-                SELECT id, lootbox_id, name, description, rarity, prize_type, 
-                       prize_value, image_url, weight, created_at
-                FROM lootbox_prizes 
-                WHERE lootbox_id = %s
-                ORDER BY rarity, weight DESC
-            ''', (lootbox_id,))
-
-            results = cursor.fetchall()
-            conn.close()
-
-            if not results:
-                return []
-
-            prizes = []
-            for result in results:
-                if not result:
-                    continue
-
-                # Map lootbox_prizes to expected prize format
-                try:
-                    prize_value_json = result[6] if result[6] else '{}'
-                    if isinstance(prize_value_json, str):
-                        prize_value = self._safe_json_loads(prize_value_json)
-                    else:
-                        prize_value = prize_value_json
-                except:
-                    prize_value = {}
-
-                safe_prize = {
-                    'id': result[0],
-                    'lootbox_id': result[1],
-                    'name': result[2] or 'Unknown Prize',
-                    'description': result[3] or 'No description',
-                    'rarity': result[4] or 'common',
-                    'prize_type': result[5] or 'currency',
-                    'prize_value': prize_value,
-                    'custom_image_url': result[7],  # image_url column
-                    'artwork_path': None,
-                    'weight': float(result[8]) if result[8] else 1.0,
-                    'enabled': True,  # All prizes are enabled in this table structure
-                    'created_at': result[9].isoformat() if result[9] and hasattr(result[9], 'isoformat') else str(result[9]) if result[9] else None
-                }
+            # Use the existing database connection manager
+            with self.db_manager.get_cursor(dict_cursor=False) as (cursor, conn):
+                # Query the correct lootbox_prizes table (no enabled column)
+                print(f"DEBUG: Querying prizes for lootbox_id {lootbox_id}")
+                cursor.execute('''
+                    SELECT id, lootbox_id, name, description, rarity, prize_type, 
+                           prize_value, image_url, weight, created_at
+                    FROM lootbox_prizes 
+                    WHERE lootbox_id = %s
+                    ORDER BY rarity, weight DESC
+                ''', (lootbox_id,))
                 
-                print(f"DEBUG: Processed prize {result[2]} (rarity: {result[4]}) for lootbox {result[1]}")
+                print(f"DEBUG: Query executed for lootbox_id {lootbox_id}")
 
-                prizes.append(safe_prize)
+                results = cursor.fetchall()
+                print(f"DEBUG: Raw query results for lootbox_id {lootbox_id}: {len(results) if results else 0} rows")
+                if results:
+                    print(f"DEBUG: First result: {results[0] if results else 'None'}")
 
-            print(f"DEBUG: Found {len(prizes)} prizes for lootbox {lootbox_id}")
-            return prizes
+                if not results:
+                    print(f"DEBUG: No results found for lootbox_id {lootbox_id}")
+                    return []
+
+                prizes = []
+                for result in results:
+                    if not result:
+                        continue
+
+                    # Map lootbox_prizes to expected prize format
+                    try:
+                        prize_value_json = result[6] if result[6] else '{}'
+                        if isinstance(prize_value_json, str):
+                            prize_value = self._safe_json_loads(prize_value_json)
+                        else:
+                            prize_value = prize_value_json
+                    except:
+                        prize_value = {}
+
+                    safe_prize = {
+                        'id': result[0],
+                        'lootbox_id': result[1],
+                        'name': result[2] or 'Unknown Prize',
+                        'description': result[3] or 'No description',
+                        'rarity': result[4] or 'common',
+                        'prize_type': result[5] or 'currency',
+                        'prize_value': prize_value,
+                        'custom_image_url': result[7],  # image_url column
+                        'artwork_path': None,
+                        'weight': float(result[8]) if result[8] else 1.0,
+                        'enabled': True,  # All prizes are enabled in this table structure
+                        'created_at': result[9].isoformat() if result[9] and hasattr(result[9], 'isoformat') else str(result[9]) if result[9] else None
+                    }
+                    
+                    print(f"DEBUG: Processed prize {result[2]} (rarity: {result[4]}) for lootbox {result[1]}")
+                    prizes.append(safe_prize)
+
+                print(f"DEBUG: Returning {len(prizes)} prizes for lootbox {lootbox_id}")
+                return prizes
 
         except Exception as e:
-            print(f"Error in get_lootbox_prizes: {e}")
+            print(f"ERROR in get_lootbox_prizes: {e}")
             import traceback
             traceback.print_exc()
             return []
