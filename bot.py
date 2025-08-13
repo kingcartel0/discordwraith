@@ -2925,9 +2925,44 @@ async def auto_update_scbot_panel():
             print("❌ SCBot panel channel not found")
             return
 
-        message = await channel.fetch_message(message_id)
-        if not message:
-            print("❌ SCBot panel message not found")
+        try:
+            message = await channel.fetch_message(message_id)
+        except discord.NotFound:
+            print("⚠️ Original message not found, creating new SCBot panel...")
+            # Create new message instead
+            youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
+            new_message = await channel.send(content=youtube_url)
+            await asyncio.sleep(3)  # Wait for rich embed
+            
+            # Create the embed
+            embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+            embed.add_field(
+                name="**ORG Requirements:**",
+                value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                inline=False
+            )
+            
+            # Add events
+            try:
+                current_event = await sc_events_tracker.get_current_events()
+                event_field = sc_events_tracker.format_event_field(current_event)
+                embed.add_field(
+                    name=event_field['name'],
+                    value=event_field['value'],
+                    inline=event_field['inline']
+                )
+            except:
+                embed.add_field(
+                    name="🌌 **Star Citizen Events**",
+                    value="Event information temporarily unavailable",
+                    inline=False
+                )
+            
+            embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+            view = SCBotVerificationView()
+            
+            await new_message.edit(content=youtube_url, embed=embed, view=view)
+            print("✅ Created new SCBot panel with YouTube video")
             return
 
         # Create updated SCBot-style verification embed
@@ -2963,10 +2998,16 @@ async def auto_update_scbot_panel():
         view = SCBotVerificationView()
         youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
         
-        # Force Discord to refresh by editing twice to ensure rich embed appears
-        await message.edit(content="🔄 Updating panel...", embed=embed, view=view)
-        await asyncio.sleep(2)
-        await message.edit(content=youtube_url, embed=embed, view=view)
+        # Delete and recreate message to force YouTube rich embed
+        await message.delete()
+        await asyncio.sleep(1)
+        
+        # Send new message with YouTube URL to generate rich embed
+        new_message = await channel.send(content=youtube_url)
+        await asyncio.sleep(3)  # Wait for Discord to generate rich embed
+        
+        # Edit to add the embed and view
+        await new_message.edit(content=youtube_url, embed=embed, view=view)
         print("✅ Auto-updated SCBot panel with YouTube video and events")
 
     except Exception as e:
