@@ -421,9 +421,9 @@ class StarCitizenEventsTracker:
                 'start_date': (current_time - timedelta(days=7)).isoformat(),  # Started a week ago
                 'end_date': (current_time + timedelta(days=21)).isoformat(),   # Runs for 3 more weeks
                 'youtube_url': 'https://www.youtube.com/watch?v=VppjX4to9s4',
-                'comm_link_url': 'https://robertsspaceindustries.com/comm-link/18493-ship-showdown-2025',
+                'comm_link_url': 'https://robertsspaceindustries.com/en/ship-showdown2025/community-call',
                 'source': 'Current Event',
-                'image_url': 'https://robertsspaceindustries.com/media/p8r78t4j3rn5br/source/ShipShowdown_2024_Ship-card-Background.jpg'
+                'image_url': 'https://i.imgur.com/wGHZQJ8.png'
             }
             
             logger.info(f"🎯 Creating Ship Showdown 2025 event with promotional image")
