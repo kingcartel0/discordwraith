@@ -1762,6 +1762,9 @@ async def on_ready():
         
         # Start Star Citizen events monitoring for SCBot panel updates
         asyncio.create_task(start_sc_events_monitoring())
+        
+        # Auto-update SCBot panel with YouTube video
+        asyncio.create_task(auto_update_scbot_panel())
 
         # Send latest Star Citizen updates immediately
         print("✅ Enhanced Star Citizen Updates initialized")
@@ -2871,6 +2874,64 @@ async def update_scbot_panel(interaction: discord.Interaction):
 
     except Exception as e:
         await interaction.followup.send(f"❌ Error updating panel: {str(e)}", ephemeral=True)
+
+async def auto_update_scbot_panel():
+    """Automatically update the SCBot panel with YouTube video on startup"""
+    try:
+        await asyncio.sleep(15)  # Wait for bot to be fully ready
+        
+        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1403336034288144424
+        channel_id = 1383191739010908270
+        message_id = 1403336034288144424
+
+        channel = bot.get_channel(channel_id)
+        if not channel:
+            print("❌ SCBot panel channel not found")
+            return
+
+        message = await channel.fetch_message(message_id)
+        if not message:
+            print("❌ SCBot panel message not found")
+            return
+
+        # Create updated SCBot-style verification embed
+        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+        embed.add_field(
+            name="**ORG Requirements:**",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            inline=False
+        )
+        
+        # Add Star Citizen current event information
+        try:
+            current_event = await sc_events_tracker.get_current_events()
+            event_field = sc_events_tracker.format_event_field(current_event)
+            embed.add_field(
+                name=event_field['name'],
+                value=event_field['value'],
+                inline=event_field['inline']
+            )
+        except Exception as e:
+            print(f"❌ Error adding event info to SCBot panel: {e}")
+            # Add fallback event field
+            embed.add_field(
+                name="🌌 **Star Citizen Events**",
+                value="Event information temporarily unavailable",
+                inline=False
+            )
+        
+        # Set thumbnail
+        embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+        
+        # Edit with persistent verification button and YouTube video as content
+        view = SCBotVerificationView()
+        youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
+        
+        await message.edit(content=youtube_url, embed=embed, view=view)
+        print("✅ Auto-updated SCBot panel with YouTube video and events")
+
+    except Exception as e:
+        print(f"❌ Error auto-updating SCBot panel: {e}")
 
 # LOOTBOX COMMANDS MOVED TO ISOLATED BOT - DO NOT RE-ADD
 # Use the separate lootbox bot instance for all lootbox functionality
