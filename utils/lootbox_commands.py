@@ -239,15 +239,25 @@ class LootboxCommands:
 
             # Add prize count with debug info
             print(f"DEBUG: About to call get_lootbox_prizes for ID {lootbox_config['id']} ({lootbox_config['name']})")
-            prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
-            print(f"DEBUG: get_lootbox_prizes returned {len(prizes) if prizes else 0} prizes for lootbox {lootbox_config['id']} ({lootbox_config['name']})")
-            if prizes:
-                print(f"DEBUG: First prize: {prizes[0]['name']} ({prizes[0]['rarity']})")
-            embed.add_field(
-                name="Prizes",
-                value=f"{len(prizes) if prizes else 0} different prizes",
-                inline=True
-            )
+            try:
+                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
+                print(f"DEBUG: get_lootbox_prizes returned {len(prizes) if prizes else 0} prizes for lootbox {lootbox_config['id']} ({lootbox_config['name']})")
+                if prizes:
+                    print(f"DEBUG: First prize: {prizes[0]['name']} ({prizes[0]['rarity']})")
+                    print(f"DEBUG: Prize rarities found: {[p['rarity'] for p in prizes]}")
+                embed.add_field(
+                    name="Prizes",
+                    value=f"{len(prizes) if prizes else 0} different prizes",
+                    inline=True
+                )
+            except Exception as prize_error:
+                print(f"ERROR: Failed to get prizes for lootbox {lootbox_config['id']}: {prize_error}")
+                prizes = []
+                embed.add_field(
+                    name="Prizes",
+                    value="Error loading prizes",
+                    inline=True
+                )
 
             # Add rarity breakdown with proper odds display
             if prizes and len(prizes) > 0:

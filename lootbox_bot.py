@@ -80,9 +80,21 @@ class IsolatedLootboxBot(commands.Bot):
         async def lootbox_command(interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
             """Handle lootbox operations"""
             try:
-                # Immediate response to prevent timeout
-                if not interaction.response.is_done():
+                # IMMEDIATE response within 3 seconds - critical for Discord API
+                try:
                     await interaction.response.defer(ephemeral=False)
+                    print(f"DEBUG: Interaction deferred successfully for user {interaction.user.id}")
+                except discord.InteractionResponded:
+                    print(f"DEBUG: Interaction already responded for user {interaction.user.id}")
+                    pass
+                except Exception as defer_error:
+                    print(f"DEBUG: Failed to defer interaction: {defer_error}")
+                    # Try to send immediate response instead
+                    try:
+                        await interaction.response.send_message("⏳ Processing lootbox request...", ephemeral=True)
+                    except:
+                        pass
+                    return
                 
                 if self.lootbox_commands:
                     await self.lootbox_commands.lootbox(interaction, action, lootbox_name)
