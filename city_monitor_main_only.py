@@ -954,11 +954,11 @@ async def run_main_city_monitor():
                 await log_workflow_crash("City Monitor System", e, "Startup failure")
 
         # Start the bot
-        discord_token = os.getenv('DISCORD_TOKEN')
+        discord_token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
         if discord_token:
             await bot.start(discord_token)
         else:
-            logger.error("❌ DISCORD_TOKEN not found")
+            logger.error("❌ DISCORD_TOKEN or DISCORD_BOT_TOKEN not found")
 
     except Exception as e:
         logger.error(f"Main city monitor error: {e}")
