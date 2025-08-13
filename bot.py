@@ -640,17 +640,19 @@ class GiveawayView(EnhancedView):
                 print("❌ Could not send error message - interaction invalid")
 
 # SCBot Verification System
-class SCBotVerificationView(EnhancedView):
+class SCBotVerificationView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)  # Persistent view
 
     @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="<:0connect:1403284436996460614>", custom_id="scbot_connect")
     async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"🔗 SCBot Connect button clicked by {interaction.user} ({interaction.user.id})")
+        print(f"🔗 Guild: {interaction.guild.name} ({interaction.guild.id})")
+        print(f"🔗 Channel: {interaction.channel.name} ({interaction.channel.id})")
         
         try:
             # Check if user is already verified FIRST before any interaction response
-            print(f"🔍 Checking verification status for user {interaction.user.id} in guild {interaction.guild.id}")
+            print(f"🔍 Checking verification status for user {interaction.user.id}")
             verification_db = VerificationDatabase()
             is_verified = verification_db.is_user_verified(interaction.user.id)
             print(f"🔍 Verification check result: {is_verified}")
@@ -661,18 +663,15 @@ class SCBotVerificationView(EnhancedView):
                     description="❌ **Error:** You are already verified with Star Citizen.\n\nIf you need to update your verification or have issues, please contact an administrator.",
                     color=0xff0000
                 )
-                try:
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-                except discord.InteractionResponded:
-                    await interaction.followup.send(embed=embed, ephemeral=True)
+                await interaction.response.send_message(embed=embed, ephemeral=True)
                 return
             
             print(f"🆕 User {interaction.user} is not verified - opening modal")
-            try:
-                await interaction.response.send_modal(SCBotModal())
-            except discord.InteractionResponded:
-                print("❌ Interaction already responded to, cannot send modal")
+            await interaction.response.send_modal(SCBotModal())
             
+        except discord.InteractionResponded:
+            print("❌ Interaction already responded to")
+            return
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
                 print(f"❌ Interaction expired: {e}")
@@ -698,10 +697,14 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
     )
 
     async def on_submit(self, interaction: discord.Interaction):
+        handle = self.rsi_handle.value.strip()
+        print(f"📝 SCBot Modal submitted with handle: '{handle}' by {interaction.user} ({interaction.user.id})")
+        
         # CRITICAL: Defer immediately to prevent 3-second timeout
         try:
             if not interaction.response.is_done():
                 await interaction.response.defer(ephemeral=True)
+                print(f"✅ Modal interaction deferred successfully")
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
                 print(f"❌ Modal interaction expired: {e}")
@@ -955,6 +958,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 url=profile_url,
                 color=0x2b2d31
             )
+            print(f"✅ Created profile embed with title: {formatted_display_name}")
 
             # Extract location and language info from the profile data
             location_info = "N/A"
@@ -1101,7 +1105,9 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Create Yes/No confirmation view - use local variables, not self attributes
             view = SCBotConfirmView(handle, verification_code, interaction.user.id)
 
+            print(f"✅ Sending profile confirmation with embeds and view...")
             await interaction.followup.send(embeds=[confirmation_embed, embed], view=view, ephemeral=True)
+            print(f"✅ Profile confirmation sent successfully to {interaction.user}")
 
         except Exception as e:
             print(f"❌ CRITICAL Modal submission error: {e}")
