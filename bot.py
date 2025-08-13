@@ -1745,6 +1745,85 @@ async def send_sc_updates(interaction: discord.Interaction):
         logger.error(f"❌ Error sending SC updates: {e}")
         await interaction.followup.send(f"❌ Error sending updates: {str(e)}")
 
+# Refresh display titles command (admin only)
+@bot.tree.command(name="refresh_display_titles", description="Refresh display titles for all verified users (Admin only)")
+async def refresh_display_titles(interaction: discord.Interaction):
+    """Refresh display titles for all verified users"""
+    # Check if user has administrator permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ This command requires administrator permissions.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        # Get all verified users from database
+        import psycopg2
+        database_url = os.environ.get('DATABASE_URL')
+        conn = psycopg2.connect(database_url)
+        cur = conn.cursor()
+        
+        cur.execute("SELECT user_id, rsi_handle FROM sc_verifications WHERE verified = true")
+        verified_users = cur.fetchall()
+        conn.close()
+        
+        if not verified_users:
+            await interaction.followup.send("ℹ️ No verified users found in database.")
+            return
+        
+        refreshed_count = 0
+        updated_nicknames = []
+        
+        for user_id, rsi_handle in verified_users:
+            try:
+                # Get fresh profile data
+                profile_data = await sc_verifier.get_profile_data(rsi_handle)
+                
+                if profile_data:
+                    # Extract display title
+                    display_title = (profile_data.get('display_title') or 
+                                   profile_data.get('title') or 
+                                   profile_data.get('badge'))
+                    
+                    if display_title:
+                        # Update database with new display title
+                        conn = psycopg2.connect(database_url)
+                        cur = conn.cursor()
+                        cur.execute("""
+                            UPDATE sc_verifications 
+                            SET display_title = %s 
+                            WHERE user_id = %s
+                        """, (display_title, user_id))
+                        conn.commit()
+                        conn.close()
+                        
+                        # Update Discord nickname
+                        member = interaction.guild.get_member(user_id)
+                        if member:
+                            new_nickname = f"{rsi_handle} | {display_title}"
+                            try:
+                                await member.edit(nick=new_nickname)
+                                updated_nicknames.append(f"{rsi_handle} → {display_title}")
+                            except:
+                                pass  # Skip if permission issues
+                        
+                        refreshed_count += 1
+                        
+            except Exception as e:
+                logger.error(f"Error refreshing display title for {rsi_handle}: {e}")
+                
+        result_msg = f"✅ Refreshed display titles for {refreshed_count} users"
+        if updated_nicknames:
+            result_msg += f"\n\n**Updated nicknames:**\n" + "\n".join(updated_nicknames[:10])
+            if len(updated_nicknames) > 10:
+                result_msg += f"\n... and {len(updated_nicknames) - 10} more"
+                
+        await interaction.followup.send(result_msg)
+        
+    except Exception as e:
+        logger.error(f"❌ Error refreshing display titles: {e}")
+        await interaction.followup.send(f"❌ Error refreshing display titles: {str(e)}")
+
 # Star Citizen verification command
 @bot.tree.command(name="verify", description="Verify your Star Citizen account")
 @app_commands.describe(rsi_handle="Your RSI handle (username)")
