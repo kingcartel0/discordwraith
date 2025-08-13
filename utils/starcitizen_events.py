@@ -75,11 +75,15 @@ class StarCitizenEventsTracker:
             current_time = datetime.now(timezone.utc)
             
             # Create demonstration event using real YouTube video found earlier
+            # Start yesterday, end in 2 weeks (realistic event duration)
+            start_time = current_time - timedelta(days=1)
+            end_time = current_time + timedelta(days=14)
+            
             demo_event = {
-                'name': 'Ship Showdown 2025',
+                'name': 'Ship Showdown 2024',
                 'description': 'Vote for your favorite Star Citizen ships in this annual community competition.',
-                'start_date': (current_time - timedelta(days=1)).isoformat(),
-                'end_date': (current_time + timedelta(days=14)).isoformat(),
+                'start_date': start_time.isoformat(),
+                'end_date': end_time.isoformat(),
                 'youtube_url': 'https://www.youtube.com/watch?v=VppjX4to9s4',
                 'comm_link_url': 'https://robertsspaceindustries.com/comm-link',
                 'source': 'Demonstration'
