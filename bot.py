@@ -648,10 +648,29 @@ class SCBotVerificationView(EnhancedView):
     async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"🔗 SCBot Connect button clicked by {interaction.user} ({interaction.user.id})")
         try:
+            # Check interaction validity first
+            if interaction.response.is_done():
+                print("❌ Interaction already responded to")
+                return
+                
             await interaction.response.send_modal(SCBotModal())
+        except discord.NotFound as e:
+            if "Unknown interaction" in str(e):
+                print(f"❌ Interaction expired: {e}")
+                return
+            print(f"❌ Error sending modal: {e}")
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("Error opening verification form. Please try again.", ephemeral=True)
+            except:
+                pass
         except Exception as e:
             print(f"❌ Error sending modal: {e}")
-            await interaction.response.send_message("Error opening verification form. Please try again.", ephemeral=True)
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("Error opening verification form. Please try again.", ephemeral=True)
+            except:
+                pass
 
 class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
     def __init__(self):
@@ -667,9 +686,16 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
     async def on_submit(self, interaction: discord.Interaction):
         # CRITICAL: Defer immediately to prevent 3-second timeout
         try:
-            await interaction.response.defer(ephemeral=True)
-        except discord.InteractionResponse:
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True)
+        except discord.NotFound as e:
+            if "Unknown interaction" in str(e):
+                print(f"❌ Modal interaction expired: {e}")
+                return
+            raise
+        except discord.InteractionResponded:
             # Already deferred, continue
+            print("Modal interaction already responded to, continuing...")
             pass
 
         try:
