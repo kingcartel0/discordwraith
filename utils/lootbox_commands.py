@@ -237,8 +237,11 @@ class LootboxCommands:
             )
 
             # Add prize count with debug info
+            print(f"DEBUG: About to call get_lootbox_prizes for ID {lootbox_config['id']} ({lootbox_config['name']})")
             prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
-            print(f"DEBUG: Retrieved {len(prizes) if prizes else 0} prizes for lootbox {lootbox_config['id']} ({lootbox_config['name']})")
+            print(f"DEBUG: get_lootbox_prizes returned {len(prizes) if prizes else 0} prizes for lootbox {lootbox_config['id']} ({lootbox_config['name']})")
+            if prizes:
+                print(f"DEBUG: First prize: {prizes[0]['name']} ({prizes[0]['rarity']})")
             embed.add_field(
                 name="Prizes",
                 value=f"{len(prizes) if prizes else 0} different prizes",
