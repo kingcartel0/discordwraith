@@ -52,6 +52,11 @@ Preferred communication style: Simple, everyday language.
 ✓ **ENHANCED ERROR HANDLING**: Added proper interaction state checking with is_done() to prevent response conflicts
 ✓ **IMPROVED BUTTON FLOW**: Connect button now properly opens modal and shows profile confirmation with Yes/No buttons
 ✓ **VERIFIED USERS COMMAND FIXED**: Fixed database column references from verified_at to verification_date resolving retrieval errors
+✓ **LOOTBOX "0 PRIZES" ISSUE RESOLVED**: Fixed database table mismatch causing lootboxes to show "0 different prizes"
+✓ **PARTIAL NAME MATCHING**: Added support for shortened lootbox names (e.g., "Noble/Patron Case" finds "CARTEL Noble/Patron Case")
+✓ **IMPROVED DISCORD TIMEOUTS**: Enhanced interaction handling to prevent "Unknown interaction" errors
+✓ **RARITY DISPLAY FIXED**: Added missing emoji configuration for proper rarity odds display with colored indicators
+✓ **DEBUG ENHANCEMENT**: Added comprehensive logging to track prize loading and identify issues
 
 ## System Architecture
 
