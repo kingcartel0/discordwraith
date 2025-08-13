@@ -518,7 +518,7 @@ class LootboxSystem:
             return False
 
     async def get_lootbox_config(self, guild_id: int, name: str) -> Optional[dict]:
-        """Get lootbox configuration with case-insensitive search"""
+        """Get lootbox configuration with case-insensitive search and partial name matching"""
         import psycopg2
 
         conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
@@ -527,7 +527,7 @@ class LootboxSystem:
         # Strip whitespace and ensure case-insensitive matching
         name = name.strip()
         
-        # Use the correct lootbox_configs table where prizes are linked
+        # First try exact match
         cursor.execute('''
             SELECT id, guild_id, name, description, cost_amount, cost_currency, 
                    max_daily_opens, enabled, created_at
@@ -536,6 +536,19 @@ class LootboxSystem:
         ''', (guild_id, name))
         
         result = cursor.fetchone()
+        
+        # If no exact match, try partial matching for shortened names like "Noble/Patron Case"
+        if not result:
+            cursor.execute('''
+                SELECT id, guild_id, name, description, cost_amount, cost_currency, 
+                       max_daily_opens, enabled, created_at
+                FROM lootbox_configs 
+                WHERE guild_id = %s AND enabled = TRUE 
+                AND LOWER(TRIM(name)) LIKE %s
+            ''', (guild_id, f'%{name.lower()}%'))
+            
+            result = cursor.fetchone()
+        
         conn.close()
         
         if result:
