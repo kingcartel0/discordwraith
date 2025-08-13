@@ -651,25 +651,8 @@ class SCBotVerificationView(discord.ui.View):
         print(f"🔗 Channel: {interaction.channel.name} ({interaction.channel.id})")
         
         try:
-            # Check if user is already verified FIRST before any interaction response
-            print(f"🔍 Checking verification status for user {interaction.user.id}")
-            verification_db = VerificationDatabase()
-            is_verified = verification_db.is_user_verified(interaction.user.id)
-            print(f"🔍 Verification check result: {is_verified}")
-            
-            if is_verified:
-                print(f"✅ User {interaction.user} is already verified - showing error message")
-                embed = discord.Embed(
-                    description="❌ **Error:** You are already verified with Star Citizen.\n\nIf you need to update your verification or have issues, please contact an administrator.",
-                    color=0xff0000
-                )
-                if not interaction.response.is_done():
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-                else:
-                    await interaction.followup.send(embed=embed, ephemeral=True)
-                return
-            
-            print(f"🆕 User {interaction.user} is not verified - opening modal")
+            # Always open the modal, verification check will happen after submission
+            print(f"🆕 Opening modal for user {interaction.user}")
             if not interaction.response.is_done():
                 await interaction.response.send_modal(SCBotModal())
             else:
@@ -725,28 +708,24 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             pass
 
         try:
-            # Check if user is already verified
-            import psycopg2
-            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
-            cursor = conn.cursor()
-
-            cursor.execute("""
-                SELECT sc_handle FROM verified_users 
-                WHERE user_id = %s
-            """, (interaction.user.id,))
-
-            existing_verification = cursor.fetchone()
-            cursor.close()
-            conn.close()
-
-            if existing_verification:
-                existing_handle = existing_verification[0]
-                error_embed = discord.Embed(
-                    title="❌ Already Verified",
-                    description=f"You are already verified with RSI handle: **@{existing_handle}**\n\nIf you need to change your verification, please contact an administrator.",
-                    color=0xff0000
+            # Check if user is already verified AFTER they submit the modal
+            print(f"🔍 Checking verification status for user {interaction.user.id} after modal submission")
+            verification_db = VerificationDatabase()
+            is_verified = verification_db.is_user_verified(interaction.user.id)
+            print(f"🔍 Verification check result after modal: {is_verified}")
+            
+            if is_verified:
+                print(f"✅ User {interaction.user} is already verified - showing success message")
+                # Get the handle they're verified with
+                verified_handle = verification_db.get_user_handle(interaction.user.id)
+                print(f"🔍 User is verified with handle: {verified_handle}")
+                
+                success_embed = discord.Embed(
+                    title="✅ Already Verified",
+                    description=f"You are already verified with RSI handle: **@{verified_handle}**\n\nIf you need to change your verification, please contact an administrator.",
+                    color=0x57F287
                 )
-                await interaction.followup.send(embed=error_embed, ephemeral=True)
+                await interaction.followup.send(embed=success_embed, ephemeral=True)
                 return
 
             handle = self.rsi_handle.value.strip()

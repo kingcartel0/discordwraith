@@ -763,6 +763,37 @@ class VerificationDatabase:
             traceback.print_exc()
             return False
 
+    def get_user_handle(self, user_id: int) -> Optional[str]:
+        """Get Star Citizen handle for verified user"""
+        try:
+            # Use fresh connection to avoid cursor closed errors
+            conn = psycopg2.connect(self.db_url)
+            cursor = conn.cursor()
+            
+            print(f"🔍 Getting handle for user_id={user_id}")
+            
+            # Get handle from verified_users table
+            cursor.execute("""
+                SELECT sc_handle
+                FROM verified_users 
+                WHERE user_id = %s
+            """, (user_id,))
+
+            result = cursor.fetchone()
+            print(f"🔍 Handle query result: {result}")
+            
+            cursor.close()
+            conn.close()
+            
+            if result:
+                return result[0]
+            return None
+
+        except Exception as e:
+            logger.error(f"❌ Error getting user handle: {e}")
+            print(f"❌ Error getting handle: {e}")
+            return None
+
     def get_verification(self, user_id: int) -> Optional[Dict[str, Any]]:
         """Get verification data for user"""
         try:
