@@ -2858,13 +2858,14 @@ async def update_scbot_panel(interaction: discord.Interaction):
                 inline=False
             )
         
-        # Use YouTube video as main embed content
-        embed.set_image(url="https://www.youtube.com/watch?v=VppjX4to9s4")
+        # Set thumbnail
         embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
         
-        # Edit with persistent verification button
+        # Edit with persistent verification button and YouTube video as content
         view = SCBotVerificationView()
-        await message.edit(embed=embed, view=view)
+        youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
+        
+        await message.edit(content=youtube_url, embed=embed, view=view)
 
         await interaction.followup.send("✅ SCBot verification panel updated successfully!", ephemeral=True)
 
