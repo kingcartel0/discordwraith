@@ -653,6 +653,19 @@ class SCBotVerificationView(EnhancedView):
                 print("❌ Interaction already responded to")
                 return
                 
+            # Check if user is already verified
+            verification_db = VerificationDatabase()
+            is_verified = verification_db.is_user_verified(interaction.user.id, interaction.guild.id)
+            
+            if is_verified:
+                print(f"ℹ️ User {interaction.user} is already verified")
+                embed = discord.Embed(
+                    description="✅ You are already verified with Star Citizen!",
+                    color=0x00ff00
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                return
+                
             await interaction.response.send_modal(SCBotModal())
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
