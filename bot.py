@@ -2858,15 +2858,9 @@ async def update_scbot_panel(interaction: discord.Interaction):
                 inline=False
             )
         
-        # Use video embed instead of static image
+        # Use YouTube video as main embed content
+        embed.set_image(url="https://www.youtube.com/watch?v=VppjX4to9s4")
         embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
-
-        # Add YouTube video to embed
-        embed.add_field(
-            name="🎥 **Watch Our Trailer**",
-            value="[CARTEL Official Trailer](https://www.youtube.com/watch?v=VppjX4to9s4)",
-            inline=False
-        )
         
         # Edit with persistent verification button
         view = SCBotVerificationView()
