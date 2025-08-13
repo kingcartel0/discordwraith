@@ -236,30 +236,40 @@ class LootboxCommands:
                 inline=True
             )
 
-            # Add prize count
+            # Add prize count with debug info
             prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
+            print(f"DEBUG: Retrieved {len(prizes) if prizes else 0} prizes for lootbox {lootbox_config['id']} ({lootbox_config['name']})")
             embed.add_field(
                 name="Prizes",
-                value=f"{len(prizes)} different prizes",
+                value=f"{len(prizes) if prizes else 0} different prizes",
                 inline=True
             )
 
             # Add rarity breakdown with proper odds display
-            rarity_counts = {}
-            for prize in prizes:
-                rarity_counts[prize['rarity']] = rarity_counts.get(prize['rarity'], 0) + 1
+            if prizes and len(prizes) > 0:
+                rarity_counts = {}
+                for prize in prizes:
+                    rarity_counts[prize['rarity']] = rarity_counts.get(prize['rarity'], 0) + 1
 
-            if rarity_counts:
-                rarity_text = []
-                for rarity in ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']:
-                    if rarity in rarity_counts:
-                        rarity_info = self.lootbox_system.rarities[rarity]
-                        emoji = rarity_info.get('emoji', '⭐')
-                        rarity_text.append(f"{emoji} **{rarity_info['name']}**: {rarity_counts[rarity]} prizes ({rarity_info['chance']}% drop rate)")
+                if rarity_counts:
+                    rarity_text = []
+                    for rarity in ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']:
+                        if rarity in rarity_counts:
+                            rarity_info = self.lootbox_system.rarities[rarity]
+                            emoji = rarity_info.get('emoji', '⭐')
+                            rarity_text.append(f"{emoji} **{rarity_info['name']}**: {rarity_counts[rarity]} prizes ({rarity_info['chance']}% drop rate)")
 
+                    if rarity_text:
+                        embed.add_field(
+                            name="🎯 Drop Rates & Prize Distribution",
+                            value="\n".join(rarity_text),
+                            inline=False
+                        )
+            else:
+                print(f"DEBUG: No prizes found for lootbox {lootbox_config['id']}")
                 embed.add_field(
-                    name="🎯 Drop Rates & Prize Distribution",
-                    value="\n".join(rarity_text),
+                    name="⚠️ Prize Status",
+                    value="No prizes configured for this lootbox yet.",
                     inline=False
                 )
 

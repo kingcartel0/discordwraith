@@ -669,12 +669,14 @@ class LootboxSystem:
                     'rarity': result[4] or 'common',
                     'prize_type': result[5] or 'currency',
                     'prize_value': prize_value,
-                    'custom_image_url': result[7],
+                    'custom_image_url': result[7],  # image_url column
                     'artwork_path': None,
                     'weight': float(result[8]) if result[8] else 1.0,
                     'enabled': True,  # All prizes are enabled in this table structure
                     'created_at': result[9].isoformat() if result[9] and hasattr(result[9], 'isoformat') else str(result[9]) if result[9] else None
                 }
+                
+                print(f"DEBUG: Processed prize {result[2]} (rarity: {result[4]}) for lootbox {result[1]}")
 
                 prizes.append(safe_prize)
 
