@@ -212,8 +212,9 @@ class PriceRefreshWorkflow:
         # Check for placeholders like {eth_price}
         for symbol in self.crypto_ids.keys():
             if f"{{{symbol}_price}}" in template:
-                symbols.append(symbol)
-                logger.info(f"🔍 Found placeholder symbol: {symbol}")
+                if symbol not in symbols:
+                    symbols.append(symbol)
+                    logger.info(f"🔍 Found placeholder symbol: {symbol}")
         
         # Check for actual symbol patterns like "eth $" or "btc $" in template
         import re
@@ -385,6 +386,9 @@ class PriceRefreshWorkflow:
             for symbol, price in prices.items():
                 # Format price nicely
                 formatted_price = f"${price:,.0f}" if price >= 1 else f"${price:.2f}"
+                
+                # Replace placeholder patterns
+                new_name = new_name.replace(f"{{{symbol}_price}}", formatted_price)
                 
                 # Map symbol back to full name for full name placeholders
                 symbol_to_full_name = {

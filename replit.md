@@ -12,6 +12,8 @@ Preferred communication style: Simple, everyday language.
 ✓ Fixed verification code scope errors in connect button functionality
 ✓ Confirmed lootbox system working with 3 CARTEL cases and proper role restrictions
 ✓ Fixed price refresh system Unicode symbol detection for crypto prices in server names
+✓ Replaced old server names with new crypto templates using placeholders ({btc_price}, {eth_price}, etc.)
+✓ Enhanced SCBot connect button error handling for expired interactions
 ✓ All Discord bot workflows now running successfully with proper error handling
 
 ## System Architecture
