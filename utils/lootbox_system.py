@@ -26,6 +26,10 @@ class LootboxSystem:
         self.bot = bot
         self.ai_artwork = ComprehensiveAIArtwork()
 
+        # Initialize database manager
+        from .database_connection import DatabaseManager
+        self.db_manager = DatabaseManager()
+
         # Initialize Pilmoji for emoji support (fallback available)
         if PILMOJI_AVAILABLE:
             self.pilmoji = PilmojiIntegration()
@@ -629,14 +633,14 @@ class LootboxSystem:
             
             guild_id = lootbox_result[0]
 
-            # Get all items for this guild - since lootbox_items doesn't have lootbox_id FK
+            # Get all items for this guild - using simplified query for existing schema
             cursor.execute('''
-                SELECT id, guild_id, item_name, item_type, rarity, value, description, 
+                SELECT id, item_name, item_type, rarity, value, description, 
                        image_url, drop_rate, is_active, created_at
                 FROM lootbox_items 
-                WHERE guild_id = %s AND is_active = TRUE
+                WHERE is_active = TRUE
                 ORDER BY rarity, drop_rate DESC
-            ''', (guild_id,))
+            ''')
 
             results = cursor.fetchall()
             conn.close()
@@ -649,23 +653,23 @@ class LootboxSystem:
                 if not result:
                     continue
 
-                # Map lootbox_items to expected prize format
+                # Map lootbox_items to expected prize format (adjusted for new query structure)
                 safe_prize = {
                     'id': result[0],
                     'lootbox_id': lootbox_id,  # Assign to current lootbox
-                    'name': result[2] or 'Unknown Prize',
-                    'description': result[6] or 'No description',
-                    'rarity': result[4] or 'common',
-                    'prize_type': result[3] or 'currency',  # item_type as prize_type
+                    'name': result[1] or 'Unknown Prize',    # item_name is now index 1
+                    'description': result[5] or 'No description',  # description is now index 5
+                    'rarity': result[3] or 'common',         # rarity is now index 3
+                    'prize_type': result[2] or 'currency',   # item_type is now index 2
                     'prize_value': {
-                        'amount': result[5] if result[5] else 1,  # value as amount
-                        'currency': 'currency' if result[3] == 'currency' else result[3]
+                        'amount': result[4] if result[4] else 1,  # value is now index 4
+                        'currency': 'currency' if result[2] == 'currency' else result[2]  # item_type is index 2
                     },
-                    'custom_image_url': result[7],
+                    'custom_image_url': result[6],  # image_url is now index 6
                     'artwork_path': None,
-                    'weight': float(result[8]) if result[8] else 1.0,  # drop_rate as weight
-                    'enabled': result[9] if result[9] is not None else True,
-                    'created_at': result[10].isoformat() if result[10] and hasattr(result[10], 'isoformat') else str(result[10]) if result[10] else None
+                    'weight': float(result[7]) if result[7] else 1.0,  # drop_rate is now index 7
+                    'enabled': result[8] if result[8] is not None else True,  # is_active is now index 8
+                    'created_at': result[9].isoformat() if result[9] and hasattr(result[9], 'isoformat') else str(result[9]) if result[9] else None  # created_at is index 9
                 }
 
                 prizes.append(safe_prize)
