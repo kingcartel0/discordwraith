@@ -23,6 +23,7 @@ Preferred communication style: Simple, everyday language.
 ✓ SCBot panel automatically recreated with current Star Citizen events integration
 ✓ Enhanced verification code detection with multiple search patterns and detailed logging
 ✓ Added bio section specific searching and HTML entity escape handling for robust code detection
+✓ Fixed slash command registration - all commands including /unverify now properly synced (21 commands total)
 
 ## System Architecture
 
