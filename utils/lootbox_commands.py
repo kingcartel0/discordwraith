@@ -438,7 +438,10 @@ class LootboxCommands:
             color=0xFFD700
         )
 
-        for lootbox in accessible_lootboxes:
+        # Limit to 24 lootboxes to stay within Discord's 25 field limit (saving 1 for instructions)
+        display_lootboxes = accessible_lootboxes[:24]
+        
+        for lootbox in display_lootboxes:
             # Check user's daily limit
             try:
                 opens_today, max_opens = await self.lootbox_system.check_daily_limit(
@@ -467,6 +470,14 @@ class LootboxCommands:
                       f"Today: {status}\n"
                       f"📝 {(lootbox.get('description') or 'No description')[:50]}{'...' if len(lootbox.get('description') or '') > 50 else ''}",
                 inline=True
+            )
+            
+        # Add info if there are more lootboxes than displayed
+        if len(accessible_lootboxes) > 24:
+            embed.add_field(
+                name="📋 More Available",
+                value=f"Showing first 24 of {len(accessible_lootboxes)} available lootboxes.",
+                inline=False
             )
 
         embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
