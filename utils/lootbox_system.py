@@ -1225,15 +1225,20 @@ class LootboxSystem:
                     banner_height = 40  # Smaller banner
                     banner_width = 160  # Smaller banner
                     
-                    # Position banner using winning_card_x as requested
-                    banner_x = winning_card_x + (self.item_width - banner_width) // 2
+                    # Position banner using winning_card_x as requested - center over the winning card
+                    if winning_card_x < 0 or winning_card_x > self.total_width - self.item_width:
+                        # If winning card is off-screen, center banner in visible area
+                        banner_x = (self.total_width - banner_width) // 2
+                    else:
+                        # Center banner over the visible winning card
+                        banner_x = winning_card_x + (self.item_width - banner_width) // 2
                     
                     # Ensure banner doesn't go off-screen
                     banner_x = max(10, min(banner_x, self.total_width - banner_width - 10))
                     
                     banner_y = 10  # Fixed position near top of frame
                     
-                    print(f"DEBUG: BANNER POSITIONING - winning_card_x={winning_card_x}, banner_x={banner_x}, banner_width={banner_width}")
+                    print(f"DEBUG: BANNER POSITIONING - winning_card_x={winning_card_x}, item_width={self.item_width}, banner_x={banner_x}, banner_width={banner_width}, total_width={self.total_width}")
                     
                     # Black banner background with pink outline
                     banner_fill = (0, 0, 0)  # Black background
@@ -1244,13 +1249,13 @@ class LootboxSystem:
                         (banner_x + banner_width, banner_y + banner_height)
                     ], radius=8, fill=banner_fill, outline=(255, 20, 147), width=3)  # Pink outline
 
-                    # Draw banner text - SMALLER SIZE WITH PINK TEXT
+                    # Draw banner text - REALLY BOLD AND THICK
                     try:
-                        banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 24)  # Smaller font for smaller banner
+                        banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 28)  # Increased to 28px for better visibility
                     except:
                         try:
                             # Try a different bold font if available
-                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 24)
+                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 28)
                         except:
                             banner_font = ImageFont.load_default()
 
@@ -1263,8 +1268,20 @@ class LootboxSystem:
                     text_x = banner_x + (banner_width - text_width) // 2
                     text_y = banner_y + (banner_height - text_height) // 2
 
-                    # Draw pink text to match the theme
-                    draw.text((text_x, text_y), banner_text, fill=(255, 20, 147, 255), font=banner_font)
+                    # Create SUPER THICK text by drawing multiple layers with slight offsets
+                    # This creates a bold, thick appearance
+                    offsets = [(-2, -2), (-1, -2), (0, -2), (1, -2), (2, -2),
+                              (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+                              (-2, 0), (-1, 0),           (1, 0), (2, 0),
+                              (-2, 1), (-1, 1), (0, 1), (1, 1), (2, 1),
+                              (-2, 2), (-1, 2), (0, 2), (1, 2), (2, 2)]
+                    
+                    # Draw shadow/outline layers first
+                    for offset_x, offset_y in offsets:
+                        draw.text((text_x + offset_x, text_y + offset_y), banner_text, fill=(255, 255, 255, 180), font=banner_font)
+                    
+                    # Draw main text on top for crisp white center
+                    draw.text((text_x, text_y), banner_text, fill=(255, 255, 255, 255), font=banner_font)
 
                 else:
                     print(f"DEBUG: Winning card too far from center: distance={distance_from_center}")
