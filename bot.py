@@ -3601,15 +3601,15 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
 
         import psycopg2
 
-        # Get database connection
-        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        # Get database connection using correct environment variable
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
 
-        # Query verified users
+        # Query verified users - use correct column name
         cursor.execute("""
-            SELECT user_id, sc_handle, verified_at 
+            SELECT user_id, sc_handle, verification_date 
             FROM verified_users 
-            ORDER BY verified_at DESC 
+            ORDER BY verification_date DESC 
             LIMIT %s
         """, (limit,))
 
@@ -3632,14 +3632,14 @@ async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
             color=0x5865F2
         )
 
-        for user_id, sc_handle, verified_at in users:
+        for user_id, sc_handle, verification_date in users:
             try:
                 user = bot.get_user(user_id)
                 username = user.display_name if user else f"Unknown User ({user_id})"
             except:
                 username = f"Unknown User ({user_id})"
 
-            verified_date = verified_at.strftime("%m/%d/%Y") if verified_at else "Unknown"
+            verified_date = verification_date.strftime("%m/%d/%Y") if verification_date else "Unknown"
 
             embed.add_field(
                 name=f"@{sc_handle}",
@@ -3667,21 +3667,21 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
 
         import psycopg2
 
-        # Get database connection
-        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        # Get database connection using correct environment variable
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
 
         if rsi_handle:
             # Search by RSI handle
             cursor.execute("""
-                SELECT user_id, sc_handle, verified_at 
+                SELECT user_id, sc_handle, verification_date 
                 FROM verified_users 
                 WHERE sc_handle ILIKE %s
             """, (f"%{rsi_handle}%",))
         else:
             # Search by Discord user
             cursor.execute("""
-                SELECT user_id, sc_handle, verified_at 
+                SELECT user_id, sc_handle, verification_date 
                 FROM verified_users 
                 WHERE user_id = %s
             """, (discord_user.id,))
@@ -3700,7 +3700,7 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
 
-        user_id, sc_handle, verified_at = result
+        user_id, sc_handle, verification_date = result
 
         try:
             user = bot.get_user(user_id)
@@ -3708,7 +3708,7 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
         except:
             username = "Unknown User"
 
-        verified_date = verified_at.strftime("%B %d, %Y at %I:%M %p") if verified_at else "Unknown"
+        verified_date = verification_date.strftime("%B %d, %Y at %I:%M %p") if verification_date else "Unknown"
 
         embed = discord.Embed(
             title="🔍 Verification Found",
