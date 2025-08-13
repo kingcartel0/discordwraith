@@ -521,11 +521,21 @@ class LootboxSystem:
         """Get lootbox configuration with case-insensitive search and partial name matching"""
         import psycopg2
 
+        print(f"DEBUG: Looking for lootbox '{name}' in guild {guild_id}")
+        
         conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
 
         # Strip whitespace and ensure case-insensitive matching
         name = name.strip()
+        
+        # First get all lootboxes to debug
+        cursor.execute('''
+            SELECT id, name FROM lootbox_configs 
+            WHERE guild_id = %s AND enabled = TRUE
+        ''', (guild_id,))
+        all_boxes = cursor.fetchall()
+        print(f"DEBUG: Available lootboxes: {[box[1] for box in all_boxes]}")
         
         # First try exact match
         cursor.execute('''
@@ -536,8 +546,9 @@ class LootboxSystem:
         ''', (guild_id, name))
         
         result = cursor.fetchone()
+        print(f"DEBUG: Exact match result: {result}")
         
-        # If no exact match, try partial matching for shortened names like "Noble/Patron Case"
+        # If no exact match, try partial matching for shortened names
         if not result:
             cursor.execute('''
                 SELECT id, guild_id, name, description, cost_amount, cost_currency, 
@@ -548,10 +559,26 @@ class LootboxSystem:
             ''', (guild_id, f'%{name.lower()}%'))
             
             result = cursor.fetchone()
+            print(f"DEBUG: Partial match result: {result}")
+        
+        # If still no match, try more flexible matching (without CARTEL prefix)
+        if not result:
+            clean_name = name.lower().replace('cartel ', '').strip()
+            cursor.execute('''
+                SELECT id, guild_id, name, description, cost_amount, cost_currency, 
+                       max_daily_opens, enabled, created_at
+                FROM lootbox_configs 
+                WHERE guild_id = %s AND enabled = TRUE 
+                AND LOWER(TRIM(name)) LIKE %s
+            ''', (guild_id, f'%{clean_name}%'))
+            
+            result = cursor.fetchone()
+            print(f"DEBUG: Flexible match result (without CARTEL): {result}")
         
         conn.close()
         
         if result:
+            print(f"DEBUG: Found lootbox: {result[2]} (ID: {result[0]})")
             return {
                 'id': result[0],
                 'guild_id': result[1], 
@@ -564,6 +591,8 @@ class LootboxSystem:
                 'rarity': 'common',  # Default rarity
                 'created_at': result[8]
             }
+        
+        print(f"DEBUG: No lootbox found for '{name}'")
         return None
 
     async def get_guild_lootboxes(self, guild_id: int) -> List[dict]:
