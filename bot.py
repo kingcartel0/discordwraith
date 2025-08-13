@@ -1425,30 +1425,25 @@ class SCBotVerifyView(EnhancedView):
                 display_title = None
                 print(f"🔍 Debug - Starting display title extraction")
                 print(f"🔍 Debug - profile_data type: {type(profile_data)}")
-                print(f"🔍 Debug - profile_data: {profile_data}")
+                print(f"🔍 Debug - profile_data keys: {list(profile_data.keys()) if profile_data else 'None'}")
                 
                 if profile_data:
-                    # Priority order: organization rank > badge > other titles
-                    # Check organization rank first (most important for nickname format)
-                    if 'organization' in profile_data and isinstance(profile_data['organization'], dict):
+                    # Priority order: badge > display_title > organization rank > title
+                    # Check badge first (most reliable from scraping)
+                    if 'badge' in profile_data and profile_data['badge']:
+                        display_title = profile_data['badge']
+                        print(f"🔍 Debug - Found badge directly: {display_title}")
+                    elif 'display_title' in profile_data and profile_data['display_title']:
+                        display_title = profile_data['display_title']
+                        print(f"🔍 Debug - Found display_title field: {display_title}")
+                    elif 'organization' in profile_data and isinstance(profile_data['organization'], dict):
                         org_rank = profile_data['organization'].get('rank')
                         if org_rank:
                             display_title = org_rank
                             print(f"🔍 Debug - Found organization rank: {display_title}")
-                    
-                    # If no org rank, fall back to badge
-                    if not display_title:
-                        if 'badge' in profile_data:
-                            display_title = profile_data['badge']
-                            print(f"🔍 Debug - Found badge directly: {display_title}")
-                        elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
-                            display_title = profile_data['profile'].get('badge')
-                            print(f"🔍 Debug - Found badge in nested profile: {display_title}")
-                        else:
-                            # Try other possible locations
-                            display_title = (profile_data.get('display_title') or 
-                                           profile_data.get('title'))
-                            print(f"🔍 Debug - Found in alternate location: {display_title}")
+                    elif 'title' in profile_data and profile_data['title']:
+                        display_title = profile_data['title']
+                        print(f"🔍 Debug - Found title field: {display_title}")
                 
                 print(f"🔍 Debug - Final display_title value: '{display_title}'")
 
@@ -1498,18 +1493,17 @@ class SCBotVerifyView(EnhancedView):
             # Step 5: Store successful verification with display title
             display_title_for_db = None
             if profile_data:
-                # Priority order: organization rank > badge > other titles (same as nickname logic)
-                if 'organization' in profile_data and isinstance(profile_data['organization'], dict):
+                # Priority order: badge > display_title > organization rank > title (same as nickname logic)
+                if 'badge' in profile_data and profile_data['badge']:
+                    display_title_for_db = profile_data['badge']
+                elif 'display_title' in profile_data and profile_data['display_title']:
+                    display_title_for_db = profile_data['display_title']
+                elif 'organization' in profile_data and isinstance(profile_data['organization'], dict):
                     org_rank = profile_data['organization'].get('rank')
                     if org_rank:
                         display_title_for_db = org_rank
-                
-                # If no org rank, fall back to badge or other titles
-                if not display_title_for_db:
-                    display_title_for_db = (profile_data.get('display_title') or 
-                                   profile_data.get('title') or 
-                                   profile_data.get('badge') or
-                                   (profile_data.get('profile', {}).get('badge') if isinstance(profile_data.get('profile'), dict) else None))
+                elif 'title' in profile_data and profile_data['title']:
+                    display_title_for_db = profile_data['title']
             
             verification_db.complete_verification(interaction.user.id, self.rsi_handle, display_title_for_db)
             print(f"✅ Stored verification completion in database with display title: {display_title_for_db}")
