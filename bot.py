@@ -3121,12 +3121,8 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
 
         sc_handle = verification_record[0]
 
-        # Deactivate verification
-        cursor.execute("""
-            UPDATE verified_users 
-            SET unverified_at = NOW(), unverified_by = %s
-            WHERE user_id = %s
-        """, (interaction.user.id, user.id))
+        # Remove verification (delete the record)
+        cursor.execute("DELETE FROM verified_users WHERE user_id = %s", (user.id,))
 
         conn.commit()
         cursor.close()
