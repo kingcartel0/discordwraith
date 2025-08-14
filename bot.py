@@ -636,7 +636,7 @@ class GiveawayView(EnhancedView):
             )
             bot_subscription_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/bleed-lifetime-giveaway-discord-gg-cartel-Ir4QOwJ)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/bleed-lifetime-giveaway-discord-gg-cartel-Ir4QOwJ)",
                 inline=False
             )
             bot_subscription_embed.set_footer(text="CARTEL • Total Value: $33.33 (including taxes)")

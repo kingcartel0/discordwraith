@@ -236,7 +236,7 @@ class GiveawayView(ui.View):
             )
             bleed_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-BleedBot)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/bleed-lifetime-giveaway-discord-gg-cartel-Ir4QOwJ)",
                 inline=False
             )
             bleed_embed.set_footer(text="CARTEL • Total Value: $33.33 (including taxes)")
