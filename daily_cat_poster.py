@@ -176,16 +176,24 @@ class DailyContentPoster:
             media_type = apod_data.get('media_type', 'image')
             
             if media_type == 'image':
-                # Set the NASA image - try hdurl first (higher quality), then url
-                image_url = apod_data.get('hdurl') or apod_data.get('url')
+                # Try different image URLs in order of preference
+                image_url = None
+                
+                # Try hdurl first (high resolution)
+                if apod_data.get('hdurl'):
+                    image_url = apod_data.get('hdurl')
+                # Fall back to regular url
+                elif apod_data.get('url'):
+                    image_url = apod_data.get('url')
+                
                 if image_url:
                     # Ensure URL is properly formatted
                     if not image_url.startswith('http'):
                         image_url = f"https://apod.nasa.gov/apod/{image_url}"
+                    
+                    # Set the image BEFORE adding other fields
                     embed.set_image(url=image_url)
                     logger.info(f"🖼️ Set NASA image: {image_url}")
-                    # Also log the raw APOD data for debugging
-                    logger.info(f"🔍 APOD data keys: {list(apod_data.keys())}")
                 else:
                     logger.warning("⚠️ No image URL found in APOD data")
                     logger.warning(f"🔍 Available APOD keys: {list(apod_data.keys()) if apod_data else 'No data'}")
