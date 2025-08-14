@@ -482,8 +482,8 @@ class GiveawayView(EnhancedView):
                 color=0xff6600
             )
 
-            # Set specific Battlefield 6 image
-            bf6_embed.set_image(url="https://i.ibb.co/k2hb1tvL/0bf610best.jpg")
+            # Set specific Battlefield 6 image - use proper BF6 artwork
+            bf6_embed.set_image(url="https://i.ibb.co/9WcQrVN/battlefield-6-steam-banner.png")
 
             # Set specific Battlefield 6 thumbnail
             bf6_embed.set_thumbnail(url="https://cdn2.steamgriddb.com/icon/328252d059cf8a2279ee8d6043a18802/32/256x256.png")
@@ -618,8 +618,8 @@ class GiveawayView(EnhancedView):
                 color=0xff4444
             )
 
-            # Set Bleed Bot image - use external since no local file exists
-            bot_subscription_embed.set_image(url="https://i.ibb.co/MkC8QDFz/0bleedss.png")
+            # Set Bleed Bot image - use the correct bleed bot image
+            bot_subscription_embed.set_image(url="https://i.ibb.co/k2hb1tvL/0bf610best.jpg")
 
             # Set specific Bleed Bot thumbnail
             bot_subscription_embed.set_thumbnail(url="https://i.ibb.co/V0J0DFVc/0bleed.png")
