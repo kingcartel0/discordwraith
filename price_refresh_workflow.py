@@ -132,49 +132,29 @@ class PriceRefreshWorkflow:
                 await asyncio.sleep(60)  # Wait before retrying
     
     async def refresh_guild_prices(self, client, guild_id):
-        """Refresh prices for a specific guild using current rotation template"""
+        """Refresh prices for the currently active template (set by Server Name Rotator)"""
         try:
             logger.info(f"💰 Refreshing prices for guild {guild_id}")
             
-            # Get current active template from server_names table
+            # Get the currently active template from server_names table (set by Server Name Rotator)
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
             
-            # First try to get the currently active template
+            # ONLY get the currently active template - DO NOT change templates
             cur.execute("""
                 SELECT name_text, id, usage_count FROM server_names 
                 WHERE guild_id = %s AND is_active = true AND enabled = true
-                ORDER BY last_used ASC
                 LIMIT 1
             """, (guild_id,))
             
             result = cur.fetchone()
-            if result:
-                template, template_id, current_usage = result
-                logger.info(f"💰 Using active template: '{template}' (ID: {template_id}, Usage: {current_usage})")
-            else:
-                # Fallback: get the least recently used template to rotate properly
-                cur.execute("""
-                    SELECT name_text, id, usage_count FROM server_names 
-                    WHERE guild_id = %s AND enabled = true
-                    ORDER BY last_used ASC, usage_count ASC
-                    LIMIT 1
-                """, (guild_id,))
-                
-                result = cur.fetchone()
-                if not result:
-                    logger.warning(f"No server names found for guild {guild_id}")
-                    conn.close()
-                    return
-                
-                template, template_id, current_usage = result
-                logger.info(f"💰 No active template, using least used: '{template}' (ID: {template_id}, Usage: {current_usage})")
-                
-                # Set this template as active and deactivate others
-                cur.execute("UPDATE server_names SET is_active = false WHERE guild_id = %s", (guild_id,))
-                cur.execute("UPDATE server_names SET is_active = true WHERE id = %s", (template_id,))
-                conn.commit()
-            logger.info(f"💰 Using current rotation template: '{template}'")
+            if not result:
+                logger.warning(f"No active server name template found for guild {guild_id} - Server Name Rotator needs to set one first")
+                conn.close()
+                return
+            
+            template, template_id, current_usage = result
+            logger.info(f"💰 Using active template set by Server Name Rotator: '{template}' (ID: {template_id}, Usage: {current_usage})")
             
             conn.close()
             

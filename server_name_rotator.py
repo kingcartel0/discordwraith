@@ -280,6 +280,10 @@ class ServerNameRotator:
                 WHERE guild_id = %s
             """, (next_index, datetime.now(timezone.utc), datetime.now(timezone.utc), guild_id))
             
+            # CRITICAL: Set the new template as active and deactivate all others for Price Refresh coordination
+            cur.execute("UPDATE server_names SET is_active = false WHERE guild_id = %s", (guild_id,))
+            cur.execute("UPDATE server_names SET is_active = true WHERE guild_id = %s AND id = %s", (guild_id, names[next_index][1]))
+            
             # Update usage tracking
             cur.execute("""
                 UPDATE server_names
