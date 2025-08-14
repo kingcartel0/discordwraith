@@ -50,7 +50,7 @@ args = "Star Citizen Update Tracker"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Daily Cat Poster"
+args = "Server Name Rotator"
 
 [[workflows.workflow]]
 name = "Website"
@@ -350,12 +350,12 @@ task = "shell.exec"
 args = "python3 star_citizen_comprehensive_tracker.py"
 
 [[workflows.workflow]]
-name = "Daily Cat Poster"
+name = "Server Name Rotator"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python3 daily_cat_poster.py"
+args = "python3 server_name_rotator.py"
 
 [workflows.workflow.metadata]
 outputType = "console"
