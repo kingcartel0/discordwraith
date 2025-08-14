@@ -3840,71 +3840,61 @@ async def crawl_animation_themes_cmd(interaction: discord.Interaction, action: s
             await interaction.followup.send("❌ Crawl system error. Please try again.", ephemeral=True)
 
 # Verification viewing commands
-@bot.tree.command(name="verified-users", description="📋 View all verified users")
-@app_commands.describe(
-    limit="Number of users to show (default: 20, max: 50)"
-)
-async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
-    """View all verified users"""
+@bot.tree.command(name="verified-users", description="📋 Browse verified users with profile confirmation format (Admin only)")
+async def verified_users_cmd(interaction: discord.Interaction):
+    """Browse verified users with detailed RSI profile information"""
+    # Check if user has administrator permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ This command requires administrator permissions.", ephemeral=True)
+        return
+
+    await interaction.response.defer(ephemeral=True)
+
     try:
-        if limit > 50:
-            limit = 50
-        elif limit < 1:
-            limit = 1
-
-        import psycopg2
-
-        # Get database connection using correct environment variable
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
-
-        # Query verified users - use correct column name
-        cursor.execute("""
-            SELECT user_id, sc_handle, verification_date 
+        # Get all verified users from database
+        database_url = os.environ.get('DATABASE_URL')
+        conn = psycopg2.connect(database_url)
+        cur = conn.cursor()
+        
+        # Get verified users with display titles from both tables
+        cur.execute("""
+            SELECT DISTINCT user_id, sc_handle, display_title, verification_date as verified_at 
             FROM verified_users 
-            ORDER BY verification_date DESC 
-            LIMIT %s
-        """, (limit,))
-
-        users = cursor.fetchall()
-        cursor.close()
+            WHERE sc_handle IS NOT NULL
+            UNION 
+            SELECT DISTINCT user_id, rsi_handle as sc_handle, display_title, verified_at 
+            FROM sc_verifications 
+            WHERE verified = true AND rsi_handle IS NOT NULL
+            ORDER BY verified_at DESC
+        """)
+        verified_users = cur.fetchall()
         conn.close()
-
-        if not users:
-            embed = discord.Embed(
-                title="📋 Verified Users",
-                description="No verified users found.",
-                color=0x5865F2
-            )
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+        if not verified_users:
+            await interaction.followup.send("ℹ️ No verified users found in database.", ephemeral=True)
             return
-
-        embed = discord.Embed(
-            title="📋 Verified Users",
-            description=f"Showing {len(users)} verified users:",
-            color=0x5865F2
-        )
-
-        for user_id, sc_handle, verification_date in users:
-            try:
-                user = bot.get_user(user_id)
-                username = user.display_name if user else f"Unknown User ({user_id})"
-            except:
-                username = f"Unknown User ({user_id})"
-
-            verified_date = verification_date.strftime("%m/%d/%Y") if verification_date else "Unknown"
-
-            embed.add_field(
-                name=f"@{sc_handle}",
-                value=f"**Discord:** {username}\n**ID:** {user_id}\n**Verified:** {verified_date}",
-                inline=True
-            )
-
-        await interaction.response.send_message(embed=embed, ephemeral=True)
-
+        
+        # Create initial embed with first user's profile
+        first_user = verified_users[0]
+        user_id, handle, display_title, verified_at = first_user
+        
+        # Get fresh profile data for the first user
+        from utils.working_sc_verification import WorkingSCVerifier
+        verifier = WorkingSCVerifier()
+        profile_data = await verifier.get_profile_data(handle)
+        await verifier.close()
+        
+        # Create the profile confirmation embed
+        embed = await create_profile_confirmation_embed(user_id, handle, profile_data, interaction.guild)
+        
+        # Create dropdown view
+        view = VerifiedUsersView(verified_users, interaction.guild)
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
     except Exception as e:
-        print(f"Verified users command error: {e}")
-        await interaction.response.send_message("❌ Error retrieving verified users.", ephemeral=True)
+        logger.error(f"❌ Error in verified users command: {e}")
+        await interaction.followup.send(f"❌ Error retrieving verified users: {str(e)}", ephemeral=True)
 
 @bot.tree.command(name="find-verification", description="🔍 Find verification by RSI handle or Discord user")
 @app_commands.describe(
@@ -4198,6 +4188,170 @@ async def starcitizen_command(interaction: discord.Interaction, info_type: app_c
             color=0xff0000
         )
         await interaction.followup.send(embed=embed)
+
+async def create_profile_confirmation_embed(user_id: int, handle: str, profile_data: dict, guild: discord.Guild):
+    """Create a profile confirmation embed matching the verification style"""
+    
+    # Get Discord user
+    try:
+        user = guild.get_member(user_id) or await guild.fetch_member(user_id)
+        user_mention = user.mention if user else f"<@{user_id}>"
+    except:
+        user_mention = f"<@{user_id}>"
+    
+    if not profile_data or not profile_data.get('exists'):
+        # Fallback embed if profile data unavailable
+        embed = discord.Embed(
+            title=f"❌ Profile Unavailable",
+            description=f"**Discord User:** {user_mention}\n**RSI Handle:** `@{handle}`\n\nProfile data temporarily unavailable.",
+            color=0xff0000
+        )
+        return embed
+    
+    # Extract profile information exactly like verification confirmation
+    display_name = profile_data.get('display_name', 'Unknown')
+    citizen_id = profile_data.get('citizen_id', 'N/A')
+    enlisted_date = profile_data.get('enlisted', 'N/A')
+    location = profile_data.get('location', 'N/A')
+    language = profile_data.get('language', 'N/A')
+    organization = profile_data.get('organization')
+    
+    # Format the title with UEE Citizen Record (exactly like verification)
+    formatted_title = f"{display_name} ({citizen_id})"
+    
+    # Create main embed with Star Citizen blue color
+    embed = discord.Embed(
+        title=formatted_title,
+        url=f"https://robertsspaceindustries.com/citizens/{handle}",
+        color=0x2B6DB1  # Star Citizen blue
+    )
+    
+    # Add profile information field (exactly like verification confirmation)
+    profile_info = f"**RSI Handle:** `@{handle}`\n**Enlisted:** {enlisted_date}\n**Location:** {location}\n**Language:** {language}"
+    
+    embed.add_field(
+        name="Profile Information",
+        value=profile_info,
+        inline=False
+    )
+    
+    # Add profile picture if available
+    profile_pic_url = profile_data.get('avatar_url')
+    if profile_pic_url:
+        embed.set_thumbnail(url=profile_pic_url)
+    
+    # Add organization banner if available
+    if organization:
+        org_name = organization.get('name', 'Unknown')
+        org_sid = organization.get('sid', '')
+        # Try to get the banner from the organization
+        if org_sid:
+            try:
+                # Fetch organization page to get banner
+                import aiohttp
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(f"https://robertsspaceindustries.com/orgs/{org_sid}") as response:
+                        if response.status == 200:
+                            html = await response.text()
+                            import re
+                            # Look for banner patterns
+                            banner_patterns = [
+                                r'<img[^>]+class="[^"]*banner[^"]*"[^>]+src="([^"]+)"',
+                                r'style="background-image:\s*url\([\'"]([^\'")]+banner[^\'")]*)[\'"]',
+                                r'<div[^>]*class="[^"]*banner[^"]*"[^>]*background-image:\s*url\([\'"]([^\'")]+)',
+                                r'"banner"[^>]*"url":"([^"]+)"',
+                                r'banner[^>]*src="([^"]+)"'
+                            ]
+                            
+                            for pattern in banner_patterns:
+                                banner_match = re.search(pattern, html, re.IGNORECASE)
+                                if banner_match:
+                                    banner_url = banner_match.group(1)
+                                    if not banner_url.startswith('http'):
+                                        banner_url = f"https://robertsspaceindustries.com{banner_url}"
+                                    embed.set_image(url=banner_url)
+                                    break
+            except:
+                pass  # Banner fetch failed, continue without it
+    
+    return embed
+
+class VerifiedUsersView(discord.ui.View):
+    """View with dropdown to browse verified users"""
+    
+    def __init__(self, verified_users: list, guild: discord.Guild):
+        super().__init__(timeout=300)  # 5 minutes
+        self.verified_users = verified_users
+        self.guild = guild
+        
+        # Create dropdown options (max 25)
+        options = []
+        for i, (user_id, handle, display_title, verified_at) in enumerate(verified_users[:25]):
+            try:
+                user = guild.get_member(user_id)
+                user_name = user.display_name if user else f"User {user_id}"
+            except:
+                user_name = f"User {user_id}"
+            
+            # Format display title
+            title_display = display_title if display_title else "Citizen"
+            
+            # Format verified date
+            if verified_at:
+                try:
+                    if hasattr(verified_at, 'strftime'):
+                        date_str = verified_at.strftime("%m/%d/%y")
+                    else:
+                        date_str = str(verified_at)[:10]
+                except:
+                    date_str = "Unknown"
+            else:
+                date_str = "Unknown"
+            
+            option_label = f"{user_name} | {handle}"
+            option_description = f"{title_display} • Verified {date_str}"
+            
+            options.append(discord.SelectOption(
+                label=option_label[:100],  # Discord limit
+                description=option_description[:100],  # Discord limit
+                value=str(i)
+            ))
+        
+        # Add the dropdown
+        self.add_item(VerifiedUsersDropdown(options, verified_users, guild))
+
+class VerifiedUsersDropdown(discord.ui.Select):
+    """Dropdown to select verified users"""
+    
+    def __init__(self, options: list, verified_users: list, guild: discord.Guild):
+        super().__init__(placeholder="Select a verified user to view their profile...", options=options)
+        self.verified_users = verified_users
+        self.guild = guild
+    
+    async def callback(self, interaction: discord.Interaction):
+        """Handle user selection"""
+        await interaction.response.defer()
+        
+        try:
+            # Get selected user index
+            selected_index = int(self.values[0])
+            user_id, handle, display_title, verified_at = self.verified_users[selected_index]
+            
+            # Get fresh profile data
+            from utils.working_sc_verification import WorkingSCVerifier
+            verifier = WorkingSCVerifier()
+            profile_data = await verifier.get_profile_data(handle)
+            await verifier.close()
+            
+            # Create updated embed in profile confirmation format
+            embed = await create_profile_confirmation_embed(user_id, handle, profile_data, self.guild)
+            
+            # Update the message
+            await interaction.edit_original_response(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"❌ Error in dropdown callback: {e}")
+            await interaction.followup.send(f"❌ Error loading user profile: {str(e)}", ephemeral=True)
 
 # Run the bot
 if __name__ == "__main__":
