@@ -163,7 +163,7 @@ class GiveawayView(ui.View):
             )
             nitro_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-84BJ8oP)",
                 inline=False
             )
             nitro_embed.set_footer(text="CARTEL • Total Value: $85.92 (including taxes)")
@@ -194,7 +194,7 @@ class GiveawayView(ui.View):
             )
             discord_nameplate_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-pKef0PT)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-84BJ8oP)",
                 inline=False
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Total Value: $16.11 (including taxes)")
