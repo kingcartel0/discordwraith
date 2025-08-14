@@ -6,6 +6,7 @@ import sqlite3
 import psycopg2
 import io
 import base64
+import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -24,6 +25,7 @@ except ImportError:
 class LootboxSystem:
     def __init__(self, bot):
         self.bot = bot
+        self.logger = logging.getLogger(__name__)
         self.ai_artwork = ComprehensiveAIArtwork()
 
         # Initialize database manager
@@ -260,14 +262,14 @@ class LootboxSystem:
         # Use PostgreSQL with proper error handling
         database_url = os.environ.get('DATABASE_URL')
         if not database_url:
-            logger.warning("DATABASE_URL not set, lootbox system will use fallback")
+            self.logger.warning("DATABASE_URL not set, lootbox system will use fallback")
             return
         self.database_url = database_url # Store for later use
 
         try:
             conn = psycopg2.connect(database_url)
         except Exception as e:
-            logger.error(f"Database connection error: {e}")
+            self.logger.error(f"Database connection error: {e}")
             return
         cursor = conn.cursor()
 
@@ -363,14 +365,14 @@ class LootboxSystem:
                 ALTER TABLE lootboxes 
                 ADD COLUMN IF NOT EXISTS rarity VARCHAR(20) DEFAULT 'common'
             ''')
-            logger.info("✅ Added rarity column to lootboxes table")
+            self.logger.info("✅ Added rarity column to lootboxes table")
         except Exception as e:
-            logger.info(f"ℹ️ Rarity column already exists or migration failed: {e}")
+            self.logger.info(f"ℹ️ Rarity column already exists or migration failed: {e}")
 
         conn.commit()
         cursor.close()
         conn.close()
-        logger.info("✅ Lootbox system database initialized successfully")
+        self.logger.info("✅ Lootbox system database initialized successfully")
 
     async def create_lootbox(self, guild_id: int, name: str, description: str, creator_id: int, 
                            cost_currency: str = "free", cost_amount: float = 0.0,
@@ -443,11 +445,11 @@ class LootboxSystem:
                 max_daily_opens=daily_limit
             )
 
-            logger.info(f"✅ Created FREE lootbox '{name}' for guild {guild_id}")
+            self.logger.info(f"✅ Created FREE lootbox '{name}' for guild {guild_id}")
             return True
 
         except Exception as e:
-            logger.error(f"❌ Error creating simple lootbox: {e}")
+            self.logger.error(f"❌ Error creating simple lootbox: {e}")
             return False
 
     async def delete_lootbox_simple(self, guild_id: int, name: str) -> bool:
@@ -470,11 +472,11 @@ class LootboxSystem:
             cursor.close()
             conn.close()
 
-            logger.info(f"✅ Deleted lootbox '{name}' for guild {guild_id}")
+            self.logger.info(f"✅ Deleted lootbox '{name}' for guild {guild_id}")
             return True
 
         except Exception as e:
-            logger.error(f"❌ Error deleting lootbox: {e}")
+            self.logger.error(f"❌ Error deleting lootbox: {e}")
             return False
 
     async def grant_daily_free_opens(self, user_id: int, guild_id: int, amount: int = 10) -> bool:
@@ -510,11 +512,11 @@ class LootboxSystem:
             cursor.close()
             conn.close()
 
-            logger.info(f"✅ Granted {amount} free opens to user {user_id} in guild {guild_id}")
+            self.logger.info(f"✅ Granted {amount} free opens to user {user_id} in guild {guild_id}")
             return True
 
         except Exception as e:
-            logger.error(f"❌ Error granting daily free opens: {e}")
+            self.logger.error(f"❌ Error granting daily free opens: {e}")
             return False
 
     async def get_lootbox_config(self, guild_id: int, name: str) -> Optional[dict]:
@@ -1177,7 +1179,7 @@ class LootboxSystem:
             if item_x < reel_x - self.item_width or item_x > reel_x + self.reel_width:
                 continue
 
-            await self.draw_item(draw, item, item_x, progress, img)  # Pass img for proper compositing
+            await self.draw_item(draw, item, item_x, progress)  # Fixed parameter count
 
         # CRITICAL: Re-create the draw object to ensure indicators are drawn ON TOP
         # This is necessary because draw_item uses paste operations that overwrite previous drawing
