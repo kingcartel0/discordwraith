@@ -459,12 +459,12 @@ class GiveawayView(EnhancedView):
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
-                description="We've given away **$416.78** worth of prizes to our community members!",
+                description="We've given away **$414.83** worth of prizes to our community members!",
                 color=0x7289da
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $279.47 (inc. tax)\n• Discord Nitro: 8 subscriptions worth $80.67 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $17.17 (inc. tax)\n• Bot Subscriptions: 1 lifetime subscription worth $33.33 (inc. tax)",
+                value="• Gaming: 3 games worth $279.47 (inc. tax)\n• Discord Nitro: 8 subscriptions worth $85.92 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $16.11 (inc. tax)\n• Bot Subscriptions: 1 lifetime subscription worth $33.33 (inc. tax)",
                 inline=False
             )
             overview_embed.add_field(
@@ -534,13 +534,13 @@ class GiveawayView(EnhancedView):
                 value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-UYxVNIL)",
                 inline=False
             )
-            crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content • Price includes tax")
+            crew_embed.set_footer(text="CARTEL • Total Value: $128.99 (including taxes)")
             embeds.append(crew_embed)
 
             # Discord Nitro embed
             discord_nitro_embed = discord.Embed(
                 title="💎 Discord Nitro Subscriptions",
-                description="**8x subscriptions given away**\nValue: $9.99 each + tax ($10.74)\nTotal Value: $80.67 (including NE tax)",
+                description="**8x subscriptions given away**\nBase Value: $9.99 each + tax ($10.74)\nTotal Value: $85.92",
                 color=0x5865f2
             )
 
@@ -565,14 +565,14 @@ class GiveawayView(EnhancedView):
                 value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
                 inline=False
             )
-            discord_nitro_embed.set_footer(text="CARTEL • Premium Discord experience • Prices include applicable taxes")
+            discord_nitro_embed.set_footer(text="CARTEL • Total Value: $85.92 (including taxes)")
             embeds.append(discord_nitro_embed)
 
 
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
                 title="🎭 Discord Profile Nameplates",
-                description="**3x exclusive Discord nameplates given away**\nBase Value: $15.97 + tax ($17.17)\nCustomizable name displays for your Discord profile",
+                description="**3x exclusive Discord nameplates given away**\nCustomizable name displays for your Discord profile\nTotal Value: $16.11 (including taxes)",
                 color=0x5865f2
             )
 
@@ -595,12 +595,12 @@ class GiveawayView(EnhancedView):
 
             discord_nameplate_embed.add_field(
                 name="Items Details",
-                value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• 1x Mini Goku Nameplate ($5.99)",
+                value="• 1x Bonsai Nameplate ($5.37 inc. tax)\n• 1x Starfall Tides Nameplate ($5.37 inc. tax)\n• 1x Mini Goku Nameplate ($6.44 inc. tax)",
                 inline=False
             )
             discord_nameplate_embed.add_field(
                 name="💰 Tax Information",
-                value="• Base Total: $15.97\n• Sales Tax (7.5%): $1.20\n• Final Total: $17.17",
+                value="• Base Prices: $4.99, $4.99, $5.99\n• Sales Tax (7.5%): Applied to all items\n• Total with Tax: $16.11",
                 inline=False
             )
             discord_nameplate_embed.add_field(
@@ -608,7 +608,7 @@ class GiveawayView(EnhancedView):
                 value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-pKef0PT)",
                 inline=False
             )
-            discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics • Price includes tax")
+            discord_nameplate_embed.set_footer(text="CARTEL • Total Value: $16.11 (including taxes)")
             embeds.append(discord_nameplate_embed)
 
             # Discord Bot Subscriptions embed
@@ -639,7 +639,7 @@ class GiveawayView(EnhancedView):
                 value="[View Giveaway Screenshot](https://imgur.com/a/bleed-lifetime-giveaway-discord-gg-cartel-Ir4QOwJ)",
                 inline=False
             )
-            bot_subscription_embed.set_footer(text="CARTEL • Lifetime premium bot access • Price includes tax")
+            bot_subscription_embed.set_footer(text="CARTEL • Total Value: $33.33 (including taxes)")
             embeds.append(bot_subscription_embed)
 
             # Send all embeds as follow-up (since we already deferred)
