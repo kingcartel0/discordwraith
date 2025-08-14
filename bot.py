@@ -846,9 +846,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 citizen_id = profile_to_use.get('citizen_id', 'N/A')
                 avatar_url = profile_to_use.get('avatar_url', '')
                 
-                # Clean display_name - replace problematic text with RSI handle
-                if display_name and "discord.gg" in display_name.lower():
-                    display_name = handle  # Use RSI handle instead of problematic display name
+                # Keep the original display name (removed problematic filtering)
 
                 # Format display name with UEE Citizen Record
                 if citizen_id and citizen_id != 'N/A':
@@ -936,11 +934,11 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Create title with display name that links to RSI profile
             profile_url = f"https://robertsspaceindustries.com/citizens/{handle}"
             embed = discord.Embed(
-                title=formatted_display_name,
+                title=display_name,  # Use just the display name, not formatted version
                 url=profile_url,
                 color=0x2b2d31
             )
-            print(f"✅ Created profile embed with title: {formatted_display_name}")
+            print(f"✅ Created profile embed with title: {display_name}")
 
             # Extract location and language info from the profile data
             location_info = "N/A"
