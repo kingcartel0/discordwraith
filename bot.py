@@ -459,12 +459,12 @@ class GiveawayView(EnhancedView):
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
-                description="We've given away **$387.61** worth of prizes to our community members!",
+                description="We've given away **$416.78** worth of prizes to our community members!",
                 color=0x7289da
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 8 subscriptions worth $80.67 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $15.97\n• Bot Subscriptions: 1 lifetime subscription worth $31.00",
+                value="• Gaming: 3 games worth $279.47 (inc. tax)\n• Discord Nitro: 8 subscriptions worth $80.67 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $17.17 (inc. tax)\n• Bot Subscriptions: 1 lifetime subscription worth $33.33 (inc. tax)",
                 inline=False
             )
             overview_embed.add_field(
@@ -478,7 +478,7 @@ class GiveawayView(EnhancedView):
             # Battlefield 6 embed
             bf6_embed = discord.Embed(
                 title="🎮 Battlefield 6 - Standard Edition (Preorder)",
-                description="**2x copies given away**\nPlatform: Steam\nValue: $69.99 each",
+                description="**2x copies given away**\nPlatform: Steam\nBase Value: $69.99 each + tax ($75.24)\nTotal Value: $150.48",
                 color=0xff6600
             )
 
@@ -494,17 +494,22 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             bf6_embed.add_field(
+                name="💰 Tax Information",
+                value="• Base Price: $69.99\n• Sales Tax (7.5%): $5.25\n• Final Price: $75.24 each",
+                inline=False
+            )
+            bf6_embed.add_field(
                 name="📸 Proof",
                 value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-kAtRsRM)",
                 inline=False
             )
-            bf6_embed.set_footer(text="CARTEL • Total Value: $139.98")
+            bf6_embed.set_footer(text="CARTEL • Total Value: $150.48 (including taxes)")
             embeds.append(bf6_embed)
 
             # The Crew Motorfest embed
             crew_embed = discord.Embed(
                 title="🏎️ The Crew Motorfest - Ultimate Edition",
-                description="**1x copy given away**\nPlatform: Ubisoft Connect\nValue: $119.99",
+                description="**1x copy given away**\nPlatform: Ubisoft Connect\nBase Value: $119.99 + tax ($128.99)\nTotal Value: $128.99",
                 color=0x0066cc
             )
 
@@ -520,11 +525,16 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             crew_embed.add_field(
+                name="💰 Tax Information",
+                value="• Base Price: $119.99\n• Sales Tax (7.5%): $9.00\n• Final Price: $128.99",
+                inline=False
+            )
+            crew_embed.add_field(
                 name="📸 Proof",
                 value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-UYxVNIL)",
                 inline=False
             )
-            crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
+            crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content • Price includes tax")
             embeds.append(crew_embed)
 
             # Discord Nitro embed
@@ -562,7 +572,7 @@ class GiveawayView(EnhancedView):
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
                 title="🎭 Discord Profile Nameplates",
-                description="**3x exclusive Discord nameplates given away ($15.97 total value)**\nCustomizable name displays for your Discord profile",
+                description="**3x exclusive Discord nameplates given away**\nBase Value: $15.97 + tax ($17.17)\nCustomizable name displays for your Discord profile",
                 color=0x5865f2
             )
 
@@ -589,17 +599,22 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             discord_nameplate_embed.add_field(
+                name="💰 Tax Information",
+                value="• Base Total: $15.97\n• Sales Tax (7.5%): $1.20\n• Final Total: $17.17",
+                inline=False
+            )
+            discord_nameplate_embed.add_field(
                 name="📸 Proof",
                 value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-pKef0PT)",
                 inline=False
             )
-            discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
+            discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics • Price includes tax")
             embeds.append(discord_nameplate_embed)
 
             # Discord Bot Subscriptions embed
             bot_subscription_embed = discord.Embed(
                 title="🤖 Discord Bot Subscriptions",
-                description="**1x Bleed Bot Lifetime subscription given away**\nValue: $31.00\nLifetime access to premium bot features",
+                description="**1x Bleed Bot Lifetime subscription given away**\nBase Value: $31.00 + tax ($33.33)\nLifetime access to premium bot features",
                 color=0xff4444
             )
 
@@ -615,11 +630,16 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             bot_subscription_embed.add_field(
+                name="💰 Tax Information",
+                value="• Base Price: $31.00\n• Sales Tax (7.5%): $2.33\n• Final Price: $33.33",
+                inline=False
+            )
+            bot_subscription_embed.add_field(
                 name="📸 Proof",
                 value="[View Giveaway Screenshot](https://imgur.com/a/bleed-lifetime-giveaway-discord-gg-cartel-Ir4QOwJ)",
                 inline=False
             )
-            bot_subscription_embed.set_footer(text="CARTEL • Lifetime premium bot access for our community")
+            bot_subscription_embed.set_footer(text="CARTEL • Lifetime premium bot access • Price includes tax")
             embeds.append(bot_subscription_embed)
 
             # Send all embeds as follow-up (since we already deferred)
