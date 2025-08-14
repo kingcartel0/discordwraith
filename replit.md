@@ -32,8 +32,14 @@ Handles all main Discord interactions and features, including Star Citizen RSI p
 #### 2. Web Management Dashboard
 An administrative interface for bot configuration and monitoring, featuring Discord OAuth2 authentication, real-time bot status, and a responsive UI with security measures.
 
-#### 3. Verification Engine
-A rebuilt Star Citizen verification system with reliable RSI handle validation, profile scraping, verification code confirmation, and RSI display title extraction. The system automatically sets Discord nicknames to `{rsi_handle} | {display_title}` format when display titles are available, falling back to just the RSI handle.
+#### 3. Enhanced Verification Engine
+A comprehensive Star Citizen verification system with reliable RSI handle validation, advanced profile scraping, verification code confirmation, and RSI display title extraction. Features unified verification completion experience across all verification paths with:
+- Custom verification images generated using user's RSI profile picture
+- Detailed role assignment information and nickname updates
+- Enhanced completion messages with UEE Citizen Record numbers
+- Automatic Discord nickname formatting: `{rsi_handle} | {display_title}`
+- Lifecycle notifications to designated channels
+- Both modal-based (SCBot) and button-based verification flows with identical enhanced completion experience
 
 #### 4. Database Management
 Supports multi-database environments (PostgreSQL and SQLite) with automated migration capabilities and audit trails, ensuring data integrity and scalability.

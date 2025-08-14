@@ -1473,18 +1473,95 @@ class SCBotVerifyView(EnhancedView):
             verification_db.complete_verification(interaction.user.id, self.rsi_handle, display_title_for_db)
             print(f"✅ Stored verification completion in database with display title: {display_title_for_db}")
 
-            # Success embed (compact and ephemeral)
+            # Enhanced verification completion with detailed information
+            # Prepare display name with UEE Citizen Record number for the success embed
+            display_name = profile_data.get('display_name', 'Unknown') if profile_data else 'Unknown'
+            citizen_id = profile_data.get('citizen_id', 'N/A') if profile_data else 'N/A'
+            formatted_display_name = f"{display_name} (`{citizen_id}`)"
+
+            # Generate custom verification image with RSI profile picture
+            custom_image_path = None
+            rsi_avatar_url = profile_data.get('avatar_url') if profile_data else None
+            if rsi_avatar_url:
+                try:
+                    from utils.verification_image_generator import verification_image_generator
+                    custom_image_path = await verification_image_generator.create_verification_image(
+                        rsi_avatar_url, interaction.user.id
+                    )
+                except Exception as img_error:
+                    print(f"Failed to generate custom verification image: {img_error}")
+
+            # Success embed with enhanced styling
             embed = discord.Embed(
-                description="✅ **Verification successful!** Your Star Citizen account has been linked.",
-                color=0x57F287
+                title="✅ Verification Complete!",
+                description=f"Successfully verified RSI handle: **{formatted_display_name}**",
+                color=0x00ff00
             )
+            
+            # Add role and nickname information
+            role_info = ""
+            nickname_info = ""
+            
+            if verified_role:
+                role_info = f"🎖️ **Role Assigned:** {verified_role.mention}\n"
+            
+            if 'new_nickname' in locals() and new_nickname:
+                nickname_info = f"🏷️ **Nickname Updated:** {new_nickname}\n"
+            
+            embed.add_field(
+                name="🎉 Welcome to the Community!",
+                value=f"{role_info}{nickname_info}You now have access to verified member features and exclusive channels.",
+                inline=False
+            )
+
+            # Send lifecycle notification
+            try:
+                lifecycle_channel_id = 1328948377810894858
+                lifecycle_channel = interaction.guild.get_channel(lifecycle_channel_id)
+                if lifecycle_channel:
+                    lifecycle_embed = discord.Embed(
+                        title="✅ User Verified",
+                        description=f"{interaction.user.mention} has completed Star Citizen verification",
+                        color=0x00ff00
+                    )
+                    lifecycle_embed.add_field(
+                        name="RSI Handle",
+                        value=f"**{self.rsi_handle}**",
+                        inline=True
+                    )
+                    lifecycle_embed.add_field(
+                        name="User",
+                        value=f"{interaction.user.mention}",
+                        inline=True
+                    )
+                    if verified_role:
+                        lifecycle_embed.add_field(
+                            name="Role Assigned",
+                            value=verified_role.mention,
+                            inline=True
+                        )
+                    lifecycle_embed.set_footer(text="CARTEL Verification System")
+                    await lifecycle_channel.send(embed=lifecycle_embed)
+                    print(f"✅ Sent lifecycle notification for {interaction.user} verification")
+            except Exception as e:
+                print(f"❌ Error sending lifecycle notification: {e}")
 
             # Disable buttons
             for item in self.children:
                 item.disabled = True
 
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            print(f"✅ Verification completed for {self.rsi_handle} ({interaction.user})")
+            # Use custom image if generated successfully, otherwise use default
+            if custom_image_path and os.path.exists(custom_image_path):
+                # Upload the custom image to Discord
+                file = discord.File(custom_image_path, filename=f"verification_{interaction.user.id}.png")
+                embed.set_image(url=f"attachment://verification_{interaction.user.id}.png")
+                await interaction.followup.send(embed=embed, file=file, ephemeral=True)
+            else:
+                # Fallback to default thumbnail
+                embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                
+            print(f"✅ Enhanced verification completion sent for {self.rsi_handle} ({interaction.user})")
 
         except Exception as e:
             print(f"SCBot verification error: {e}")
