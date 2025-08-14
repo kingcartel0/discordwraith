@@ -2059,14 +2059,29 @@ class WorkingVerificationView(EnhancedView):
                 role_info = ""
                 nickname_info = ""
                 
+                # Complete verification in database first
+                from utils.working_sc_verification import VerificationDatabase
+                db = VerificationDatabase()
+                display_title = profile_data.get('display_title') if profile_data else None
+                verification_success = db.complete_verification(self.user_id, self.rsi_handle, display_title)
+                
+                if not verification_success:
+                    await interaction.followup.send("❌ Database error during verification.", ephemeral=True)
+                    return
+
                 # Add verified role if it exists
                 if interaction.guild:
-                    verified_role = discord.utils.get(interaction.guild.roles, name="Verified")
+                    # Get the configured verification role for this guild
+                    verification_role_id = db.get_guild_verification_role(interaction.guild.id)
+                    verification_role = None
+                    if verification_role_id:
+                        verification_role = interaction.guild.get_role(verification_role_id)
+                    
                     member = interaction.guild.get_member(interaction.user.id)
-                    if verified_role and member and verified_role not in member.roles:
+                    if verification_role and member and verification_role not in member.roles:
                         try:
-                            await member.add_roles(verified_role)
-                            role_info = f"🎖️ **Role Assigned:** {verified_role.mention}\n"
+                            await member.add_roles(verification_role)
+                            role_info = f"🎖️ **Role Assigned:** {verification_role.mention}\n"
                         except discord.Forbidden:
                             pass  # Ignore permission errors
                     
@@ -2096,6 +2111,38 @@ class WorkingVerificationView(EnhancedView):
                         item.disabled = True
                         item.label = "Verified ✅"
 
+                # Send lifecycle notification
+                try:
+                    lifecycle_channel_id = 1328948377810894858
+                    lifecycle_channel = interaction.guild.get_channel(lifecycle_channel_id)
+                    if lifecycle_channel:
+                        lifecycle_embed = discord.Embed(
+                            title="✅ User Verified",
+                            description=f"{interaction.user.mention} has completed Star Citizen verification",
+                            color=0x00ff00
+                        )
+                        lifecycle_embed.add_field(
+                            name="RSI Handle",
+                            value=f"**{self.rsi_handle}**",
+                            inline=True
+                        )
+                        lifecycle_embed.add_field(
+                            name="User",
+                            value=f"{interaction.user.mention}",
+                            inline=True
+                        )
+                        if verification_role:
+                            lifecycle_embed.add_field(
+                                name="Role Assigned",
+                                value=verification_role.mention,
+                                inline=True
+                            )
+                        lifecycle_embed.set_footer(text="CARTEL Verification System")
+                        await lifecycle_channel.send(embed=lifecycle_embed)
+                        print(f"✅ Sent lifecycle notification for {interaction.user} verification")
+                except Exception as e:
+                    print(f"❌ Error sending lifecycle notification: {e}")
+
                 # Use custom image if generated successfully, otherwise use default
                 if custom_image_path and os.path.exists(custom_image_path):
                     # Upload the custom image to Discord
@@ -2108,6 +2155,7 @@ class WorkingVerificationView(EnhancedView):
                     await interaction.followup.send(embed=embed)
                 
                 await interaction.edit_original_response(view=self)
+                db.close()
 
             else:
                 # Code not found
