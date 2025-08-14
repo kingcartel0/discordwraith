@@ -28,6 +28,7 @@ class DailyContentPoster:
         self.channel_id = 1393904621793312851  # Specific channel for cat posts
         self.running = True
         self.session = None
+        self.startup_tests_done = False
         
         # CST timezone (UTC-6)
         self.cst = timezone(timedelta(hours=-6))
@@ -178,10 +179,16 @@ class DailyContentPoster:
                 # Set the NASA image - try hdurl first (higher quality), then url
                 image_url = apod_data.get('hdurl') or apod_data.get('url')
                 if image_url:
+                    # Ensure URL is properly formatted
+                    if not image_url.startswith('http'):
+                        image_url = f"https://apod.nasa.gov/apod/{image_url}"
                     embed.set_image(url=image_url)
                     logger.info(f"🖼️ Set NASA image: {image_url}")
+                    # Also log the raw APOD data for debugging
+                    logger.info(f"🔍 APOD data keys: {list(apod_data.keys())}")
                 else:
                     logger.warning("⚠️ No image URL found in APOD data")
+                    logger.warning(f"🔍 Available APOD keys: {list(apod_data.keys()) if apod_data else 'No data'}")
             elif media_type == 'video':
                 # For videos, show thumbnail and add video link
                 video_url = apod_data.get('url')
@@ -333,23 +340,27 @@ class DailyContentPoster:
         async def on_ready():
             logger.info(f"✅ Daily Content Poster connected as {client.user}")
             
-            # Make immediate test posts
-            logger.info("🎯 Making immediate test cat post...")
-            cat_success = await self.post_content_to_channel(client, "cat", immediate_post=True)
-            if cat_success:
-                logger.info("✅ Immediate cat test post successful!")
+            # Only make test posts on first startup
+            if not self.startup_tests_done:
+                logger.info("🎯 Making one-time startup test posts...")
+                
+                logger.info("🎯 Making test cat post...")
+                cat_success = await self.post_content_to_channel(client, "cat", immediate_post=True)
+                if cat_success:
+                    logger.info("✅ Cat test post successful!")
+                
+                # Wait a moment before space post
+                await asyncio.sleep(5)
+                
+                logger.info("🎯 Making test space post...")
+                space_success = await self.post_content_to_channel(client, "space", immediate_post=True)
+                if space_success:
+                    logger.info("✅ Space test post successful!")
+                
+                self.startup_tests_done = True
+                logger.info("✅ Startup tests completed - no more test posts will be made")
             else:
-                logger.error("❌ Immediate cat test post failed!")
-            
-            # Wait a moment before space post
-            await asyncio.sleep(5)
-            
-            logger.info("🎯 Making immediate test space post...")
-            space_success = await self.post_content_to_channel(client, "space", immediate_post=True)
-            if space_success:
-                logger.info("✅ Immediate space test post successful!")
-            else:
-                logger.error("❌ Immediate space test post failed!")
+                logger.info("⏭️ Skipping test posts - already completed")
             
             # Start scheduled posting loop
             await self.posting_loop(client)
