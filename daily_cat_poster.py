@@ -92,28 +92,18 @@ class DailyContentPoster:
             return None
     
     async def generate_space_fact(self, apod_data):
-        """Generate interesting space facts from APOD data or use curated facts"""
+        """Generate minimal space facts"""
         space_facts = [
-            "🌌 The Milky Way galaxy contains an estimated 100-400 billion stars.",
-            "🪐 Saturn's moon Titan has lakes and rivers of liquid methane and ethane.",
-            "🌙 A day on Venus is longer than its year - it takes 243 Earth days to rotate once!",
-            "☄️ The largest asteroid in our solar system, Ceres, is about 940 km in diameter.",
-            "🌟 Neutron stars are so dense that a teaspoon would weigh about 6 billion tons on Earth.",
-            "🚀 The International Space Station travels at about 28,000 km/h (17,500 mph).",
-            "🌍 Earth is the only known planet with plate tectonics, which helps regulate climate.",
-            "⭐ The nearest star to our Sun, Proxima Centauri, is about 4.24 light-years away.",
-            "🪨 Mars has the largest volcano in the solar system: Olympus Mons, 21 km high.",
-            "🌊 Jupiter's moon Europa likely has twice as much water as all Earth's oceans combined.",
+            "🌌 Our galaxy has 100+ billion stars",
+            "🪐 Saturn's moon Titan has methane lakes", 
+            "🌙 Venus days are longer than Venus years",
+            "🌟 Neutron stars weigh 6 billion tons per teaspoon",
+            "🚀 ISS travels 28,000 km/h around Earth",
+            "⭐ Nearest star is 4.24 light-years away",
+            "🪨 Mars volcano Olympus Mons is 21km tall",
+            "🌊 Europa has twice Earth's water volume"
         ]
         
-        # Use APOD explanation as additional context or fallback to curated facts
-        if apod_data and apod_data.get('explanation'):
-            explanation = apod_data['explanation']
-            # Extract interesting facts from the explanation
-            if len(explanation) > 100:
-                return f"🌌 Today's Space Insight: {explanation[:300]}{'...' if len(explanation) > 300 else ''}"
-        
-        # Fallback to curated space facts
         import random
         return random.choice(space_facts)
     
@@ -173,7 +163,7 @@ class DailyContentPoster:
         )
         
         if apod_data:
-            # Add APOD title and explanation
+            # Add APOD title
             title = apod_data.get('title', 'Unknown Title')
             embed.add_field(
                 name=f"🌌 NASA Astronomy Picture of the Day",
@@ -181,40 +171,60 @@ class DailyContentPoster:
                 inline=False
             )
             
-            # Set the NASA image
-            image_url = apod_data.get('url') or apod_data.get('hdurl')
-            if image_url:
-                embed.set_image(url=image_url)
+            # Handle different media types
+            media_type = apod_data.get('media_type', 'image')
             
-            # Add APOD explanation (truncated)
+            if media_type == 'image':
+                # Set the NASA image - try hdurl first (higher quality), then url
+                image_url = apod_data.get('hdurl') or apod_data.get('url')
+                if image_url:
+                    embed.set_image(url=image_url)
+                    logger.info(f"🖼️ Set NASA image: {image_url}")
+                else:
+                    logger.warning("⚠️ No image URL found in APOD data")
+            elif media_type == 'video':
+                # For videos, show thumbnail and add video link
+                video_url = apod_data.get('url')
+                thumbnail_url = apod_data.get('thumbnail_url')
+                if thumbnail_url:
+                    embed.set_image(url=thumbnail_url)
+                if video_url:
+                    embed.add_field(name="🎥 Video", value=f"[Watch Video]({video_url})", inline=True)
+            
+            # Add simplified description (much shorter)
             explanation = apod_data.get('explanation', '')
             if explanation:
-                truncated_explanation = explanation[:400] + "..." if len(explanation) > 400 else explanation
+                truncated_explanation = explanation[:200] + "..." if len(explanation) > 200 else explanation
                 embed.add_field(
                     name="📖 Description",
                     value=truncated_explanation,
                     inline=False
                 )
             
-            # Add date and media type
+            # Add date
             date = apod_data.get('date', 'Unknown Date')
-            media_type = apod_data.get('media_type', 'image')
             embed.add_field(name="📅 Date", value=date, inline=True)
-            embed.add_field(name="🎬 Media Type", value=media_type.title(), inline=True)
             
             # Add copyright if available
             copyright_info = apod_data.get('copyright')
             if copyright_info:
-                embed.add_field(name="©️ Copyright", value=copyright_info[:100], inline=True)
+                embed.add_field(name="©️ Copyright", value=copyright_info[:50], inline=True)
+        else:
+            # Fallback if no APOD data
+            embed.add_field(
+                name="⚠️ NASA APOD Unavailable",
+                value="Unable to fetch today's astronomy picture",
+                inline=False
+            )
         
-        # Add space fact
+        # Add minimal space fact
         embed.add_field(
             name="⭐ Space Fact",
             value=space_fact,
             inline=False
         )
         
-        embed.set_footer(text="Powered by NASA APOD API • Daily at 12PM CST")
+        embed.set_footer(text="NASA APOD • Daily at 12PM CST")
         
         return embed
     
