@@ -2028,14 +2028,34 @@ class WorkingVerificationView(EnhancedView):
             code_found = await sc_verifier.check_verification_code(self.rsi_handle, self.verification_code)
 
             if code_found:
-                # Verification successful
+                # Get profile data to extract display name and avatar
+                profile_data = await sc_verifier.get_profile_data(self.rsi_handle)
+                
+                # Prepare display name with UEE Citizen Record number for the success embed
+                display_name = profile_data.get('display_name', 'Unknown') if profile_data else 'Unknown'
+                citizen_id = profile_data.get('citizen_id', 'N/A') if profile_data else 'N/A'
+                formatted_display_name = f"{display_name} (`{citizen_id}`)"
+
+                # Generate custom verification image with RSI profile picture
+                custom_image_path = None
+                rsi_avatar_url = profile_data.get('avatar_url') if profile_data else None
+                if rsi_avatar_url:
+                    try:
+                        from utils.verification_image_generator import verification_image_generator
+                        custom_image_path = await verification_image_generator.create_verification_image(
+                            rsi_avatar_url, interaction.user.id
+                        )
+                    except Exception as img_error:
+                        print(f"Failed to generate custom verification image: {img_error}")
+
+                # Success embed with custom styling
                 embed = discord.Embed(
                     title="✅ Verification Complete!",
-                    description=f"Successfully verified RSI handle: **{self.rsi_handle}**\n\nYou can now remove the verification code from your profile.",
+                    description=f"Successfully verified RSI handle: **{formatted_display_name}**",
                     color=0x00ff00
                 )
-
-                # Add role and nickname information
+                
+                # Add role information if role was assigned
                 role_info = ""
                 nickname_info = ""
                 
@@ -2048,13 +2068,19 @@ class WorkingVerificationView(EnhancedView):
                             await member.add_roles(verified_role)
                             role_info = f"🎖️ **Role Assigned:** {verified_role.mention}\n"
                         except discord.Forbidden:
-                            embed.add_field(name="Note", value="Could not add verified role (insufficient permissions)", inline=False)
+                            pass  # Ignore permission errors
                     
-                    # Update nickname
+                    # Update nickname with display title if available
                     if member:
                         try:
-                            await member.edit(nick=self.rsi_handle)
-                            nickname_info = f"🏷️ **Nickname Updated:** {self.rsi_handle}\n"
+                            display_title = profile_data.get('display_title') if profile_data else None
+                            if display_title:
+                                new_nickname = f"{self.rsi_handle} | {display_title}"
+                                nickname_info = f"🏷️ **Nickname Updated:** {new_nickname}\n"
+                            else:
+                                new_nickname = self.rsi_handle
+                                nickname_info = f"🏷️ **Nickname Updated:** {new_nickname}\n"
+                            await member.edit(nick=new_nickname)
                         except discord.Forbidden:
                             pass  # Ignore if can't change nickname
                 
@@ -2063,14 +2089,24 @@ class WorkingVerificationView(EnhancedView):
                     value=f"{role_info}{nickname_info}You now have access to verified member features and exclusive channels.",
                     inline=False
                 )
-
+                
                 # Disable the button
                 for item in self.children:
                     if isinstance(item, discord.ui.Button):
                         item.disabled = True
                         item.label = "Verified ✅"
 
-                await interaction.followup.send(embed=embed)
+                # Use custom image if generated successfully, otherwise use default
+                if custom_image_path and os.path.exists(custom_image_path):
+                    # Upload the custom image to Discord
+                    file = discord.File(custom_image_path, filename=f"verification_{interaction.user.id}.png")
+                    embed.set_image(url=f"attachment://verification_{interaction.user.id}.png")
+                    await interaction.followup.send(embed=embed, file=file)
+                else:
+                    # Fallback to default thumbnail
+                    embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+                    await interaction.followup.send(embed=embed)
+                
                 await interaction.edit_original_response(view=self)
 
             else:
