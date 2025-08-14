@@ -1133,7 +1133,12 @@ class SCVerificationCompleteView(discord.ui.View):
                 if db.complete_verification(interaction.user.id, self.handle, display_title):
                     # Get verified role if it exists and set nickname
                     if interaction.guild:
-                        verified_role = discord.utils.get(interaction.guild.roles, name="Verified")
+                        # Get the configured verification role for this guild
+                        verification_role_id = db.get_guild_verification_role(interaction.guild.id)
+                        verified_role = None
+                        if verification_role_id:
+                            verified_role = interaction.guild.get_role(verification_role_id)
+                        
                         if verified_role:
                             try:
                                 member = interaction.guild.get_member(interaction.user.id)
@@ -1189,21 +1194,51 @@ class SCVerificationCompleteView(discord.ui.View):
                         color=0x00ff00
                     )
                     
-                    # Add role information if role was assigned
+                    # Add role and nickname information
                     role_info = ""
                     nickname_info = ""
                     
                     # Check if verified role was added
-                    if interaction.guild:
-                        verified_role = discord.utils.get(interaction.guild.roles, name="Verified")
-                        if verified_role:
-                            role_info = f"🎖️ **Role Assigned:** {verified_role.mention}\n"
+                    if interaction.guild and verified_role:
+                        role_info = f"🎖️ **Role Assigned:** {verified_role.mention}\n"
                     
                     # Check if nickname was updated
-                    if hasattr(self, 'handle') and self.handle:
+                    if display_title:
+                        nickname_info = f"🏷️ **Nickname Updated:** {self.handle} | {display_title}\n"
+                    else:
                         nickname_info = f"🏷️ **Nickname Updated:** {self.handle}\n"
-                        if hasattr(self, 'display_title') and self.display_title:
-                            nickname_info = f"🏷️ **Nickname Updated:** {self.handle} | {self.display_title}\n"
+
+                    # Send lifecycle notification
+                    try:
+                        lifecycle_channel_id = 1328948377810894858
+                        lifecycle_channel = interaction.guild.get_channel(lifecycle_channel_id)
+                        if lifecycle_channel:
+                            lifecycle_embed = discord.Embed(
+                                title="✅ User Verified",
+                                description=f"{interaction.user.mention} has completed Star Citizen verification",
+                                color=0x00ff00
+                            )
+                            lifecycle_embed.add_field(
+                                name="RSI Handle",
+                                value=f"**{self.handle}**",
+                                inline=True
+                            )
+                            lifecycle_embed.add_field(
+                                name="User",
+                                value=f"{interaction.user.mention}",
+                                inline=True
+                            )
+                            if verified_role:
+                                lifecycle_embed.add_field(
+                                    name="Role Assigned",
+                                    value=verified_role.mention,
+                                    inline=True
+                                )
+                            lifecycle_embed.set_footer(text="CARTEL Verification System")
+                            await lifecycle_channel.send(embed=lifecycle_embed)
+                            print(f"✅ Sent lifecycle notification for {interaction.user} verification")
+                    except Exception as e:
+                        print(f"❌ Error sending lifecycle notification: {e}")
                     
                     embed.add_field(
                         name="🎉 Welcome to the Community!",
