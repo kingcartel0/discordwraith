@@ -2221,18 +2221,51 @@ class ProfileConfirmationView(EnhancedView):
                 print(f"⚠️ No verification role configured for guild {interaction.guild.id}")
             
             if db.complete_verification(self.user_id, self.handle):
-                # Handle role assignment
+                # Get profile data for enhanced completion
+                from utils.working_sc_verification import WorkingSCVerifier
+                verifier = WorkingSCVerifier()
+                profile_data = await verifier.get_profile_data(self.handle)
+                
+                # Prepare display name with UEE Citizen Record number for the success embed
+                display_name = profile_data.get('display_name', 'Unknown') if profile_data else 'Unknown'
+                citizen_id = profile_data.get('citizen_id', 'N/A') if profile_data else 'N/A'
+                formatted_display_name = f"{display_name} (`{citizen_id}`)"
+
+                # Generate custom verification image with RSI profile picture
+                custom_image_path = None
+                rsi_avatar_url = profile_data.get('avatar_url') if profile_data else None
+                if rsi_avatar_url:
+                    try:
+                        from utils.verification_image_generator import verification_image_generator
+                        custom_image_path = await verification_image_generator.create_verification_image(
+                            rsi_avatar_url, interaction.user.id
+                        )
+                    except Exception as img_error:
+                        print(f"Failed to generate custom verification image: {img_error}")
+
+                # Handle role assignment and build role info
+                role_info = ""
+                nickname_info = ""
+                
                 try:
                     member = interaction.guild.get_member(self.user_id)
                     if member and verification_role:
                         await member.add_roles(verification_role)
                         print(f"✅ Added verification role to {member}")
+                        role_info = f"🎖️ **Role Assigned:** {verification_role.mention}\n"
                         
-                        # Set nickname format: {rsi_handle}
+                        # Set nickname with display title if available
                         try:
                             if interaction.guild.me.guild_permissions.manage_nicknames:
-                                await member.edit(nick=self.handle)
-                                print(f"✅ Set nickname to: {self.handle}")
+                                display_title = profile_data.get('display_title') if profile_data else None
+                                if display_title:
+                                    new_nickname = f"{self.handle} | {display_title}"
+                                    nickname_info = f"🏷️ **Nickname Updated:** {new_nickname}\n"
+                                else:
+                                    new_nickname = self.handle
+                                    nickname_info = f"🏷️ **Nickname Updated:** {new_nickname}\n"
+                                await member.edit(nick=new_nickname)
+                                print(f"✅ Set nickname to: {new_nickname}")
                             else:
                                 print(f"❌ Bot lacks 'Manage Nicknames' permission")
                         except Exception as nick_error:
@@ -2241,11 +2274,17 @@ class ProfileConfirmationView(EnhancedView):
                 except Exception as role_error:
                     print(f"❌ Failed to add role: {role_error}")
                 
-                # Success message
+                # Enhanced success message
                 embed = discord.Embed(
                     title="✅ Verification Complete!",
-                    description=f"Successfully verified RSI handle: **{self.handle}**\n\nYou can now remove the verification code from your RSI profile bio.",
+                    description=f"Successfully verified RSI handle: **{formatted_display_name}**",
                     color=0x00ff00
+                )
+                
+                embed.add_field(
+                    name="🎉 Welcome to the Community!",
+                    value=f"{role_info}{nickname_info}You now have access to verified member features and exclusive channels.",
+                    inline=False
                 )
                 
                 # Send lifecycle notification
@@ -2280,14 +2319,26 @@ class ProfileConfirmationView(EnhancedView):
                 except Exception as e:
                     print(f"❌ Error sending lifecycle notification: {e}")
 
+                # Send enhanced verification completion with custom image
+                if custom_image_path and os.path.exists(custom_image_path):
+                    # Upload the custom image to Discord
+                    file = discord.File(custom_image_path, filename=f"verification_{interaction.user.id}.png")
+                    embed.set_image(url=f"attachment://verification_{interaction.user.id}.png")
+                    await interaction.followup.send(embed=embed, file=file, ephemeral=True)
+                else:
+                    # Fallback to default thumbnail
+                    embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+                    await interaction.followup.send(embed=embed, ephemeral=True)
+                
+                await verifier.close()
+
             else:
                 embed = discord.Embed(
                     title="❌ Verification Failed",
                     description="Could not complete verification. Please try again.",
                     color=0xff0000
                 )
-
-            await interaction.followup.send(embed=embed, ephemeral=True)
+                await interaction.followup.send(embed=embed, ephemeral=True)
 
         except Exception as e:
             embed = discord.Embed(
