@@ -934,11 +934,11 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Create title with display name that links to RSI profile
             profile_url = f"https://robertsspaceindustries.com/citizens/{handle}"
             embed = discord.Embed(
-                title=display_name,  # Use just the display name, not formatted version
+                title=formatted_display_name,  # Use formatted display name with citizen ID
                 url=profile_url,
                 color=0x2b2d31
             )
-            print(f"✅ Created profile embed with title: {display_name}")
+            print(f"✅ Created profile embed with title: {formatted_display_name}")
 
             # Extract location and language info from the profile data
             location_info = "N/A"
