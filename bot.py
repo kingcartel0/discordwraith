@@ -459,12 +459,12 @@ class GiveawayView(EnhancedView):
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
-                description="We've given away **$376.87** worth of prizes to our community members!",
+                description="We've given away **$387.61** worth of prizes to our community members!",
                 color=0x7289da
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7 subscriptions worth $69.93\n• Discord Nameplates: 3 exclusive items worth $15.97\n• Bot Subscriptions: 1 lifetime subscription worth $31.00",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 8 subscriptions worth $80.67 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $15.97\n• Bot Subscriptions: 1 lifetime subscription worth $31.00",
                 inline=False
             )
             overview_embed.add_field(
@@ -530,7 +530,7 @@ class GiveawayView(EnhancedView):
             # Discord Nitro embed
             discord_nitro_embed = discord.Embed(
                 title="💎 Discord Nitro Subscriptions",
-                description="**7x subscriptions given away**\nValue: $9.99 each\nTotal Value: $69.93",
+                description="**8x subscriptions given away**\nValue: $9.99 each + tax ($10.74)\nTotal Value: $80.67 (including NE tax)",
                 color=0x5865f2
             )
 
@@ -546,11 +546,16 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             discord_nitro_embed.add_field(
+                name="💰 Tax Information",
+                value="• Base Price: $9.99/month\n• NE Sales Tax (7.5%): $0.75\n• Final Price: $10.74/month\n• Location: Omaha, NE 68104",
+                inline=False
+            )
+            discord_nitro_embed.add_field(
                 name="📸 Proof",
                 value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
                 inline=False
             )
-            discord_nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
+            discord_nitro_embed.set_footer(text="CARTEL • Premium Discord experience • Prices include applicable taxes")
             embeds.append(discord_nitro_embed)
 
 
