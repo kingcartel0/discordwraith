@@ -547,7 +547,7 @@ class GiveawayView(EnhancedView):
             )
             discord_nitro_embed.add_field(
                 name="💰 Tax Information",
-                value="• Base Price: $9.99/month\n• NE Sales Tax (7.5%): $0.75\n• Final Price: $10.74/month\n• Location: Omaha, NE 68104",
+                value="• Base Price: $9.99/month\n• Sales Tax (7.5%): $0.75\n• Final Price: $10.74/month",
                 inline=False
             )
             discord_nitro_embed.add_field(
