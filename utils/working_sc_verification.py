@@ -1170,20 +1170,57 @@ class SCVerificationCompleteView(discord.ui.View):
                     citizen_id = self.profile_data.get('citizen_id', 'N/A')
                     formatted_display_name = f"{display_name} (`{citizen_id}`)" # Using backticks for monospace
 
-                    # Success embed
+                    # Generate custom verification image with RSI profile picture
+                    custom_image_path = None
+                    rsi_avatar_url = self.profile_data.get('avatar_url')
+                    if rsi_avatar_url:
+                        try:
+                            from utils.verification_image_generator import verification_image_generator
+                            custom_image_path = await verification_image_generator.create_verification_image(
+                                rsi_avatar_url, interaction.user.id
+                            )
+                        except Exception as img_error:
+                            logger.error(f"Failed to generate custom verification image: {img_error}")
+
+                    # Success embed with custom styling
                     embed = discord.Embed(
                         title="✅ Verification Complete!",
                         description=f"Successfully verified RSI handle: **{formatted_display_name}**",
                         color=0x00ff00
                     )
+                    
+                    # Add role information if role was assigned
+                    role_info = ""
+                    nickname_info = ""
+                    
+                    # Check if verified role was added
+                    if interaction.guild:
+                        verified_role = discord.utils.get(interaction.guild.roles, name="Verified")
+                        if verified_role:
+                            role_info = f"🎖️ **Role Assigned:** {verified_role.mention}\n"
+                    
+                    # Check if nickname was updated
+                    if hasattr(self, 'handle') and self.handle:
+                        nickname_info = f"🏷️ **Nickname Updated:** {self.handle}\n"
+                        if hasattr(self, 'display_title') and self.display_title:
+                            nickname_info = f"🏷️ **Nickname Updated:** {self.handle} | {self.display_title}\n"
+                    
                     embed.add_field(
-                        name="🎉 Welcome!",
-                        value="You now have access to verified member features.",
+                        name="🎉 Welcome to the Community!",
+                        value=f"{role_info}{nickname_info}You now have access to verified member features and exclusive channels.",
                         inline=False
                     )
-                    embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
-
-                    await interaction.followup.send(embed=embed, ephemeral=True)
+                    
+                    # Use custom image if generated successfully, otherwise use default
+                    if custom_image_path and os.path.exists(custom_image_path):
+                        # Upload the custom image to Discord
+                        file = discord.File(custom_image_path, filename=f"verification_{interaction.user.id}.png")
+                        embed.set_image(url=f"attachment://verification_{interaction.user.id}.png")
+                        await interaction.followup.send(embed=embed, file=file, ephemeral=True)
+                    else:
+                        # Fallback to default thumbnail
+                        embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+                        await interaction.followup.send(embed=embed, ephemeral=True)
                 else:
                     await interaction.followup.send("❌ Database error during verification.", ephemeral=True)
             else:

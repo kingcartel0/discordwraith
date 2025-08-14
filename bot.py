@@ -2037,6 +2037,10 @@ class WorkingVerificationView(EnhancedView):
                     color=0x00ff00
                 )
 
+                # Add role and nickname information
+                role_info = ""
+                nickname_info = ""
+                
                 # Add verified role if it exists
                 if interaction.guild:
                     verified_role = discord.utils.get(interaction.guild.roles, name="Verified")
@@ -2044,9 +2048,23 @@ class WorkingVerificationView(EnhancedView):
                     if verified_role and member and verified_role not in member.roles:
                         try:
                             await member.add_roles(verified_role)
-                            embed.add_field(name="Role Added", value=f"You've been given the {verified_role.mention} role!", inline=False)
+                            role_info = f"🎖️ **Role Assigned:** {verified_role.mention}\n"
                         except discord.Forbidden:
                             embed.add_field(name="Note", value="Could not add verified role (insufficient permissions)", inline=False)
+                    
+                    # Update nickname
+                    if member:
+                        try:
+                            await member.edit(nick=self.rsi_handle)
+                            nickname_info = f"🏷️ **Nickname Updated:** {self.rsi_handle}\n"
+                        except discord.Forbidden:
+                            pass  # Ignore if can't change nickname
+                
+                embed.add_field(
+                    name="🎉 Welcome to the Community!",
+                    value=f"{role_info}{nickname_info}You now have access to verified member features and exclusive channels.",
+                    inline=False
+                )
 
                 # Disable the button
                 for item in self.children:
