@@ -176,8 +176,19 @@ class GiveawayView(ui.View):
                 color=0x5865f2
             )
 
-            # Set local Discord nameplate image
-            discord_nameplate_embed.set_image(url="https://a55d1a42-bb53-4b4c-a3e9-6d553aa5e9e5-00-7x4fn4gc2b9c.kirk.replit.dev/static/discord_nameplates.png")
+            # Set local Discord nameplate image using dynamic domain
+            import os
+            replit_domain = os.getenv('REPLIT_DOMAINS') or os.getenv('REPLIT_DEV_DOMAIN') or os.getenv('REPLIT_URL')
+            if replit_domain:
+                if replit_domain.startswith(('http://', 'https://')):
+                    domain = replit_domain.split('://', 1)[1]
+                else:
+                    domain = replit_domain
+                nameplate_url = f"https://{domain}/static/discord_nameplates.png"
+                discord_nameplate_embed.set_image(url=nameplate_url)
+            else:
+                # Fallback to external hosted image
+                discord_nameplate_embed.set_image(url="https://i.ibb.co/9yKt2hZ/discord-nameplates.png")
 
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
@@ -207,7 +218,7 @@ class GiveawayView(ui.View):
                 color=0xff0000
             )
 
-            # Set specific Bleed Bot image
+            # Set Bleed Bot image - use external since no local file exists
             bleed_embed.set_image(url="https://i.ibb.co/hR8qF4Qp/0bleed.jpg")
 
             # Set specific Bleed Bot thumbnail
