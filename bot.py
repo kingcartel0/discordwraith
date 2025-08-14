@@ -618,7 +618,7 @@ class GiveawayView(EnhancedView):
                 color=0xff4444
             )
 
-            # Set specific Bleed Bot large image
+            # Set Bleed Bot image - use external since no local file exists
             bot_subscription_embed.set_image(url="https://i.ibb.co/MkC8QDFz/0bleedss.png")
 
             # Set specific Bleed Bot thumbnail
