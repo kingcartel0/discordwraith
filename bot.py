@@ -618,8 +618,19 @@ class GiveawayView(EnhancedView):
                 color=0xff4444
             )
 
-            # Set Bleed Bot image - use the correct bleed bot image
-            bot_subscription_embed.set_image(url="https://i.ibb.co/k2hb1tvL/0bf610best.jpg")
+            # Set Bleed Bot image using local file with dynamic domain
+            import os
+            replit_domain = os.getenv('REPLIT_DOMAINS') or os.getenv('REPLIT_DEV_DOMAIN') or os.getenv('REPLIT_URL')
+            if replit_domain:
+                if replit_domain.startswith(('http://', 'https://')):
+                    domain = replit_domain.split('://', 1)[1]
+                else:
+                    domain = replit_domain
+                bleed_bot_url = f"https://{domain}/static/bleed_bot_interface.png"
+                bot_subscription_embed.set_image(url=bleed_bot_url)
+            else:
+                # Fallback to external hosted image
+                bot_subscription_embed.set_image(url="https://i.ibb.co/k2hb1tvL/0bf610best.jpg")
 
             # Set specific Bleed Bot thumbnail
             bot_subscription_embed.set_thumbnail(url="https://i.ibb.co/V0J0DFVc/0bleed.png")
