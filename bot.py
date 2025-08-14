@@ -3884,13 +3884,20 @@ async def verified_users_cmd(interaction: discord.Interaction):
         profile_data = await verifier.get_profile_data(handle)
         await verifier.close()
         
-        # Create the profile confirmation embed
-        embed = await create_profile_confirmation_embed(user_id, handle, profile_data, interaction.guild)
+        # Create the profile confirmation format with 2 embeds like SCBot
+        # 1. Question embed (above profile)
+        confirmation_embed = discord.Embed(
+            description="Browse verified users with profile confirmation format",
+            color=0x2b2d31
+        )
+        
+        # 2. Profile embed (main content)
+        profile_embed = await create_profile_confirmation_embed(user_id, handle, profile_data, interaction.guild)
         
         # Create dropdown view
         view = VerifiedUsersView(verified_users, interaction.guild)
         
-        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        await interaction.followup.send(embeds=[confirmation_embed, profile_embed], view=view, ephemeral=True)
         
     except Exception as e:
         logger.error(f"❌ Error in verified users command: {e}")
@@ -4211,23 +4218,50 @@ async def create_profile_confirmation_embed(user_id: int, handle: str, profile_d
     # Extract profile information exactly like verification confirmation
     display_name = profile_data.get('display_name', 'Unknown')
     citizen_id = profile_data.get('citizen_id', 'N/A')
-    enlisted_date = profile_data.get('enlisted', 'N/A')
+    
+    # Handle enlisted date with Unix timestamp formatting like verification
+    enlisted_unix = profile_data.get('enlisted_unix', int(datetime(2012, 10, 10).timestamp()))
+    enlisted_date = f"<t:{enlisted_unix}:D>" if enlisted_unix else 'N/A'
+    
+    # Extract location and language with same logic as verification
+    location_info = "N/A"
+    language_info = "N/A"
+    
     location = profile_data.get('location', 'N/A')
+    if location and location != 'N/A':
+        if isinstance(location, dict):
+            country = location.get('country', '')
+            region = location.get('region', '')
+            if country and region:
+                location_info = f"{region}, {country}"
+            elif country:
+                location_info = country
+        elif isinstance(location, str):
+            location_info = location
+    
     language = profile_data.get('language', 'N/A')
+    fluency = profile_data.get('fluency', [])
+    if language and language != 'N/A':
+        language_info = language
+    elif fluency and isinstance(fluency, list) and len(fluency) > 0:
+        valid_languages = [lang for lang in fluency if lang and lang.strip()]
+        if valid_languages:
+            language_info = ", ".join(valid_languages)
+    
     organization = profile_data.get('organization')
     
     # Format the title with UEE Citizen Record (exactly like verification)
     formatted_title = f"{display_name} ({citizen_id})"
     
-    # Create main embed with Star Citizen blue color
+    # Create main embed with same color as verification confirmation 
     embed = discord.Embed(
         title=formatted_title,
         url=f"https://robertsspaceindustries.com/citizens/{handle}",
-        color=0x2B6DB1  # Star Citizen blue
+        color=0x2b2d31  # Same color as verification confirmation
     )
     
     # Add profile information field (exactly like verification confirmation)
-    profile_info = f"**RSI Handle:** `@{handle}`\n**Enlisted:** {enlisted_date}\n**Location:** {location}\n**Language:** {language}"
+    profile_info = f"**RSI Handle:** `@{handle.lower()}`\n**Enlisted:** {enlisted_date}\n**Location:** {location_info}\n**Language:** {language_info}"
     
     embed.add_field(
         name="Profile Information",
@@ -4240,39 +4274,20 @@ async def create_profile_confirmation_embed(user_id: int, handle: str, profile_d
     if profile_pic_url:
         embed.set_thumbnail(url=profile_pic_url)
     
-    # Add organization banner if available
-    if organization:
-        org_name = organization.get('name', 'Unknown')
-        org_sid = organization.get('sid', '')
-        # Try to get the banner from the organization
-        if org_sid:
-            try:
-                # Fetch organization page to get banner
-                import aiohttp
-                async with aiohttp.ClientSession() as session:
-                    async with session.get(f"https://robertsspaceindustries.com/orgs/{org_sid}") as response:
-                        if response.status == 200:
-                            html = await response.text()
-                            import re
-                            # Look for banner patterns
-                            banner_patterns = [
-                                r'<img[^>]+class="[^"]*banner[^"]*"[^>]+src="([^"]+)"',
-                                r'style="background-image:\s*url\([\'"]([^\'")]+banner[^\'")]*)[\'"]',
-                                r'<div[^>]*class="[^"]*banner[^"]*"[^>]*background-image:\s*url\([\'"]([^\'")]+)',
-                                r'"banner"[^>]*"url":"([^"]+)"',
-                                r'banner[^>]*src="([^"]+)"'
-                            ]
-                            
-                            for pattern in banner_patterns:
-                                banner_match = re.search(pattern, html, re.IGNORECASE)
-                                if banner_match:
-                                    banner_url = banner_match.group(1)
-                                    if not banner_url.startswith('http'):
-                                        banner_url = f"https://robertsspaceindustries.com{banner_url}"
-                                    embed.set_image(url=banner_url)
-                                    break
-            except:
-                pass  # Banner fetch failed, continue without it
+    # Add organization banner (use default banner like in verification)
+    org_banner_url = "https://i.ibb.co/ZRSrt0Ph/0coc-1.jpg"  # Default banner
+    if organization and organization.get('sid'):
+        try:
+            # Use a simplified banner approach like in verification
+            org_sid = organization.get('sid', '')
+            if org_sid:
+                # Try to construct a direct banner URL (this matches verification logic)
+                org_banner_url = f"https://robertsspaceindustries.com/rsi/static/images/organization/defaults/logo/{org_sid}.jpg"
+        except:
+            pass  # Use default banner if fetching fails
+    
+    # Set the organization banner image
+    embed.set_image(url=org_banner_url)
     
     return embed
 
@@ -4343,11 +4358,15 @@ class VerifiedUsersDropdown(discord.ui.Select):
             profile_data = await verifier.get_profile_data(handle)
             await verifier.close()
             
-            # Create updated embed in profile confirmation format
-            embed = await create_profile_confirmation_embed(user_id, handle, profile_data, self.guild)
+            # Create updated embeds in profile confirmation format
+            confirmation_embed = discord.Embed(
+                description="Browse verified users with profile confirmation format",
+                color=0x2b2d31
+            )
+            profile_embed = await create_profile_confirmation_embed(user_id, handle, profile_data, self.guild)
             
-            # Update the message
-            await interaction.edit_original_response(embed=embed)
+            # Update the message with both embeds
+            await interaction.edit_original_response(embeds=[confirmation_embed, profile_embed])
             
         except Exception as e:
             logger.error(f"❌ Error in dropdown callback: {e}")
