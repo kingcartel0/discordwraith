@@ -36,29 +36,26 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
         if not avatar_url:
             avatar_url = "https://i.ibb.co/60WFJZpv/0rsibrick.png"
         
-        # Load the custom background template
+        # Load the clean background template provided by user
         try:
-            background_path = "./attached_assets/012312312(1)_1755217912993.png"
-            logger.info(f"Attempting to load background from: {background_path}")
+            background_path = "./attached_assets/012312312(1)_1755220673803.png"
+            logger.info(f"Attempting to load clean background from: {background_path}")
             
             if os.path.exists(background_path):
                 background_image = Image.open(background_path).convert("RGBA")
                 image = background_image.copy()
                 width, height = image.size
-                logger.info(f"Successfully loaded background template: {width}x{height}")
+                logger.info(f"Successfully loaded clean background template: {width}x{height}")
             else:
-                logger.warning(f"Background template not found at {background_path}")
-                # Fallback to original background if template not found
-                width, height = 800, 400
-                background_color = (43, 45, 49)
-                image = Image.new('RGB', (width, height), background_color)
+                # Fallback to simple background if template not found
+                width, height = 790, 540
+                image = Image.new('RGB', (width, height), (65, 130, 200))
                 logger.info("Using fallback background")
         except Exception as e:
             logger.error(f"Failed to load background template: {e}")
-            # Fallback to original background
-            width, height = 800, 400
-            background_color = (43, 45, 49)
-            image = Image.new('RGB', (width, height), background_color)
+            # Fallback to simple background
+            width, height = 790, 540
+            image = Image.new('RGB', (width, height), (65, 130, 200))
             logger.info("Using fallback background due to error")
         
         draw = ImageDraw.Draw(image)
@@ -104,7 +101,7 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             image.paste(avatar_image, (square_x, square_y), avatar_image)
             logger.info(f"Positioned {square_width}x{square_height} avatar at exact coordinates ({square_x}, {square_y}) to fill transparent square")
         
-        # Remove all text - just show the avatar image only
+        # No text rendering - clean image with just the avatar
         
         # Convert to BytesIO
         image_buffer = io.BytesIO()
