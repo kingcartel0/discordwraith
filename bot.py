@@ -3926,13 +3926,13 @@ async def verified_users_cmd(interaction: discord.Interaction):
         conn = psycopg2.connect(database_url)
         cur = conn.cursor()
         
-        # Get verified users with display titles from both tables
+        # Get verified users with display titles and verification details from both tables
         cur.execute("""
-            SELECT DISTINCT user_id, sc_handle, display_title, verification_date as verified_at 
+            SELECT DISTINCT user_id, sc_handle, display_title, verification_date as verified_at, verified_by, verification_method
             FROM verified_users 
             WHERE sc_handle IS NOT NULL
             UNION 
-            SELECT DISTINCT user_id, rsi_handle as sc_handle, display_title, verified_at 
+            SELECT DISTINCT user_id, rsi_handle as sc_handle, display_title, verified_at, verified_by, 'SCBot' as verification_method
             FROM sc_verifications 
             WHERE verified = true AND rsi_handle IS NOT NULL
             ORDER BY verified_at DESC
@@ -3946,7 +3946,7 @@ async def verified_users_cmd(interaction: discord.Interaction):
         
         # Create initial embed with first user's profile
         first_user = verified_users[0]
-        user_id, handle, display_title, verified_at = first_user
+        user_id, handle, display_title, verified_at, verified_by, verification_method = first_user
         
         # Get fresh profile data for the first user
         from utils.working_sc_verification import WorkingSCVerifier
@@ -3962,7 +3962,7 @@ async def verified_users_cmd(interaction: discord.Interaction):
         )
         
         # 2. Profile embed (main content)
-        profile_embed = await create_profile_confirmation_embed(user_id, handle, profile_data, interaction.guild)
+        profile_embed = await create_profile_confirmation_embed(user_id, handle, profile_data, interaction.guild, verified_by, verification_method, verified_at)
         
         # Create dropdown view
         view = VerifiedUsersView(verified_users, interaction.guild)
@@ -4266,7 +4266,7 @@ async def starcitizen_command(interaction: discord.Interaction, info_type: app_c
         )
         await interaction.followup.send(embed=embed)
 
-async def create_profile_confirmation_embed(user_id: int, handle: str, profile_data: dict, guild: discord.Guild):
+async def create_profile_confirmation_embed(user_id: int, handle: str, profile_data: dict, guild: discord.Guild, verified_by: int = None, verification_method: str = None, verified_at=None):
     """Create a profile confirmation embed matching the verification style"""
     
     # Get Discord user
@@ -4359,6 +4359,40 @@ async def create_profile_confirmation_embed(user_id: int, handle: str, profile_d
     # Set the organization banner image
     embed.set_image(url=org_banner_url)
     
+    # Add verification details if available
+    if verified_by or verification_method or verified_at:
+        verification_info = ""
+        
+        # Add Discord user mention who verified
+        if verified_by:
+            try:
+                verifier_user = guild.get_member(verified_by) or await guild.fetch_member(verified_by)
+                verification_info += f"**Verified by:** {verifier_user.mention}\n"
+            except:
+                verification_info += f"**Verified by:** <@{verified_by}>\n"
+        
+        # Add verification method
+        if verification_method:
+            verification_info += f"**Method:** {verification_method}\n"
+        
+        # Add verification date
+        if verified_at:
+            try:
+                if hasattr(verified_at, 'timestamp'):
+                    unix_timestamp = int(verified_at.timestamp())
+                    verification_info += f"**Verified:** <t:{unix_timestamp}:F>"
+                else:
+                    verification_info += f"**Verified:** {verified_at}"
+            except:
+                verification_info += f"**Verified:** {verified_at}"
+        
+        if verification_info:
+            embed.add_field(
+                name="Verification Details",
+                value=verification_info.strip(),
+                inline=False
+            )
+    
     return embed
 
 class VerifiedUsersView(discord.ui.View):
@@ -4371,7 +4405,7 @@ class VerifiedUsersView(discord.ui.View):
         
         # Create dropdown options (max 25)
         options = []
-        for i, (user_id, handle, display_title, verified_at) in enumerate(verified_users[:25]):
+        for i, (user_id, handle, display_title, verified_at, verified_by, verification_method) in enumerate(verified_users[:25]):
             try:
                 user = guild.get_member(user_id)
                 user_name = user.display_name if user else f"User {user_id}"
@@ -4420,7 +4454,7 @@ class VerifiedUsersDropdown(discord.ui.Select):
         try:
             # Get selected user index
             selected_index = int(self.values[0])
-            user_id, handle, display_title, verified_at = self.verified_users[selected_index]
+            user_id, handle, display_title, verified_at, verified_by, verification_method = self.verified_users[selected_index]
             
             # Get fresh profile data
             from utils.working_sc_verification import WorkingSCVerifier
@@ -4433,7 +4467,7 @@ class VerifiedUsersDropdown(discord.ui.Select):
                 description="Browse verified users with profile confirmation format",
                 color=0x2b2d31
             )
-            profile_embed = await create_profile_confirmation_embed(user_id, handle, profile_data, self.guild)
+            profile_embed = await create_profile_confirmation_embed(user_id, handle, profile_data, self.guild, verified_by, verification_method, verified_at)
             
             # Update the message with both embeds
             await interaction.edit_original_response(embeds=[confirmation_embed, profile_embed])
