@@ -84,10 +84,10 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
                         avatar_data = await response.read()
                         avatar_image = Image.open(io.BytesIO(avatar_data)).convert("RGBA")
                         
-                        # Based on precise template analysis: transparent square is 151x150 pixels
+                        # Based on corrected template analysis: transparent square is 51x50 pixels
                         # The profile picture must completely fill this transparent area
-                        square_width = 151  # Exact width of transparent square
-                        square_height = 150  # Exact height of transparent square
+                        square_width = 51  # Exact width of transparent square
+                        square_height = 50  # Exact height of transparent square
                         avatar_image = avatar_image.resize((square_width, square_height), Image.Resampling.LANCZOS)
                         logger.info(f"Resized avatar to {square_width}x{square_height} pixels to fill transparent square")
         except Exception as e:
