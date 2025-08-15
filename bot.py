@@ -3451,6 +3451,75 @@ async def update_scbot_panel(interaction: discord.Interaction):
     except Exception as e:
         await interaction.followup.send(f"❌ Error updating panel: {str(e)}", ephemeral=True)
 
+# Send SCBot panel to specified channel command
+@bot.tree.command(name="send_scbot_panel", description="Send SCBot verification panel to a specific channel")
+@app_commands.describe(channel="Channel to send the SCBot panel to")
+async def send_scbot_panel(interaction: discord.Interaction, channel: discord.TextChannel):
+    """Send SCBot verification panel to the specified channel"""
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ Administrator permissions required.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        # Create the SCBot verification embed
+        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+        embed.add_field(
+            name="**ORG Requirements:**",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            inline=False
+        )
+        
+        # Add Star Citizen current event information
+        try:
+            current_event = await sc_events_tracker.get_current_events()
+            if current_event:
+                event_field = sc_events_tracker.format_event_field(current_event)
+                embed.add_field(
+                    name=event_field['name'],
+                    value=event_field['value'],
+                    inline=event_field.get('inline', False)
+                )
+                # Use event image if available
+                if event_field.get('image_url'):
+                    embed.set_image(url=event_field['image_url'])
+                else:
+                    embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+            else:
+                embed.add_field(
+                    name="🌌 **Star Citizen Events**",
+                    value="No current events found",
+                    inline=False
+                )
+                embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+        except Exception as e:
+            print(f"❌ Error fetching event info: {e}")
+            embed.add_field(
+                name="🌌 **Star Citizen Events**",
+                value="Event information temporarily unavailable",
+                inline=False
+            )
+            embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+        
+        embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+        
+        # Create the verification view
+        view = SCBotVerificationView()
+        
+        # Send the panel with YouTube video
+        youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
+        new_message = await channel.send(content=youtube_url)
+        await asyncio.sleep(3)  # Wait for Discord to generate rich embed
+        
+        # Edit to add the embed and view
+        await new_message.edit(content=None, embed=embed, view=view)
+        
+        await interaction.followup.send(f"✅ SCBot verification panel sent to {channel.mention}!", ephemeral=True)
+        
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error sending panel: {str(e)}", ephemeral=True)
+
 async def auto_update_scbot_panel():
     """Automatically update the SCBot panel with YouTube video on startup"""
     try:
