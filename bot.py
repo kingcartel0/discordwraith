@@ -2013,25 +2013,42 @@ async def on_member_remove(member):
         
         # Delete all messages from this user across all channels first
         deleted_messages = 0
+        print(f"🧹 Starting message cleanup for {member.display_name} ({member.id})")
         try:
-            for channel in member.guild.channels:
-                if isinstance(channel, discord.TextChannel):
-                    try:
-                        # Use purge to delete messages from this specific user
-                        def is_user_message(message):
-                            return message.author.id == member.id
-                        
-                        deleted = await channel.purge(limit=None, check=is_user_message, bulk=True)
-                        deleted_messages += len(deleted)
-                        
-                        if len(deleted) > 0:
-                            print(f"🗑️ Deleted {len(deleted)} messages from {channel.name}")
-                    except discord.Forbidden:
-                        print(f"⚠️ No permission to delete messages in {channel.name}")
-                    except discord.HTTPException as e:
-                        print(f"⚠️ HTTP error deleting messages in {channel.name}: {e}")
-                    except Exception as e:
-                        print(f"⚠️ Error deleting messages in {channel.name}: {e}")
+            channel_count = len([c for c in member.guild.channels if isinstance(c, discord.TextChannel)])
+            print(f"🧹 Processing {channel_count} text channels for message cleanup")
+            
+            # Add timeout for message cleanup to prevent hanging
+            async def cleanup_with_timeout():
+                for channel in member.guild.channels:
+                    if isinstance(channel, discord.TextChannel):
+                        try:
+                            # Use purge to delete messages from this specific user
+                            def is_user_message(message):
+                                return message.author.id == member.id
+                            
+                            # Limit message purge to prevent rate limiting (last 100 messages only)
+                            deleted = await channel.purge(limit=100, check=is_user_message, bulk=True)
+                            deleted_messages += len(deleted)
+                            
+                            if len(deleted) > 0:
+                                print(f"🗑️ Deleted {len(deleted)} messages from {channel.name}")
+                            
+                            # Small delay to prevent rate limiting
+                            await asyncio.sleep(0.1)
+                        except discord.Forbidden:
+                            print(f"⚠️ No permission to delete messages in {channel.name}")
+                        except discord.HTTPException as e:
+                            print(f"⚠️ HTTP error deleting messages in {channel.name}: {e}")
+                        except Exception as e:
+                            print(f"⚠️ Error deleting messages in {channel.name}: {e}")
+                return deleted_messages
+            
+            # Run cleanup with 30 second timeout
+            try:
+                deleted_messages = await asyncio.wait_for(cleanup_with_timeout(), timeout=30.0)
+            except asyncio.TimeoutError:
+                print("⚠️ Message cleanup timed out after 30 seconds, proceeding with ban")
         except Exception as e:
             print(f"❌ Error during message cleanup: {e}")
         
