@@ -16,6 +16,10 @@ from dotenv import load_dotenv
 # Load environment variables
 load_dotenv()
 
+# Initialize Sentry monitoring
+from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
+init_sentry("Price Refresh Workflow")
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -133,6 +137,7 @@ class PriceRefreshWorkflow:
                 
             except Exception as e:
                 logger.error(f"❌ Error in price refresh loop: {e}")
+                capture_workflow_exception(e, "Price Refresh Workflow", {"operation": "price_refresh_loop"})
                 await asyncio.sleep(60)  # Wait before retrying
     
     async def refresh_guild_prices(self, client, guild_id):

@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 # Load environment variables
 load_dotenv()
 
+# Initialize Sentry monitoring
+from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
+init_sentry("Isolated Lootbox Bot")
+
 # Import lootbox utilities
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_commands import LootboxCommands
