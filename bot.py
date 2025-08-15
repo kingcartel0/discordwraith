@@ -1853,6 +1853,112 @@ star_citizen_wiki = StarCitizenWikiAPI()
 # Initialize Animation Theme Commands
 theme_commands = AnimationThemeCommands(bot)
 
+# Welcome DM system for new members
+@bot.event
+async def on_member_join(member):
+    """Send warning DM to new members about ban-on-leave policy"""
+    try:
+        # Check if this is the target guild
+        if member.guild.id != 872042429472178208:  # CARTEL guild ID
+            return
+            
+        # Don't DM bots
+        if member.bot:
+            return
+            
+        print(f"👋 New member joined: {member.display_name} ({member.id}) - sending welcome DM")
+        
+        # Get server info for the DM
+        guild = member.guild
+        server_icon = guild.icon.url if guild.icon else None
+        server_banner = guild.banner.url if guild.banner else None
+        
+        # Create warning embed
+        embed = discord.Embed(
+            title="⚠️ IMPORTANT: CARTEL Server Policy",
+            description="**PERMANENT BAN WARNING**\n\nWelcome to CARTEL! Please read this important policy carefully:",
+            color=0xff4444,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        embed.add_field(
+            name="🚫 Ban-on-Leave Policy",
+            value="**If you leave this server at any time, you will be PERMANENTLY BANNED with NO RECOURSE.**\n\n• This ban will NOT be lifted or overturned\n• There are NO exceptions to this policy\n• Leaving = Immediate permanent ban",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="📋 Appeals Process",
+            value="If you believe you were banned unfairly, you may submit an appeal at:\n[appeal.gg/cartel](https://appeal.gg/cartel)\n\n*Note: Ban-on-leave violations are not eligible for appeal*",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🎫 Need Help?",
+            value="Use the button below to open a support ticket if you have questions about server rules or policies.",
+            inline=False
+        )
+        
+        # Set server icon as thumbnail
+        if server_icon:
+            embed.set_thumbnail(url=server_icon)
+            
+        # Set server banner as large image
+        if server_banner:
+            embed.set_image(url=server_banner)
+            
+        embed.set_footer(text="CARTEL • This is an automated message")
+        
+        # Create button view for opening ticket
+        class WelcomeDMView(discord.ui.View):
+            def __init__(self):
+                super().__init__(timeout=None)
+                
+                # Add button that links to ticket channel
+                ticket_button = discord.ui.Button(
+                    label="🎫 Open Support Ticket",
+                    style=discord.ButtonStyle.link,
+                    url="https://discord.com/channels/872042429472178208/1361274301654761623"
+                )
+                self.add_item(ticket_button)
+        
+        # Try to send DM
+        try:
+            await member.send(embed=embed, view=WelcomeDMView())
+            print(f"✅ Successfully sent welcome DM to {member.display_name} ({member.id})")
+            
+            # Log successful DM to lifecycle channel
+            lifecycle_channel_id = 1328948377810894858  # Council decrees channel
+            lifecycle_channel = bot.get_channel(lifecycle_channel_id)
+            if lifecycle_channel:
+                log_embed = discord.Embed(
+                    title="👋 Welcome DM Sent",
+                    description=f"**User:** {member.display_name} (`{member.id}`)\n**Action:** Sent ban-on-leave warning DM",
+                    color=0x00ff00,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                log_embed.set_footer(text="Welcome DM System")
+                await lifecycle_channel.send(embed=log_embed)
+                
+        except discord.Forbidden:
+            print(f"❌ Cannot send DM to {member.display_name} ({member.id}) - DMs disabled")
+            
+            # Log failed DM to lifecycle channel
+            lifecycle_channel_id = 1328948377810894858
+            lifecycle_channel = bot.get_channel(lifecycle_channel_id)
+            if lifecycle_channel:
+                log_embed = discord.Embed(
+                    title="⚠️ Welcome DM Failed",
+                    description=f"**User:** {member.display_name} (`{member.id}`)\n**Reason:** User has DMs disabled\n**Status:** User NOT warned about ban policy",
+                    color=0xffaa00,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                log_embed.set_footer(text="Welcome DM System")
+                await lifecycle_channel.send(embed=log_embed)
+                
+    except Exception as e:
+        print(f"❌ Error in welcome DM system: {e}")
+
 # Ban-on-leave system event handler
 @bot.event
 async def on_member_remove(member):
