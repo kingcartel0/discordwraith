@@ -28,6 +28,10 @@ load_dotenv()
 from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
 init_sentry("Star Citizen Update Tracker")
 
+# Initialize DataDog monitoring
+from utils.datadog_config import init_datadog
+datadog_monitor = init_datadog("Star Citizen Update Tracker")
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,

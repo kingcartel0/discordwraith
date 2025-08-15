@@ -20,6 +20,10 @@ load_dotenv()
 from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
 init_sentry("Price Refresh Workflow")
 
+# Initialize DataDog monitoring
+from utils.datadog_config import init_datadog, track_crypto_price_update, monitor_api_call
+datadog_monitor = init_datadog("Price Refresh Workflow")
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -456,12 +460,19 @@ class PriceRefreshWorkflow:
                 await guild.edit(name=new_name)
                 logger.info(f"✅ Updated server name: '{old_name}' → '{new_name}'")
                 
+                # Track server name update in DataDog
+                datadog_monitor.increment('server.name.updated', tags=[f'guild_id:{guild_id}'])
+                
                 # Send price update notification
                 await self.send_price_notification(client, guild_id, old_name, new_name, prices)
             else:
                 logger.info(f"📊 Server name unchanged: '{guild.name}' (prices: {prices})")
                 # Still send notification for monitoring
                 await self.send_price_notification(client, guild_id, old_name, new_name, prices)
+                
+            # Track crypto price updates in DataDog
+            for symbol, price in prices.items():
+                track_crypto_price_update(datadog_monitor, symbol, price)
             
         except discord.Forbidden:
             logger.warning(f"❌ No permission to edit guild {guild_id} name")

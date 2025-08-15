@@ -22,6 +22,10 @@ load_dotenv()
 from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
 init_sentry("12 Hour Verification Announcements")
 
+# Initialize DataDog monitoring
+from utils.datadog_config import init_datadog
+datadog_monitor = init_datadog("12 Hour Verification Announcements")
+
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

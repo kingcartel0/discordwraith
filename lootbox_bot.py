@@ -24,6 +24,10 @@ load_dotenv()
 from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
 init_sentry("Isolated Lootbox Bot")
 
+# Initialize DataDog monitoring
+from utils.datadog_config import init_datadog
+datadog_monitor = init_datadog("Isolated Lootbox Bot")
+
 # Import lootbox utilities
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_commands import LootboxCommands

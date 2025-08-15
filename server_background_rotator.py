@@ -21,6 +21,10 @@ sys.path.append('utils')
 from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
 init_sentry("Server Background Rotator")
 
+# Initialize DataDog monitoring
+from utils.datadog_config import init_datadog, track_server_rotation
+datadog_monitor = init_datadog("Server Background Rotator")
+
 from utils.server_background_rotator import ServerBackgroundRotator
 import discord
 from discord.ext import commands
