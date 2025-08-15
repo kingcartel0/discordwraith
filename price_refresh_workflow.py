@@ -41,6 +41,8 @@ class PriceRefreshWorkflow:
             'solana': 'solana',
             'xrp': 'ripple',
             'ripple': 'ripple',
+            'bnb': 'binancecoin',
+            'binancecoin': 'binancecoin',
             'ada': 'cardano',
             'cardano': 'cardano',
             'dot': 'polkadot',

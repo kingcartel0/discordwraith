@@ -42,6 +42,8 @@ class ServerNameRotator:
             'solana': 'solana',
             'xrp': 'ripple',
             'ripple': 'ripple',
+            'bnb': 'binancecoin',
+            'binancecoin': 'binancecoin',
             'ada': 'cardano',
             'cardano': 'cardano',
             'dot': 'polkadot',
@@ -114,6 +116,7 @@ class ServerNameRotator:
             '𝘅𝗺𝗿': 'xmr',
             '𝘀𝗼𝗹': 'sol',
             '𝘅𝗿𝗽': 'xrp',
+            '𝗯𝗻𝗯': 'bnb',
             '𝗮𝗱𝗮': 'ada',
             '𝗱𝗼𝗴𝗲': 'doge'
         }
