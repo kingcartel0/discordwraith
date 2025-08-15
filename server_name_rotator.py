@@ -22,6 +22,10 @@ load_dotenv()
 from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
 init_sentry("Server Name Rotator")
 
+# Initialize DataDog monitoring
+from utils.datadog_config import init_datadog, track_server_rotation, track_crypto_price_update
+datadog_monitor = init_datadog("Server Name Rotator")
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -283,6 +287,11 @@ class ServerNameRotator:
             logger.info(f"🔄 Changing server name from '{old_name}' to '{new_name}'")
             
             await guild.edit(name=new_name)
+            
+            # Track server name rotation in DataDog
+            track_server_rotation(datadog_monitor, "name")
+            for symbol, price in prices.items():
+                track_crypto_price_update(datadog_monitor, symbol, price)
             
             # CRITICAL: Update database with new index IMMEDIATELY after successful Discord update
             cur.execute("""

@@ -18,6 +18,10 @@ import psycopg2
 from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
 init_sentry("Main Discord Bot")
 
+# Initialize DataDog monitoring
+from utils.datadog_config import init_datadog, track_guild_count, track_database_operation
+datadog_monitor = init_datadog("Main Discord Bot")
+
 # Set up logging
 logger = logging.getLogger(__name__)
 

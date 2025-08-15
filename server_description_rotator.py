@@ -22,6 +22,10 @@ load_dotenv()
 from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
 init_sentry("Server Description Rotator")
 
+# Initialize DataDog monitoring
+from utils.datadog_config import init_datadog, track_server_rotation
+datadog_monitor = init_datadog("Server Description Rotator")
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -174,6 +178,9 @@ class ServerDescriptionRotator:
             try:
                 await guild.edit(description=current_translation["message"])
                 logger.info("✅ Description update successful")
+                
+                # Track description rotation in DataDog
+                track_server_rotation(datadog_monitor, "description")
             except discord.Forbidden as e:
                 logger.error(f"❌ Forbidden error: {e} - Bot may lack permission despite having manage_guild")
                 return
