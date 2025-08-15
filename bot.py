@@ -48,6 +48,9 @@ from utils.starcitizen_events import StarCitizenEventsTracker
 # Import WoW Updates Tracker
 from utils.wow_updates import WoWUpdatesTracker
 
+# Import Channel Follower Reposter
+from utils.channel_follower_reposter import ChannelFollowerReposter
+
 # Initialize Enhanced Star Citizen Updates (will be set when bot is ready)
 enhanced_sc_updates = None
 
@@ -56,6 +59,9 @@ sc_events_tracker = StarCitizenEventsTracker()
 
 # Initialize WoW Updates Tracker (will be set when bot is ready)
 wow_updates_tracker = None
+
+# Initialize Channel Follower Reposter (will be set when bot is ready)
+channel_reposter = None
 
 # Star Citizen events monitoring function
 async def start_sc_events_monitoring():
@@ -2207,6 +2213,15 @@ async def on_ready():
         print("✅ WoW Updates Tracker initialized")
     except Exception as e:
         print(f"❌ Failed to initialize WoW updates tracker: {e}")
+
+    # Initialize Channel Follower Reposter
+    try:
+        global channel_reposter
+        channel_reposter = ChannelFollowerReposter(bot)
+        channel_reposter.load_monitoring_configs()
+        print("✅ Channel Follower Reposter initialized")
+    except Exception as e:
+        print(f"❌ Failed to initialize channel reposter: {e}")
 
 # Basic ping command
 @bot.tree.command(name="ping", description="Check if the bot is responsive")
