@@ -36,7 +36,7 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
         if not avatar_url:
             avatar_url = "https://i.ibb.co/60WFJZpv/0rsibrick.png"
         
-        # Load the clean background template provided by user
+        # Load the clean background template provided by user (no text version)
         try:
             background_path = "./attached_assets/012312312(1)_1755220673803.png"
             logger.info(f"Attempting to load clean background from: {background_path}")
@@ -47,6 +47,7 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
                 width, height = image.size
                 logger.info(f"Successfully loaded clean background template: {width}x{height}")
             else:
+                logger.warning(f"Clean background template not found at {background_path}")
                 # Fallback to simple background if template not found
                 width, height = 790, 540
                 image = Image.new('RGB', (width, height), (65, 130, 200))
