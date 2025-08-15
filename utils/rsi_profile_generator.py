@@ -84,23 +84,23 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
                         avatar_data = await response.read()
                         avatar_image = Image.open(io.BytesIO(avatar_data)).convert("RGBA")
                         
-                        # Based on the template, the transparent square is approximately 180x180 pixels
-                        # We want to fill the entire transparent square area perfectly
-                        square_size = 180
-                        avatar_image = avatar_image.resize((square_size, square_size), Image.Resampling.LANCZOS)
-                        logger.info(f"Resized avatar to {square_size}x{square_size} pixels")
+                        # Based on precise template analysis: transparent square is 151x150 pixels
+                        # The profile picture must completely fill this transparent area
+                        square_width = 151  # Exact width of transparent square
+                        square_height = 150  # Exact height of transparent square
+                        avatar_image = avatar_image.resize((square_width, square_height), Image.Resampling.LANCZOS)
+                        logger.info(f"Resized avatar to {square_width}x{square_height} pixels to fill transparent square")
         except Exception as e:
             logger.error(f"Failed to download avatar: {e}")
         
         # Position the avatar to perfectly fill the transparent square area
-        # Based on the template (790x540), the square appears to be positioned center-upper
+        # Based on precise template analysis: transparent square is at (239, 105) with size 151x150
         if avatar_image:
-            # Calculate position for the transparent square - appears to be centered horizontally
-            # and positioned in the upper portion of the template
-            square_x = (width - 180) // 2  # Center horizontally (790-180)/2 = 305
-            square_y = 100  # Position to align with the transparent square in the template
+            # Use exact coordinates from detailed template analysis
+            square_x = 239  # Exact start of transparent square
+            square_y = 105  # Exact start of transparent square
             image.paste(avatar_image, (square_x, square_y), avatar_image)
-            logger.info(f"Positioned avatar at ({square_x}, {square_y}) in {width}x{height} image")
+            logger.info(f"Positioned {square_width}x{square_height} avatar at exact coordinates ({square_x}, {square_y}) to fill transparent square")
         
         # Draw title without emoji - positioned above the avatar
         title_text = "Verification Complete!"
@@ -128,7 +128,7 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             handle_width = len(handle_text) * 15
         
         handle_x = (width - handle_width) // 2
-        handle_y = 300  # Position below the avatar square (100 + 180 + 20 spacing)
+        handle_y = 270  # Position below the avatar square (105 + 150 + 15 spacing)
         draw.text((handle_x, handle_y), handle_text, fill=handle_color, font=font_medium)
         
         # Draw display title (org rank) if available - positioned directly below the RSI handle
