@@ -254,11 +254,50 @@ class WorkingSCVerifier:
                         if org_name and len(org_name) > 2:
                             # Try to get the banner from the organization page
                             banner_url = f"https://robertsspaceindustries.com/media/dwkdew3c7s4gbr/logo/{org_sid}.jpg"
+                            
+                            # Extract organization rank from the same area
+                            org_rank = None
+                            # Look for rank patterns in the organization section of the profile
+                            org_rank_patterns = [
+                                r'Rank[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</[^>]*>',
+                                r'<span[^>]*class="[^"]*label[^"]*"[^>]*>Rank</span>.*?<span[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</span>',
+                                r'Organization\s*Rank[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</[^>]*>',
+                                r'Org\s*Rank[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</[^>]*>',
+                                r'<dt[^>]*>Rank</dt>\s*<dd[^>]*>([^<]+)</dd>',
+                                r'<div[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</div>',
+                                r'<span[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</span>',
+                                # Look for rank in organization context
+                                r'<div[^>]*class="[^"]*organization[^"]*"[^>]*>.*?Rank[:\s]*([A-Za-z\s]+)',
+                                r'Member[^>]*>.*?Rank[:\s]*([A-Za-z\s]+)',
+                                r'Organization[^>]*>.*?Rank[:\s]*([A-Za-z\s]+)',
+                            ]
+                            
+                            for rank_pattern in org_rank_patterns:
+                                rank_match = re.search(rank_pattern, html, re.IGNORECASE | re.DOTALL)
+                                if rank_match:
+                                    potential_rank = re.sub(r'<[^>]+>', '', rank_match.group(1)).strip()
+                                    # Clean up whitespace and newlines
+                                    potential_rank = re.sub(r'\s+', ' ', potential_rank).strip()
+                                    print(f"🔍 Found potential org rank: '{potential_rank}' from pattern: {rank_pattern[:50]}...")
+                                    if potential_rank and potential_rank != "Unknown" and potential_rank != "N/A" and len(potential_rank) > 2 and len(potential_rank) < 50:
+                                        # Skip common non-rank text
+                                        skip_ranks = ['profile', 'organization', 'member', 'click', 'view', 'edit', 'save', 'loading']
+                                        if not any(skip in potential_rank.lower() for skip in skip_ranks):
+                                            org_rank = potential_rank
+                                            print(f"✅ Set organization rank: '{org_rank}'")
+                                            break
+                                        else:
+                                            print(f"❌ Skipped potential rank '{potential_rank}' - contains filtered word")
+                                    else:
+                                        print(f"❌ Skipped potential rank '{potential_rank}' - length validation failed")
+                            
                             profile_data['organization'] = {
                                 'name': org_name,
                                 'sid': org_sid,
-                                'banner_url': banner_url
+                                'banner_url': banner_url,
+                                'rank': org_rank  # Add rank to organization data
                             }
+                            print(f"🏢 Organization data: {org_name} ({org_sid}) - Rank: {org_rank}")
                             break
                 else:
                     profile_data['organization'] = None
