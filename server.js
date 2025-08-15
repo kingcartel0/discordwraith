@@ -66,6 +66,93 @@ app.get('/api/world-map', (req, res) => {
     });
 });
 
+// Star Citizen Tracker webhook endpoint - redirects to scrolls channel
+app.post('/webhook/sc-tracker', (req, res) => {
+    console.log('🚀 Star Citizen tracker webhook received - redirecting to scrolls channel');
+    
+    try {
+        // Extract the webhook data
+        const webhookData = req.body;
+        
+        // Check if we have embeds to process
+        if (!webhookData.embeds || webhookData.embeds.length === 0) {
+            console.log('❌ No embeds found in webhook data');
+            return res.status(400).json({ error: 'No embeds found' });
+        }
+        
+        const originalEmbed = webhookData.embeds[0];
+        
+        // Create modified embed with CARTEL branding
+        const modifiedEmbed = {
+            title: originalEmbed.title || 'Star Citizen Update',
+            description: originalEmbed.description || '',
+            color: 16711827, // Bright pink (#FF1493)
+            author: {
+                name: "Star Citizen Tracker - CARTEL",
+                icon_url: "https://cdn.discordapp.com/icons/872042429472178208/a_5f2338cc84ed7c561359493d6b6d1234.gif",
+                url: "https://discord.gg/cartel"
+            },
+            timestamp: new Date().toISOString(),
+            footer: {
+                text: "Star Citizen Updates • CARTEL PMC",
+                icon_url: "https://cdn.discordapp.com/icons/872042429472178208/a_5f2338cc84ed7c561359493d6b6d1234.gif"
+            }
+        };
+        
+        // Add fields if they exist
+        if (originalEmbed.fields) {
+            modifiedEmbed.fields = originalEmbed.fields;
+        }
+        
+        // Add image if it exists
+        if (originalEmbed.image) {
+            modifiedEmbed.image = originalEmbed.image;
+        }
+        
+        // Add thumbnail if it exists
+        if (originalEmbed.thumbnail) {
+            modifiedEmbed.thumbnail = originalEmbed.thumbnail;
+        }
+        
+        // Create the payload for the scrolls channel webhook
+        const scrollsPayload = {
+            username: "Star Citizen Tracker",
+            avatar_url: "https://cdn.discordapp.com/icons/872042429472178208/a_5f2338cc84ed7c561359493d6b6d1234.gif",
+            embeds: [modifiedEmbed]
+        };
+        
+        // Forward to scrolls channel webhook
+        const scrollsWebhookUrl = process.env.SCROLLS_WEBHOOK_URL;
+        if (scrollsWebhookUrl) {
+            fetch(scrollsWebhookUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(scrollsPayload)
+            })
+            .then(response => {
+                if (response.ok) {
+                    console.log('✅ Successfully forwarded SC tracker update to scrolls channel');
+                } else {
+                    console.error(`❌ Failed to forward to scrolls channel: ${response.status}`);
+                }
+            })
+            .catch(error => {
+                console.error('❌ Error forwarding to scrolls channel:', error);
+            });
+        } else {
+            console.log('⚠️ SCROLLS_WEBHOOK_URL not configured');
+        }
+        
+        res.status(200).json({ success: true, message: 'SC tracker webhook processed' });
+        
+    } catch (error) {
+        console.error('❌ Error processing SC tracker webhook:', error);
+        res.status(500).json({ error: 'Processing failed' });
+    }
+});
+
 app.listen(port, '0.0.0.0', () => {
     console.log(`Server running on port ${port}`);
 });
