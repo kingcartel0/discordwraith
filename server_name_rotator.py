@@ -81,6 +81,8 @@ class ServerNameRotator:
             # Try CoinGecko first
             api_url = f"https://api.coingecko.com/api/v3/simple/price?ids={','.join(ids)}&vs_currencies=usd"
             
+            if not self.session:
+                await self.create_session()
             async with self.session.get(api_url) as response:
                 if response.status == 200:
                     data = await response.json()
