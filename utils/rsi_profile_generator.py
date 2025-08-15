@@ -130,7 +130,7 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             handle_width = len(handle_text) * 15
         
         handle_x = (width - handle_width) // 2
-        handle_y = 415  # Position below the avatar square - adjusted up
+        handle_y = 415  # Position below the avatar square
         draw.text((handle_x, handle_y), handle_text, fill=handle_color, font=font_large)
         
         # Draw display title (org rank) if available - positioned directly below the RSI handle
@@ -139,16 +139,20 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             title_display_text = display_title
             title_display_color = (255, 215, 0)  # Gold color for org rank
             
+            # Use an even larger font for the Colonel/rank text to make it more prominent
             try:
-                bbox = draw.textbbox((0, 0), title_display_text, font=font_large)
+                # Create a larger font specifically for the rank/title
+                rank_font = ImageFont.truetype("arial.ttf", size=28)
+                bbox = draw.textbbox((0, 0), title_display_text, font=rank_font)
                 title_display_width = bbox[2] - bbox[0]
             except:
-                title_display_width = len(title_display_text) * 18
+                rank_font = font_large
+                title_display_width = len(title_display_text) * 22
             
             title_display_x = (width - title_display_width) // 2
-            title_display_y = handle_y + 40  # Position directly below the RSI handle
-            draw.text((title_display_x, title_display_y), title_display_text, fill=title_display_color, font=font_large)
-            display_y_offset = 40
+            title_display_y = handle_y + 35  # Position directly below the RSI handle
+            draw.text((title_display_x, title_display_y), title_display_text, fill=title_display_color, font=rank_font)
+            display_y_offset = 35
         
         # Add RSI link text - positioned at the bottom below the rank
         link_text = f"View Profile: robertsspaceindustries.com/citizens/{rsi_handle}"
@@ -161,8 +165,15 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             link_width = len(link_text) * 12
         
         link_x = (width - link_width) // 2
-        # Position below the handle and rank text with proper spacing - moved up to fit
-        link_y = handle_y + 30 + display_y_offset  # Reduced spacing to fit within image bounds
+        # Position within card boundaries: card bottom is at Y=488 (39 + 449)
+        # Current spacing puts link too low, so position closer to rank text
+        card_bottom = 39 + 449  # Y offset + height = 488
+        link_y = handle_y + 20 + display_y_offset  # Much tighter spacing to fit within card
+        
+        # Ensure link doesn't go beyond card boundary
+        if link_y > card_bottom - 25:  # Leave 25px margin from card bottom
+            link_y = card_bottom - 25
+            
         draw.text((link_x, link_y), link_text, fill=link_color, font=font_medium)
         
         # Convert to BytesIO
