@@ -2003,11 +2003,37 @@ async def on_member_remove(member):
         except Exception as e:
             print(f"❌ Failed to save ban record to database: {e}")
         
-        # Attempt to ban the user
-        ban_reason = f"Automated ban: User left server - {member.display_name} ({member.id})"
-        await member.guild.ban(discord.Object(id=member.id), reason=ban_reason, delete_message_days=0)
+        # Delete all messages from this user across all channels first
+        deleted_messages = 0
+        try:
+            for channel in member.guild.channels:
+                if isinstance(channel, discord.TextChannel):
+                    try:
+                        # Use purge to delete messages from this specific user
+                        def is_user_message(message):
+                            return message.author.id == member.id
+                        
+                        deleted = await channel.purge(limit=None, check=is_user_message, bulk=True)
+                        deleted_messages += len(deleted)
+                        
+                        if len(deleted) > 0:
+                            print(f"🗑️ Deleted {len(deleted)} messages from {channel.name}")
+                    except discord.Forbidden:
+                        print(f"⚠️ No permission to delete messages in {channel.name}")
+                    except discord.HTTPException as e:
+                        print(f"⚠️ HTTP error deleting messages in {channel.name}: {e}")
+                    except Exception as e:
+                        print(f"⚠️ Error deleting messages in {channel.name}: {e}")
+        except Exception as e:
+            print(f"❌ Error during message cleanup: {e}")
         
-        print(f"✅ Successfully banned {member.display_name} ({member.id}) for leaving")
+        print(f"🗑️ Total messages deleted: {deleted_messages}")
+        
+        # Attempt to ban the user (using delete_message_seconds instead of deprecated delete_message_days)
+        ban_reason = f"Automated ban: User left server - {member.display_name} ({member.id})"
+        await member.guild.ban(discord.Object(id=member.id), reason=ban_reason, delete_message_seconds=0)
+        
+        print(f"✅ Successfully banned {member.display_name} ({member.id}) for leaving and deleted {deleted_messages} messages")
         
         # Send notification to lifecycle channel
         try:
