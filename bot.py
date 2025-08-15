@@ -146,7 +146,7 @@ class ServerSplashRotator:
         self.database_url = os.environ.get('DATABASE_URL')
         self.rotation_interval = 20 * 60  # 20 minutes in seconds
         self.target_guild_id = 872042429472178208
-        self.lifecycle_channel_id = 1399938759876808869
+        self.lifecycle_channel_id = 1328948377810894858
         self.running = False
         self.rotation_task = None
         self.current_image_index = 0
@@ -1579,7 +1579,7 @@ class SCBotVerifyView(EnhancedView):
 
             # Send lifecycle notification
             try:
-                lifecycle_channel_id = 1399938759876808869
+                lifecycle_channel_id = 1328948377810894858
                 lifecycle_channel = interaction.guild.get_channel(lifecycle_channel_id)
                 if lifecycle_channel:
                     lifecycle_embed = discord.Embed(
@@ -2507,7 +2507,7 @@ class WorkingVerificationView(EnhancedView):
 
                 # Send lifecycle notification
                 try:
-                    lifecycle_channel_id = 1399938759876808869
+                    lifecycle_channel_id = 1328948377810894858
                     lifecycle_channel = interaction.guild.get_channel(lifecycle_channel_id)
                     if lifecycle_channel:
                         lifecycle_embed = discord.Embed(
@@ -2731,7 +2731,7 @@ class ProfileConfirmationView(EnhancedView):
                 
                 # Send lifecycle notification
                 try:
-                    lifecycle_channel_id = 1399938759876808869
+                    lifecycle_channel_id = 1328948377810894858
                     lifecycle_channel = interaction.guild.get_channel(lifecycle_channel_id)
                     if lifecycle_channel:
                         lifecycle_embed = discord.Embed(
@@ -2995,7 +2995,7 @@ class SCBotVerifyView(discord.ui.View):
 
                         # Send verification notification to lifecycle channel
                         try:
-                            lifecycle_channel = bot.get_channel(1399938759876808869)  # council-decrees channel
+                            lifecycle_channel = bot.get_channel(1328948377810894858)  # council-decrees channel
                             if lifecycle_channel:
                                 notif_embed = discord.Embed(
                                     title="🔐 Star Citizen Verification Complete",
@@ -3882,7 +3882,7 @@ async def unverify_command(interaction: discord.Interaction, user: discord.Membe
 
         # Send notification to lifecycle channel
         try:
-            lifecycle_channel = bot.get_channel(1399938759876808869)
+            lifecycle_channel = bot.get_channel(1328948377810894858)
             if lifecycle_channel:
                 notif_embed = discord.Embed(
                     title="🔓 Star Citizen Verification Removed",
@@ -4168,7 +4168,7 @@ async def reset_daily_limits_cmd(interaction: discord.Interaction, user: discord
             
             # Send notification to lifecycle channel
             try:
-                lifecycle_channel = bot.get_channel(1399938759876808869)  # council-decrees channel
+                lifecycle_channel = bot.get_channel(1328948377810894858)  # council-decrees channel
                 if lifecycle_channel:
                     notif_embed = discord.Embed(
                         title="🔄 Daily Lootbox Limits Reset",
