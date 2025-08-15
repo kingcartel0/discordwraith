@@ -2039,9 +2039,19 @@ async def on_member_remove(member):
         
         # Attempt to ban the user (using delete_message_seconds instead of deprecated delete_message_days)
         ban_reason = f"Automated ban: User left server - {member.display_name} ({member.id})"
-        await member.guild.ban(discord.Object(id=member.id), reason=ban_reason, delete_message_seconds=0)
+        print(f"🔨 Attempting to ban {member.display_name} ({member.id}) with reason: {ban_reason}")
         
-        print(f"✅ Successfully banned {member.display_name} ({member.id}) for leaving and deleted {deleted_messages} messages")
+        try:
+            await member.guild.ban(discord.Object(id=member.id), reason=ban_reason, delete_message_seconds=0)
+            print(f"✅ Successfully banned {member.display_name} ({member.id}) for leaving and deleted {deleted_messages} messages")
+        except discord.Forbidden as e:
+            print(f"❌ PERMISSION ERROR: Cannot ban {member.display_name} ({member.id}) - Missing ban permissions: {e}")
+        except discord.NotFound as e:
+            print(f"❌ USER NOT FOUND: Cannot ban {member.display_name} ({member.id}) - User not found: {e}")
+        except discord.HTTPException as e:
+            print(f"❌ DISCORD API ERROR: Failed to ban {member.display_name} ({member.id}) - HTTP error: {e}")
+        except Exception as e:
+            print(f"❌ UNEXPECTED ERROR: Failed to ban {member.display_name} ({member.id}) - General error: {e}")
         
         # Send notification to lifecycle channel
         try:
