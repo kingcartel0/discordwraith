@@ -450,8 +450,9 @@ class GiveawayView(EnhancedView):
 
         try:
             # Check if interaction is already responded to
-            if not interaction.response.is_done():
-                await interaction.response.defer(ephemeral=True)
+            if interaction.response.is_done():
+                return
+            await interaction.response.defer(ephemeral=True)
 
             # Create multiple embeds for each giveaway category
             embeds = []
