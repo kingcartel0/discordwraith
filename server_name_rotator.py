@@ -84,13 +84,13 @@ class ServerNameRotator:
                     # Map back to original symbols
                     for symbol in symbols:
                         crypto_id = self.crypto_ids.get(symbol.lower())
-                        if crypto_id and crypto_id in data:
+                        if crypto_id and crypto_id in data and data[crypto_id] and 'usd' in data[crypto_id]:
                             prices[symbol] = data[crypto_id]['usd']
                             logger.info(f"💰 {symbol.upper()}: ${prices[symbol]:.2f}")
                 elif response.status == 429:
-                    # Rate limited, try alternative source
-                    logger.warning("CoinGecko rate limited, trying alternative source")
-                    return await self.fetch_crypto_prices_alternative(symbols)
+                    # Rate limited, return empty dict for now
+                    logger.warning("CoinGecko rate limited, skipping this cycle")
+                    return {}
                 
         except Exception as e:
             logger.error(f"❌ Error fetching crypto prices: {e}")

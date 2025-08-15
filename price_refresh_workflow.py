@@ -281,6 +281,9 @@ class PriceRefreshWorkflow:
             
             logger.info(f"🔍 Fetching prices for: {', '.join(ids)}")
             
+            if not self.session:
+                await self.create_session()
+            
             async with self.session.get(url, params=params) as response:
                 if response.status == 200:
                     data = await response.json()
@@ -331,6 +334,8 @@ class PriceRefreshWorkflow:
                 url = f"https://api.binance.com/api/v3/ticker/24hr?symbol={binance_symbol}"
                 
                 try:
+                    if not self.session:
+                        await self.create_session()
                     async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as response:
                         if response.status == 200:
                             data = await response.json()
