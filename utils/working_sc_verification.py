@@ -172,20 +172,24 @@ class WorkingSCVerifier:
                 else:
                     profile_data['avatar_url'] = None # Default if not found
 
-                # Extract UEE Citizen Record number - try multiple patterns
+                # Extract UEE Citizen Record number - be more specific to avoid false matches
                 citizen_patterns = [
                     r'UEE Citizen Record #[:\s]*(\d+)',
                     r'Citizen Record #[:\s]*(\d+)',
-                    r'#(\d{6,})',  # Look for 6+ digit numbers (common citizen ID format)
-                    r'(\d{6,})',   # Fallback for standalone 6+ digit numbers
+                    r'UEE\s+Citizen[^#]*#(\d+)',
+                    r'Citizen\s+Record[^#]*#(\d+)',
+                    # Only look for specific context patterns, not random numbers
+                    r'<span[^>]*class="[^"]*label[^"]*"[^>]*>(?:UEE\s+)?Citizen(?:\s+Record)?</span>.*?#(\d+)',
+                    r'<span[^>]*class="[^"]*label[^"]*"[^>]*>Record</span>.*?#(\d+)',
                 ]
                 
                 for pattern in citizen_patterns:
-                    citizen_match = re.search(pattern, html)
+                    citizen_match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
                     if citizen_match:
                         profile_data['citizen_id'] = f"#{citizen_match.group(1)}"
                         break
                 else:
+                    # Set to N/A if no actual citizen record found
                     profile_data['citizen_id'] = 'N/A'
 
                 # Extract Location - improved patterns for RSI website
