@@ -118,37 +118,16 @@ async def send_to_discord_webhook(payload):
 
 async def create_test_post():
     """Create a test post to verify the webhook works"""
-    test_embed = {
+    # Simulate a real TrackerSC webhook with original URL
+    original_tracker_embed = {
         "title": "Looking for Questions: Star Citizen Live, August 21 - Ship Showdown Q&A",
         "url": "https://robertsspaceindustries.com/comm-link/transmission/19956-Looking-For-Questions-Star-Citizen-Live-August-21-Ship-Showdown-QA",
-        "description": "Nicou-CIG",
-        "color": EMBED_COLOR,
-        "author": {
-            "name": "Star Citizen Tracker - CARTEL",
-            "icon_url": SERVER_ICON_URL,
-            "url": "https://discord.gg/cartel"
-        },
-        "image": {
-            "url": "https://i.ibb.co/k635DYBT/000bannersc.jpg"  # CARTEL Star Citizen banner (used because no original image)
-        },
-        "timestamp": datetime.utcnow().isoformat(),
-        "footer": {
-            "text": "Star Citizen Updates • CARTEL PMC",
-            "icon_url": SERVER_ICON_URL
-        }
+        "description": "Nicou-CIG"
     }
     
-    test_payload = {
-        "username": "Star Citizen Tracker",
-        "avatar_url": SERVER_ICON_URL,
-        "embeds": [test_embed]
-    }
-    
-    if SCROLLS_CHANNEL_WEBHOOK:
-        await send_to_discord_webhook(test_payload)
-        logger.info("✅ Test post sent successfully")
-    else:
-        logger.error("❌ SCROLLS_WEBHOOK_URL not configured for testing")
+    # Process it like a real webhook would
+    await process_webhook_data({"embeds": [original_tracker_embed]})
+    logger.info("✅ Test post sent successfully")
 
 async def main():
     """Main function to handle webhook processing"""
