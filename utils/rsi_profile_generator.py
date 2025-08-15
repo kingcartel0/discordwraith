@@ -108,30 +108,35 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
         title_text = "Verification Complete!"
         title_color = (87, 242, 135)  # Success green
         
-        # Calculate text position to center it above the avatar
+        # Use larger font for the title text
         try:
-            bbox = draw.textbbox((0, 0), title_text, font=font_large)
+            title_font = ImageFont.truetype("arial.ttf", size=36)  # Increased from default font_large
+            bbox = draw.textbbox((0, 0), title_text, font=title_font)
             title_width = bbox[2] - bbox[0]
         except:
-            title_width = len(title_text) * 18
+            title_font = font_large
+            title_width = len(title_text) * 28  # Adjusted multiplier for larger text
         
         title_x = (width - title_width) // 2
         title_y = 50  # Position above the avatar in the blue header area
-        draw.text((title_x, title_y), title_text, fill=title_color, font=font_large)
+        draw.text((title_x, title_y), title_text, fill=title_color, font=title_font)
         
         # Draw RSI handle - positioned below the avatar square
         handle_text = f"@{rsi_handle}"
         handle_color = (255, 255, 255)
         
+        # Use larger font for the handle text
         try:
-            bbox = draw.textbbox((0, 0), handle_text, font=font_medium)
+            handle_font = ImageFont.truetype("arial.ttf", size=32)  # Increased font size
+            bbox = draw.textbbox((0, 0), handle_text, font=handle_font)
             handle_width = bbox[2] - bbox[0]
         except:
-            handle_width = len(handle_text) * 15
+            handle_font = font_large
+            handle_width = len(handle_text) * 24  # Adjusted multiplier for larger text
         
         handle_x = (width - handle_width) // 2
         handle_y = 415  # Position below the avatar square
-        draw.text((handle_x, handle_y), handle_text, fill=handle_color, font=font_large)
+        draw.text((handle_x, handle_y), handle_text, fill=handle_color, font=handle_font)
         
         # Draw display title (org rank) if available - positioned directly below the RSI handle
         display_y_offset = 0
@@ -139,20 +144,21 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             title_display_text = display_title
             title_display_color = (255, 215, 0)  # Gold color for org rank
             
-            # Use an even larger font for the Colonel/rank text to make it more prominent
+            # Use a much larger font for the Colonel/rank text to make it more prominent and readable
             try:
-                # Create a larger font specifically for the rank/title
-                rank_font = ImageFont.truetype("arial.ttf", size=28)
+                # Create a much larger font specifically for the rank/title - increased from 28 to 42
+                rank_font = ImageFont.truetype("arial.ttf", size=42)
                 bbox = draw.textbbox((0, 0), title_display_text, font=rank_font)
                 title_display_width = bbox[2] - bbox[0]
             except:
                 rank_font = font_large
-                title_display_width = len(title_display_text) * 22
+                title_display_width = len(title_display_text) * 32  # Adjusted multiplier for larger text
             
+            # Better centering calculation for the rank text
             title_display_x = (width - title_display_width) // 2
-            title_display_y = handle_y + 35  # Position directly below the RSI handle
+            title_display_y = handle_y + 45  # Increased spacing for larger text
             draw.text((title_display_x, title_display_y), title_display_text, fill=title_display_color, font=rank_font)
-            display_y_offset = 35
+            display_y_offset = 55  # Increased offset for larger text
         
         # Add RSI link text - positioned at the bottom below the rank
         link_text = f"View Profile: robertsspaceindustries.com/citizens/{rsi_handle}"
