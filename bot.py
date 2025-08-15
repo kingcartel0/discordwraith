@@ -1969,13 +1969,17 @@ async def on_member_join(member):
 @bot.event
 async def on_member_remove(member):
     """Ban users when they leave the server to prevent re-entry"""
+    print(f"🔍 DEBUG: Member remove event triggered for {member.display_name} ({member.id}) in guild {member.guild.id}")
+    
     try:
         # Check if this is the target guild for ban-on-leave
         if member.guild.id != 872042429472178208:  # CARTEL guild ID
+            print(f"🔍 DEBUG: Wrong guild {member.guild.id}, ignoring")
             return
             
         # Don't ban bots
         if member.bot:
+            print(f"🔍 DEBUG: User is a bot, ignoring")
             return
             
         print(f"🚫 Member left: {member.display_name} ({member.id}) - initiating ban")
