@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: str, display_title: Optional[str] = None) -> Optional[io.BytesIO]:
     """
-    Generate a verification complete image with RSI profile data and avatar
+    Generate a verification complete image with RSI profile data and avatar using custom background
     
     Args:
         profile_data: Dictionary containing RSI profile information
@@ -36,20 +36,33 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
         if not avatar_url:
             avatar_url = "https://i.ibb.co/60WFJZpv/0rsibrick.png"
         
-        # Create a simple verification complete image
-        width, height = 800, 400
-        background_color = (43, 45, 49)  # Discord dark theme color
+        # Load the custom background template
+        try:
+            background_path = "./attached_assets/012312312(1)_1755217912993.png"
+            if os.path.exists(background_path):
+                background_image = Image.open(background_path).convert("RGBA")
+                image = background_image.copy()
+                width, height = image.size
+            else:
+                # Fallback to original background if template not found
+                width, height = 800, 400
+                background_color = (43, 45, 49)
+                image = Image.new('RGB', (width, height), background_color)
+        except Exception as e:
+            logger.error(f"Failed to load background template: {e}")
+            # Fallback to original background
+            width, height = 800, 400
+            background_color = (43, 45, 49)
+            image = Image.new('RGB', (width, height), background_color)
         
-        # Create image
-        image = Image.new('RGB', (width, height), background_color)
         draw = ImageDraw.Draw(image)
         
         # Try to use a better font if available
         try:
             # Try to load a decent font
-            font_large = ImageFont.truetype("arial.ttf", 36)
-            font_medium = ImageFont.truetype("arial.ttf", 24)
-            font_small = ImageFont.truetype("arial.ttf", 18)
+            font_large = ImageFont.truetype("arial.ttf", 32)
+            font_medium = ImageFont.truetype("arial.ttf", 22)
+            font_small = ImageFont.truetype("arial.ttf", 16)
         except:
             # Fallback to default font
             font_large = ImageFont.load_default()
@@ -65,42 +78,36 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
                         avatar_data = await response.read()
                         avatar_image = Image.open(io.BytesIO(avatar_data)).convert("RGBA")
                         
-                        # Resize avatar to 120x120
-                        avatar_image = avatar_image.resize((120, 120), Image.Resampling.LANCZOS)
-                        
-                        # Create circular mask
-                        mask = Image.new('L', (120, 120), 0)
-                        draw_mask = ImageDraw.Draw(mask)
-                        draw_mask.ellipse((0, 0, 120, 120), fill=255)
-                        
-                        # Apply mask to avatar
-                        avatar_image.putalpha(mask)
+                        # Calculate the size for the transparent square area
+                        # Based on the template, the square appears to be around 160x160 pixels
+                        square_size = 160
+                        avatar_image = avatar_image.resize((square_size, square_size), Image.Resampling.LANCZOS)
         except Exception as e:
             logger.error(f"Failed to download avatar: {e}")
         
-        # Draw background gradient
-        for y in range(height):
-            alpha = int(255 * (1 - y / height) * 0.1)
-            color = (88, 101, 242, alpha)  # Discord blurple with fade
-            if alpha > 0:
-                overlay = Image.new('RGBA', (width, 1), color)
-                image.paste(overlay, (0, y), overlay)
+        # Position the avatar in the center of the transparent square
+        # The square appears to be centered horizontally and positioned in the upper-middle area
+        if avatar_image:
+            square_x = (width - 160) // 2  # Center horizontally
+            square_y = 130  # Position in the transparent square area
+            image.paste(avatar_image, (square_x, square_y), avatar_image)
         
-        # Draw title
-        title_text = "✅ Verification Complete!"
+        # Draw title without emoji - positioned above the avatar
+        title_text = "Verification Complete!"
         title_color = (87, 242, 135)  # Success green
         
-        # Calculate text position to center it
+        # Calculate text position to center it above the avatar
         try:
             bbox = draw.textbbox((0, 0), title_text, font=font_large)
             title_width = bbox[2] - bbox[0]
         except:
-            title_width = len(title_text) * 20  # Fallback estimation
+            title_width = len(title_text) * 18
         
         title_x = (width - title_width) // 2
-        draw.text((title_x, 40), title_text, fill=title_color, font=font_large)
+        title_y = 60  # Position above the avatar
+        draw.text((title_x, title_y), title_text, fill=title_color, font=font_large)
         
-        # Draw RSI handle
+        # Draw RSI handle - positioned below the avatar
         handle_text = f"@{rsi_handle}"
         handle_color = (255, 255, 255)
         
@@ -111,9 +118,10 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             handle_width = len(handle_text) * 15
         
         handle_x = (width - handle_width) // 2
-        draw.text((handle_x, 100), handle_text, fill=handle_color, font=font_medium)
+        handle_y = 320  # Position below the avatar
+        draw.text((handle_x, handle_y), handle_text, fill=handle_color, font=font_medium)
         
-        # Draw display title if available
+        # Draw display title if available - positioned below the RSI handle
         if display_title:
             title_display_text = display_title
             title_display_color = (255, 215, 0)  # Gold color
@@ -125,15 +133,10 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
                 title_display_width = len(title_display_text) * 12
             
             title_display_x = (width - title_display_width) // 2
-            draw.text((title_display_x, 140), title_display_text, fill=title_display_color, font=font_small)
+            title_display_y = 350  # Position below the RSI handle
+            draw.text((title_display_x, title_display_y), title_display_text, fill=title_display_color, font=font_small)
         
-        # Draw avatar if available
-        if avatar_image:
-            avatar_x = (width - 120) // 2
-            avatar_y = 200
-            image.paste(avatar_image, (avatar_x, avatar_y), avatar_image)
-        
-        # Add RSI link text
+        # Add RSI link text - positioned at the bottom
         link_text = f"View Profile: robertsspaceindustries.com/citizens/{rsi_handle}"
         link_color = (114, 137, 218)  # Discord link blue
         
@@ -144,7 +147,8 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             link_width = len(link_text) * 10
         
         link_x = (width - link_width) // 2
-        draw.text((link_x, 350), link_text, fill=link_color, font=font_small)
+        link_y = height - 40  # Position near the bottom with some padding
+        draw.text((link_x, link_y), link_text, fill=link_color, font=font_small)
         
         # Convert to BytesIO
         image_buffer = io.BytesIO()
