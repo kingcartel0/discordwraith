@@ -1853,6 +1853,59 @@ star_citizen_wiki = StarCitizenWikiAPI()
 # Initialize Animation Theme Commands
 theme_commands = AnimationThemeCommands(bot)
 
+# Ban-on-leave system event handler
+@bot.event
+async def on_member_remove(member):
+    """Ban users when they leave the server to prevent re-entry"""
+    try:
+        # Check if this is the target guild for ban-on-leave
+        if member.guild.id != 872042429472178208:  # CARTEL guild ID
+            return
+            
+        # Don't ban bots
+        if member.bot:
+            return
+            
+        print(f"🚫 Member left: {member.display_name} ({member.id}) - initiating ban")
+        
+        # Save the user ID to database for tracking
+        async with db_manager.get_connection() as conn:
+            await conn.execute("""
+                INSERT INTO banned_leavers (user_id, username, left_at, guild_id) 
+                VALUES ($1, $2, $3, $4) 
+                ON CONFLICT (user_id, guild_id) DO UPDATE SET 
+                    username = $2, left_at = $3
+            """, member.id, str(member), datetime.now(timezone.utc), member.guild.id)
+        
+        # Attempt to ban the user
+        ban_reason = f"Automated ban: User left server - {member.display_name} ({member.id})"
+        await member.guild.ban(discord.Object(id=member.id), reason=ban_reason, delete_message_days=0)
+        
+        print(f"✅ Successfully banned {member.display_name} ({member.id}) for leaving")
+        
+        # Send notification to lifecycle channel
+        try:
+            lifecycle_channel_id = 1328948377810894858  # Council decrees channel
+            lifecycle_channel = bot.get_channel(lifecycle_channel_id)
+            if lifecycle_channel:
+                embed = discord.Embed(
+                    title="🚫 Auto-Ban: Member Left Server",
+                    description=f"**User:** {member.display_name} (`{member.id}`)\n**Action:** Banned for leaving server",
+                    color=0xff4444,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                embed.set_footer(text="Ban-on-Leave System")
+                await lifecycle_channel.send(embed=embed)
+        except Exception as e:
+            print(f"❌ Failed to send ban notification: {e}")
+            
+    except discord.Forbidden:
+        print(f"❌ Missing permissions to ban {member.display_name} ({member.id})")
+    except discord.HTTPException as e:
+        print(f"❌ Failed to ban {member.display_name} ({member.id}): {e}")
+    except Exception as e:
+        print(f"❌ Error in ban-on-leave system: {e}")
+
 @bot.event
 async def on_ready():
     print(f'{bot.user} has connected to Discord!')
