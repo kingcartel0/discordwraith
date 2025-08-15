@@ -2748,12 +2748,71 @@ class SCBotVerifyView(discord.ui.View):
                         except Exception as notif_error:
                             print(f"❌ Error sending lifecycle notification: {notif_error}")
 
-                        # Send simple success message
-                        success_embed = discord.Embed(
-                            title="✅ Verification Complete!",
-                            color=0x00ff00
-                        )
-                        await interaction.followup.send(embed=success_embed, ephemeral=True)
+                        # Create comprehensive verification complete embed with profile picture
+                        try:
+                            # Import profile image generator
+                            from utils.rsi_profile_generator import generate_rsi_profile_image
+                            
+                            # Generate profile image with verification data
+                            profile_image_data = await generate_rsi_profile_image(profile_data, self.rsi_handle, display_title)
+                            
+                            # Create verification complete embed
+                            success_embed = discord.Embed(
+                                title="✅ Verification Complete!",
+                                description=f"Welcome to the server, {interaction.user.mention}!\nYour Star Citizen profile has been successfully verified.",
+                                color=0x00ff00
+                            )
+                            
+                            # Add verification details
+                            success_embed.add_field(
+                                name="RSI Handle", 
+                                value=f"[@{self.rsi_handle}](https://robertsspaceindustries.com/citizens/{self.rsi_handle})",
+                                inline=True
+                            )
+                            
+                            if display_title:
+                                success_embed.add_field(
+                                    name="Title/Rank",
+                                    value=display_title,
+                                    inline=True
+                                )
+                            
+                            if verification_role and role_assigned:
+                                success_embed.add_field(
+                                    name="Role Assigned",
+                                    value=verification_role.mention,
+                                    inline=True
+                                )
+                            
+                            if nickname_updated:
+                                success_embed.add_field(
+                                    name="Nickname Set",
+                                    value=f"`{new_nickname}`",
+                                    inline=True
+                                )
+                            
+                            success_embed.set_footer(text="CARTEL • Star Citizen Verification System")
+                            success_embed.timestamp = datetime.now()
+                            
+                            # Attach the generated profile image
+                            if profile_image_data:
+                                profile_file = discord.File(profile_image_data, filename="rsi_profile.png")
+                                success_embed.set_image(url="attachment://rsi_profile.png")
+                                await interaction.followup.send(embed=success_embed, file=profile_file, ephemeral=True)
+                            else:
+                                # Fallback without image if generation fails
+                                await interaction.followup.send(embed=success_embed, ephemeral=True)
+                                
+                        except Exception as embed_error:
+                            print(f"❌ Error creating verification complete embed: {embed_error}")
+                            # Fallback to simple embed
+                            simple_embed = discord.Embed(
+                                title="✅ Verification Complete!",
+                                description=f"Welcome {interaction.user.mention}! Your RSI handle `{self.rsi_handle}` has been verified.",
+                                color=0x00ff00
+                            )
+                            await interaction.followup.send(embed=simple_embed, ephemeral=True)
+                        
                         print(f"✅ Verification completed successfully for {self.rsi_handle}")
                         return
 
