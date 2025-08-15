@@ -35,8 +35,8 @@ An administrative interface for bot configuration and monitoring, featuring Disc
 #### 3. Enhanced Verification Engine
 A comprehensive Star Citizen verification system with reliable RSI handle validation, advanced profile scraping, verification code confirmation, and RSI display title extraction. Features unified verification completion experience across all verification paths with:
 - Custom verification images generated using user's RSI profile picture with custom branded background template
-- RSI profile picture perfectly aligned in transparent square area of branded background
-- Clean text layout with "Verification Complete!" title (emoji removed), RSI handle, display title, and profile link
+- RSI profile picture fills entire white-bordered square area (150x150px) for optimal visual impact
+- Clean text layout with "Verification Complete!" title (emoji removed) at top, RSI handle and display title below square, and profile link at bottom
 - Detailed role assignment information and nickname updates
 - Enhanced completion messages with UEE Citizen Record numbers
 - Automatic Discord nickname formatting: `{rsi_handle} | {display_title}`

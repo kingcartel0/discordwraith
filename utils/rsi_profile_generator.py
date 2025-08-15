@@ -78,18 +78,18 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
                         avatar_data = await response.read()
                         avatar_image = Image.open(io.BytesIO(avatar_data)).convert("RGBA")
                         
-                        # Calculate the size for the transparent square area
-                        # Based on the template, the square appears to be around 160x160 pixels
-                        square_size = 160
+                        # The white-bordered square is approximately 150x150 pixels inside the frame
+                        # We want to fill the entire white border area
+                        square_size = 150
                         avatar_image = avatar_image.resize((square_size, square_size), Image.Resampling.LANCZOS)
         except Exception as e:
             logger.error(f"Failed to download avatar: {e}")
         
-        # Position the avatar in the center of the transparent square
-        # The square appears to be centered horizontally and positioned in the upper-middle area
+        # Position the avatar to fill the white-bordered square area
+        # Based on the template layout, the square is centered horizontally
         if avatar_image:
-            square_x = (width - 160) // 2  # Center horizontally
-            square_y = 130  # Position in the transparent square area
+            square_x = (width - 150) // 2  # Center horizontally
+            square_y = 135  # Position to fill the white-bordered area
             image.paste(avatar_image, (square_x, square_y), avatar_image)
         
         # Draw title without emoji - positioned above the avatar
@@ -107,7 +107,7 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
         title_y = 60  # Position above the avatar
         draw.text((title_x, title_y), title_text, fill=title_color, font=font_large)
         
-        # Draw RSI handle - positioned below the avatar
+        # Draw RSI handle - positioned below the white-bordered square
         handle_text = f"@{rsi_handle}"
         handle_color = (255, 255, 255)
         
@@ -118,7 +118,7 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             handle_width = len(handle_text) * 15
         
         handle_x = (width - handle_width) // 2
-        handle_y = 320  # Position below the avatar
+        handle_y = 300  # Position below the square but above the profile link
         draw.text((handle_x, handle_y), handle_text, fill=handle_color, font=font_medium)
         
         # Draw display title if available - positioned below the RSI handle
@@ -133,10 +133,10 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
                 title_display_width = len(title_display_text) * 12
             
             title_display_x = (width - title_display_width) // 2
-            title_display_y = 350  # Position below the RSI handle
+            title_display_y = 330  # Position below the RSI handle but above profile link
             draw.text((title_display_x, title_display_y), title_display_text, fill=title_display_color, font=font_small)
         
-        # Add RSI link text - positioned at the bottom
+        # Add RSI link text - positioned at the bottom below the rank
         link_text = f"View Profile: robertsspaceindustries.com/citizens/{rsi_handle}"
         link_color = (114, 137, 218)  # Discord link blue
         
@@ -147,7 +147,7 @@ async def generate_rsi_profile_image(profile_data: Dict[str, Any], rsi_handle: s
             link_width = len(link_text) * 10
         
         link_x = (width - link_width) // 2
-        link_y = height - 40  # Position near the bottom with some padding
+        link_y = height - 50  # Position at bottom with proper spacing from rank text
         draw.text((link_x, link_y), link_text, fill=link_color, font=font_small)
         
         # Convert to BytesIO
