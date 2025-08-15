@@ -28,6 +28,9 @@ from utils.working_sc_verification import WorkingSCVerifier, VerificationDatabas
 # LOOTBOX SYSTEM MOVED TO ISOLATED BOT - DO NOT RE-ADD
 from star_citizen_wiki_api import StarCitizenWikiAPI
 
+# Import database connection manager
+from utils.database_connection import DatabaseManager
+
 # Import Enhanced Star Citizen Updates
 from utils.enhanced_sc_updates import EnhancedSCUpdates
 
@@ -1846,6 +1849,9 @@ sc_verifier = WorkingSCVerifier()
 verification_db = VerificationDatabase()
 # LOOTBOX SYSTEM MOVED TO ISOLATED BOT - DO NOT RE-ADD
 star_citizen_wiki = StarCitizenWikiAPI()
+
+# Initialize database connection manager
+db_manager = DatabaseManager()
 
 # Initialize Enhanced Star Citizen Tracker
 # Enhanced Star Citizen Updates will be initialized when bot is ready
