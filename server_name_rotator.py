@@ -40,6 +40,8 @@ class ServerNameRotator:
             'monero': 'monero',
             'sol': 'solana',
             'solana': 'solana',
+            'xrp': 'ripple',
+            'ripple': 'ripple',
             'ada': 'cardano',
             'cardano': 'cardano',
             'dot': 'polkadot',
@@ -111,6 +113,7 @@ class ServerNameRotator:
             '𝗹𝘁𝗰': 'ltc', 
             '𝘅𝗺𝗿': 'xmr',
             '𝘀𝗼𝗹': 'sol',
+            '𝘅𝗿𝗽': 'xrp',
             '𝗮𝗱𝗮': 'ada',
             '𝗱𝗼𝗴𝗲': 'doge'
         }

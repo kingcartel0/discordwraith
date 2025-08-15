@@ -39,6 +39,8 @@ class PriceRefreshWorkflow:
             'monero': 'monero',
             'sol': 'solana',
             'solana': 'solana',
+            'xrp': 'ripple',
+            'ripple': 'ripple',
             'ada': 'cardano',
             'cardano': 'cardano',
             'dot': 'polkadot',
