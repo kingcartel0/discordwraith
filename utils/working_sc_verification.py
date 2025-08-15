@@ -180,7 +180,7 @@ class WorkingSCVerifier:
                     r'Citizen\s+Record[^#]*#(\d+)',
                     # Only look for specific context patterns, not random numbers
                     r'<span[^>]*class="[^"]*label[^"]*"[^>]*>(?:UEE\s+)?Citizen(?:\s+Record)?</span>.*?#(\d+)',
-                    r'<span[^>]*class="[^"]*label[^"]*"[^>]*>Record</span>.*?#(\d+)',
+                    # Removed overly broad pattern that matches any "Record" - this was causing incorrect citizen IDs
                 ]
                 
                 for pattern in citizen_patterns:
