@@ -37,9 +37,13 @@ async def process_webhook_data(webhook_data):
         
         original_embed = embeds[0]
         
+        # Extract title and URL from original embed
+        title = original_embed.get('title', 'Star Citizen Update')
+        original_url = original_embed.get('url')  # Use original URL if it exists
+        
         # Create modified embed with our customizations
         modified_embed = {
-            "title": original_embed.get('title', 'Star Citizen Update'),
+            "title": title,
             "description": original_embed.get('description', ''),
             "color": EMBED_COLOR,  # Bright pink
             "author": {
@@ -54,15 +58,24 @@ async def process_webhook_data(webhook_data):
             }
         }
         
+        # Add original URL if it exists
+        if original_url:
+            modified_embed["url"] = original_url
+        
         # Add fields if they exist
         if 'fields' in original_embed:
             modified_embed['fields'] = original_embed['fields']
         
-        # Add image if it exists
+        # Add original image if it exists, otherwise use our banner as large image
         if 'image' in original_embed:
             modified_embed['image'] = original_embed['image']
-        
-        # Add thumbnail if it exists
+        else:
+            # Use our banner as large image only if no original image exists
+            modified_embed['image'] = {
+                "url": "https://i.ibb.co/k635DYBT/000bannersc.jpg"
+            }
+            
+        # Add original thumbnail if it exists
         if 'thumbnail' in original_embed:
             modified_embed['thumbnail'] = original_embed['thumbnail']
         
@@ -107,12 +120,16 @@ async def create_test_post():
     """Create a test post to verify the webhook works"""
     test_embed = {
         "title": "Looking for Questions: Star Citizen Live, August 21 - Ship Showdown Q&A",
+        "url": "https://robertsspaceindustries.com/comm-link/transmission/19956-Looking-For-Questions-Star-Citizen-Live-August-21-Ship-Showdown-QA",
         "description": "Nicou-CIG",
         "color": EMBED_COLOR,
         "author": {
             "name": "Star Citizen Tracker - CARTEL",
             "icon_url": SERVER_ICON_URL,
             "url": "https://discord.gg/cartel"
+        },
+        "image": {
+            "url": "https://i.ibb.co/k635DYBT/000bannersc.jpg"  # CARTEL Star Citizen banner (used because no original image)
         },
         "timestamp": datetime.utcnow().isoformat(),
         "footer": {

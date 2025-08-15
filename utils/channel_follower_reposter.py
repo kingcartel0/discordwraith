@@ -255,14 +255,26 @@ class ChannelFollowerReposter:
                         # Replace text in all string fields
                         embed_dict = self.apply_text_replacements(embed_dict, text_replacements)
                     
-                    # Apply custom color (bright pink)
-                    embed_dict['color'] = branding.get('color', 0xFF00FF)
+                    # Apply custom color (bright pink for Star Citizen content)
+                    embed_dict['color'] = branding.get('color', 0xFF1493)  # Bright pink
+                    
+                    # Handle images: use banner as large image only if no original image exists
+                    if not embed_dict.get('image'):
+                        # No original image, use our banner as large image
+                        embed_dict['image'] = {
+                            'url': 'https://i.ibb.co/k635DYBT/000bannersc.jpg'
+                        }
+                    
+                    # Preserve original thumbnail for CCU game reposts (always keep if it exists)
+                    
+                    # Preserve original URL for clickable titles (especially Star Citizen links)
+                    # This ensures links to RSI website are maintained
                     
                     # Update footer with CARTEL branding
-                    footer_text = branding.get('footer_text', 'CARTEL • Official News')
+                    footer_text = branding.get('footer_text', 'CARTEL • Star Citizen News')
                     embed_dict['footer'] = {
                         'text': footer_text,
-                        'icon_url': 'https://i.ibb.co/Lz53FW16/0CIGLOL.jpg'  # CARTEL icon
+                        'icon_url': 'https://cdn.discordapp.com/icons/872042429472178208/a_5f2338cc84ed7c561359493d6b6d1234.gif'
                     }
                     
                     # Add timestamp
