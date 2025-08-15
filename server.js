@@ -99,17 +99,27 @@ app.post('/webhook/sc-tracker', (req, res) => {
             }
         };
         
+        // Add original URL if it exists (for clickable title)
+        if (originalEmbed.url) {
+            modifiedEmbed.url = originalEmbed.url;
+        }
+        
         // Add fields if they exist
         if (originalEmbed.fields) {
             modifiedEmbed.fields = originalEmbed.fields;
         }
         
-        // Add image if it exists
+        // Handle images: prioritize original image, use banner as large image only if no original
         if (originalEmbed.image) {
             modifiedEmbed.image = originalEmbed.image;
+        } else {
+            // Use our banner as large image only if no original image exists
+            modifiedEmbed.image = {
+                url: "https://i.ibb.co/k635DYBT/000bannersc.jpg"
+            };
         }
         
-        // Add thumbnail if it exists
+        // Add original thumbnail if it exists
         if (originalEmbed.thumbnail) {
             modifiedEmbed.thumbnail = originalEmbed.thumbnail;
         }
