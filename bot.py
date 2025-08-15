@@ -1863,13 +1863,17 @@ theme_commands = AnimationThemeCommands(bot)
 @bot.event
 async def on_member_join(member):
     """Send warning DM to new members about ban-on-leave policy"""
+    print(f"🔍 DEBUG: Member join event triggered for {member.display_name} ({member.id}) in guild {member.guild.id}")
+    
     try:
         # Check if this is the target guild
         if member.guild.id != 872042429472178208:  # CARTEL guild ID
+            print(f"🔍 DEBUG: Wrong guild {member.guild.id}, ignoring")
             return
             
         # Don't DM bots
         if member.bot:
+            print(f"🔍 DEBUG: User is a bot, ignoring")
             return
             
         print(f"👋 New member joined: {member.display_name} ({member.id}) - sending welcome DM")
