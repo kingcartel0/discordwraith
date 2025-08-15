@@ -45,11 +45,17 @@ from utils.enhanced_sc_updates import EnhancedSCUpdates
 # Import Star Citizen Events Tracker
 from utils.starcitizen_events import StarCitizenEventsTracker
 
+# Import WoW Updates Tracker
+from utils.wow_updates import WoWUpdatesTracker
+
 # Initialize Enhanced Star Citizen Updates (will be set when bot is ready)
 enhanced_sc_updates = None
 
 # Initialize Star Citizen Events Tracker
 sc_events_tracker = StarCitizenEventsTracker()
+
+# Initialize WoW Updates Tracker (will be set when bot is ready)
+wow_updates_tracker = None
 
 # Star Citizen events monitoring function
 async def start_sc_events_monitoring():
@@ -2182,6 +2188,25 @@ async def on_ready():
 
     except Exception as e:
         print(f"❌ Failed to connect Star Citizen tracker: {e}")
+
+    # Initialize WoW Updates Tracker
+    try:
+        global wow_updates_tracker
+        wow_updates_tracker = WoWUpdatesTracker(bot)
+        
+        # Start WoW monitoring
+        async def start_wow_monitoring():
+            """Start WoW updates monitoring"""
+            await asyncio.sleep(15)  # Wait for bot to fully start
+            print("🏰 Starting World of Warcraft updates monitoring...")
+            await wow_updates_tracker.start_monitoring()
+        
+        # Schedule WoW monitoring to start after bot connects
+        asyncio.create_task(start_wow_monitoring())
+        
+        print("✅ WoW Updates Tracker initialized")
+    except Exception as e:
+        print(f"❌ Failed to initialize WoW updates tracker: {e}")
 
 # Basic ping command
 @bot.tree.command(name="ping", description="Check if the bot is responsive")
@@ -4860,6 +4885,124 @@ class VerifiedUsersDropdown(discord.ui.Select):
         except Exception as e:
             logger.error(f"❌ Error in dropdown callback: {e}")
             await interaction.followup.send(f"❌ Error loading user profile: {str(e)}", ephemeral=True)
+
+# WoW Updates Commands
+@bot.tree.command(name="wow_set_channel", description="Set the channel for WoW updates (Admin only)")
+async def wow_set_channel(interaction: discord.Interaction, channel: discord.TextChannel):
+    """Set the channel where WoW updates should be posted"""
+    # Check permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        if wow_updates_tracker:
+            wow_updates_tracker.set_updates_channel(channel.id)
+            await interaction.followup.send(f"✅ WoW updates channel set to {channel.mention}")
+        else:
+            await interaction.followup.send("❌ WoW updates tracker not initialized yet.")
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error setting WoW channel: {str(e)}")
+
+@bot.tree.command(name="wow_updates", description="Manually trigger WoW updates (Admin only)")
+async def wow_manual_updates(interaction: discord.Interaction):
+    """Manually trigger WoW updates"""
+    # Check permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        if wow_updates_tracker:
+            await wow_updates_tracker.post_wow_updates()
+            await interaction.followup.send("✅ WoW updates posted successfully!")
+        else:
+            await interaction.followup.send("❌ WoW updates tracker not initialized yet.")
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error posting WoW updates: {str(e)}")
+
+@bot.tree.command(name="wow_status", description="Check WoW updates tracker status")
+async def wow_status(interaction: discord.Interaction):
+    """Check WoW updates tracker status"""
+    await interaction.response.defer()
+
+    try:
+        if wow_updates_tracker:
+            channel_id = wow_updates_tracker.wow_updates_channel_id
+            if channel_id:
+                channel = bot.get_channel(channel_id)
+                channel_name = channel.mention if channel else f"Channel ID: {channel_id}"
+                
+                embed = discord.Embed(
+                    title="🏰 WoW Updates Tracker Status",
+                    color=0xF4C430,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                embed.add_field(
+                    name="📺 Updates Channel", 
+                    value=channel_name, 
+                    inline=True
+                )
+                embed.add_field(
+                    name="🔑 API Status", 
+                    value="✅ Connected" if wow_updates_tracker.client_id else "❌ Not configured", 
+                    inline=True
+                )
+                embed.add_field(
+                    name="📊 Posted Updates", 
+                    value=f"{len(wow_updates_tracker.posted_updates)} cached", 
+                    inline=True
+                )
+                embed.set_footer(text="World of Warcraft Updates • Blizzard Entertainment")
+                
+                await interaction.followup.send(embed=embed)
+            else:
+                await interaction.followup.send("⚠️ WoW updates tracker is running but no channel is configured. Use `/wow_set_channel` to set one.")
+        else:
+            await interaction.followup.send("❌ WoW updates tracker not initialized.")
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error checking WoW status: {str(e)}")
+
+@bot.tree.command(name="wow_find_channel", description="Find channels that might be 'scrolls of note' (Admin only)")
+async def wow_find_channel(interaction: discord.Interaction):
+    """Find potential 'scrolls of note' channels"""
+    # Check permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        guild = interaction.guild
+        if not guild:
+            await interaction.followup.send("❌ This command must be used in a server.")
+            return
+
+        potential_channels = []
+        
+        # Search for channels containing relevant keywords
+        for channel in guild.text_channels:
+            channel_name = channel.name.lower().replace('-', ' ').replace('_', ' ')
+            if any(keyword in channel_name for keyword in ['scrolls', 'note', 'wow', 'world', 'warcraft', 'updates', 'news']):
+                potential_channels.append(f"#{channel.name} - {channel.mention} (ID: {channel.id})")
+        
+        if potential_channels:
+            embed = discord.Embed(
+                title="📜 Potential WoW Updates Channels Found",
+                description="\n".join(potential_channels[:10]),  # Limit to 10 channels
+                color=0xF4C430
+            )
+            embed.set_footer(text="Use /wow_set_channel to configure one of these channels")
+            await interaction.followup.send(embed=embed)
+        else:
+            await interaction.followup.send("❌ No potential channels found. Create a channel or use `/wow_set_channel` with any text channel.")
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error finding channels: {str(e)}")
 
 # Run the bot
 if __name__ == "__main__":
