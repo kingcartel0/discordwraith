@@ -9,7 +9,7 @@ import time
 import re
 import logging
 from datetime import datetime, timezone, timedelta
-from typing import Optional
+from typing import Optional, Union, Any
 from dotenv import load_dotenv
 import aiohttp
 import psycopg2
