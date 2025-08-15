@@ -255,19 +255,20 @@ class WorkingSCVerifier:
                             # Try to get the banner from the organization page
                             banner_url = f"https://robertsspaceindustries.com/media/dwkdew3c7s4gbr/logo/{org_sid}.jpg"
                             
-                            # Simple organization rank extraction (since API has the full data)
+                            # Look for organization rank using the same patterns that were working before
                             org_rank = None
-                            # Look for rank in organization context
                             rank_patterns = [
-                                r'Rank[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</[^>]*>',
-                                r'<span[^>]*class="[^"]*label[^"]*"[^>]*>Rank</span>.*?<span[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</span>',
+                                r'<span[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</span>',
+                                r'<div[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</div>',
+                                r'Org\s*Rank[:\s]*<[^>]*>([^<]+)',
+                                r'Organization\s*Rank[:\s]*<[^>]*>([^<]+)',
+                                r'Rank[:\s]*<[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)',
                             ]
-                            
                             for pattern in rank_patterns:
-                                match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
-                                if match:
-                                    potential_rank = re.sub(r'<[^>]+>', '', match.group(1)).strip()
-                                    if potential_rank and potential_rank not in ['Unknown', 'N/A', ''] and len(potential_rank) > 1:
+                                rank_match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
+                                if rank_match:
+                                    potential_rank = rank_match.group(1).strip()
+                                    if potential_rank and len(potential_rank) > 1:
                                         org_rank = potential_rank
                                         break
                             
@@ -275,7 +276,7 @@ class WorkingSCVerifier:
                                 'name': org_name,
                                 'sid': org_sid,
                                 'banner_url': banner_url,
-                                'rank': org_rank  # Add rank to organization data
+                                'rank': org_rank
                             }
                             print(f"🏢 Organization data: {org_name} ({org_sid}) - Rank: {org_rank}")
                             break
