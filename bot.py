@@ -1981,13 +1981,16 @@ async def on_member_remove(member):
         print(f"🚫 Member left: {member.display_name} ({member.id}) - initiating ban")
         
         # Save the user ID to database for tracking
-        async with db_manager.get_connection() as conn:
-            await conn.execute("""
-                INSERT INTO banned_leavers (user_id, username, left_at, guild_id) 
-                VALUES ($1, $2, $3, $4) 
-                ON CONFLICT (user_id, guild_id) DO UPDATE SET 
-                    username = $2, left_at = $3
-            """, member.id, str(member), datetime.now(timezone.utc), member.guild.id)
+        try:
+            with db_manager.get_cursor() as (cursor, conn):
+                cursor.execute("""
+                    INSERT INTO banned_leavers (user_id, username, left_at, guild_id) 
+                    VALUES (%s, %s, %s, %s) 
+                    ON CONFLICT (user_id, guild_id) DO UPDATE SET 
+                        username = %s, left_at = %s
+                """, (member.id, str(member), datetime.now(timezone.utc), member.guild.id, str(member), datetime.now(timezone.utc)))
+        except Exception as e:
+            print(f"❌ Failed to save ban record to database: {e}")
         
         # Attempt to ban the user
         ban_reason = f"Automated ban: User left server - {member.display_name} ({member.id})"
