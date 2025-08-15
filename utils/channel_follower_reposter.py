@@ -249,8 +249,14 @@ class ChannelFollowerReposter:
                 for embed in original_message.embeds:
                     embed_dict = embed.to_dict()
                     
-                    # Apply custom color
-                    embed_dict['color'] = branding.get('color', 0xF4C430)
+                    # Apply text replacements
+                    text_replacements = branding.get('text_replacements', {})
+                    if text_replacements:
+                        # Replace text in all string fields
+                        embed_dict = self.apply_text_replacements(embed_dict, text_replacements)
+                    
+                    # Apply custom color (bright pink)
+                    embed_dict['color'] = branding.get('color', 0xFF00FF)
                     
                     # Update footer with CARTEL branding
                     footer_text = branding.get('footer_text', 'CARTEL • Official News')
@@ -265,9 +271,17 @@ class ChannelFollowerReposter:
                     embeds_data.append(embed_dict)
             else:
                 # Create a new embed if none exists
+                description_text = original_message.content or "News Update"
+                
+                # Apply text replacements to description
+                text_replacements = branding.get('text_replacements', {})
+                if text_replacements:
+                    for old_text, new_text in text_replacements.items():
+                        description_text = description_text.replace(old_text, new_text)
+                
                 embed_dict = {
-                    'description': original_message.content or "News Update",
-                    'color': branding.get('color', 0xF4C430),
+                    'description': description_text,
+                    'color': branding.get('color', 0xFF00FF),
                     'footer': {
                         'text': branding.get('footer_text', 'CARTEL • Official News'),
                         'icon_url': 'https://i.ibb.co/Lz53FW16/0CIGLOL.jpg'
@@ -299,6 +313,21 @@ class ChannelFollowerReposter:
                         
         except Exception as e:
             logger.error(f"❌ Error reposting message: {e}")
+    
+    def apply_text_replacements(self, embed_dict: dict, text_replacements: dict) -> dict:
+        """Apply text replacements to all string fields in embed"""
+        if isinstance(embed_dict, dict):
+            for key, value in embed_dict.items():
+                if isinstance(value, str):
+                    # Apply all text replacements
+                    for old_text, new_text in text_replacements.items():
+                        value = value.replace(old_text, new_text)
+                    embed_dict[key] = value
+                elif isinstance(value, (dict, list)):
+                    embed_dict[key] = self.apply_text_replacements(value, text_replacements)
+        elif isinstance(embed_dict, list):
+            return [self.apply_text_replacements(item, text_replacements) for item in embed_dict]
+        return embed_dict
     
     async def record_repost(self, original_message: discord.Message, config: Dict):
         """Record a successful repost to prevent duplicates"""
