@@ -288,7 +288,6 @@ class PriceRefreshWorkflow:
             
             if not self.session:
                 await self.create_session()
-            
             async with self.session.get(url, params=params) as response:
                 if response.status == 200:
                     data = await response.json()
