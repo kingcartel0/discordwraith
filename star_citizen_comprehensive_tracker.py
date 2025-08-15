@@ -24,6 +24,10 @@ import traceback
 
 load_dotenv()
 
+# Initialize Sentry monitoring
+from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
+init_sentry("Star Citizen Update Tracker")
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,

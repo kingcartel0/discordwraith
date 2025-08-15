@@ -14,6 +14,10 @@ from dotenv import load_dotenv
 import aiohttp
 import psycopg2
 
+# Initialize Sentry monitoring
+from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
+init_sentry("Main Discord Bot")
+
 # Set up logging
 logger = logging.getLogger(__name__)
 

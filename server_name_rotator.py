@@ -18,6 +18,10 @@ from dotenv import load_dotenv
 # Load environment variables
 load_dotenv()
 
+# Initialize Sentry monitoring
+from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
+init_sentry("Server Name Rotator")
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -203,6 +207,7 @@ class ServerNameRotator:
                 
             except Exception as e:
                 logger.error(f"❌ Error in rotation loop: {e}")
+                capture_workflow_exception(e, "Server Name Rotator", {"operation": "rotation_loop"})
                 await asyncio.sleep(300)
     
     async def rotate_guild_name(self, client, guild_id, current_index):

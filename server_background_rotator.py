@@ -17,6 +17,10 @@ load_dotenv()
 sys.path.append('.')
 sys.path.append('utils')
 
+# Initialize Sentry monitoring
+from utils.sentry_config import init_sentry, capture_workflow_exception, add_breadcrumb
+init_sentry("Server Background Rotator")
+
 from utils.server_background_rotator import ServerBackgroundRotator
 import discord
 from discord.ext import commands
