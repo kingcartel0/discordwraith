@@ -139,7 +139,7 @@ class ServerSplashRotator:
         self.init_database()
 
     def load_local_splash_images(self):
-        """Load only the original 10 Crab Raw splash images from attached_assets folder"""
+        """Load only the original 10 CARTEL splash images from attached_assets folder"""
         import os
         import glob
         
@@ -148,32 +148,32 @@ class ServerSplashRotator:
             logger.warning(f"⚠️ Splash folder not found: {splash_folder}")
             return
             
-        # Only load the original 10 Crab Raw backgrounds
-        crab_raw_files = [
-            '0crabrawq_1754963425990.jpg',   # Crab Raw Background 1
-            '0crabrawq2_1754963425990.jpg',  # Crab Raw Background 2  
-            '0crabrawq3_1754963425990.jpg',  # Crab Raw Background 3
-            '0crabrawq4_1754963425990.jpg',  # Crab Raw Background 4
-            '0crabrawq5_1754963425990.jpg',  # Crab Raw Background 5
-            '0crabrawq6_1754963425990.jpg',  # Crab Raw Background 6
-            '0crabrawq7_1754963425990.jpg',  # Crab Raw Background 7
-            '0crabrawq8_1754963425990.jpg',  # Crab Raw Background 8
-            '0crabrawq9_1754963425990.jpg',  # Crab Raw Background 9
-            '0crabrawq10_1754963425990.jpg'  # Crab Raw Background 10
+        # Only load the original 10 CARTEL backgrounds
+        cartel_files = [
+            '0crabrawq_1754963425990.jpg',   # CARTEL Background 1
+            '0crabrawq2_1754963425990.jpg',  # CARTEL Background 2  
+            '0crabrawq3_1754963425990.jpg',  # CARTEL Background 3
+            '0crabrawq4_1754963425990.jpg',  # CARTEL Background 4
+            '0crabrawq5_1754963425990.jpg',  # CARTEL Background 5
+            '0crabrawq6_1754963425990.jpg',  # CARTEL Background 6
+            '0crabrawq7_1754963425990.jpg',  # CARTEL Background 7
+            '0crabrawq8_1754963425990.jpg',  # CARTEL Background 8
+            '0crabrawq9_1754963425990.jpg',  # CARTEL Background 9
+            '0crabrawq10_1754963425990.jpg'  # CARTEL Background 10
         ]
         
-        for i, filename in enumerate(crab_raw_files, 1):
+        for i, filename in enumerate(cartel_files, 1):
             image_path = os.path.join(splash_folder, filename)
             if os.path.exists(image_path):
                 self.splash_images.append({
                     'path': image_path,
-                    'title': f'Crab Raw Background {i}',
-                    'description': f'Original Crab Raw splash background {i}'
+                    'title': f'CARTEL Background {i}',
+                    'description': f'Original CARTEL splash background {i}'
                 })
             else:
-                logger.warning(f"⚠️ Crab Raw image not found: {filename}")
+                logger.warning(f"⚠️ CARTEL image not found: {filename}")
             
-        logger.info(f"📸 Loaded {len(self.splash_images)} original Crab Raw splash images")
+        logger.info(f"📸 Loaded {len(self.splash_images)} original CARTEL splash images")
 
     def init_database(self):
         """Initialize splash rotation tracking table"""
