@@ -4498,7 +4498,13 @@ async def create_profile_confirmation_embed(user_id: int, handle: str, profile_d
     organization = profile_data.get('organization')
     
     # Format the title with UEE Citizen Record (exactly like verification)
-    formatted_title = f"{display_name} ({citizen_id})"
+    if citizen_id and citizen_id != 'N/A':
+        # Ensure citizen_id has # prefix if it's a real ID
+        if not str(citizen_id).startswith('#'):
+            citizen_id = f"#{citizen_id}"
+        formatted_title = f"{display_name} ({citizen_id})"
+    else:
+        formatted_title = f"{display_name} (N/A)"
     
     # Create main embed with same color as verification confirmation 
     embed = discord.Embed(
@@ -4521,17 +4527,86 @@ async def create_profile_confirmation_embed(user_id: int, handle: str, profile_d
     if profile_pic_url:
         embed.set_thumbnail(url=profile_pic_url)
     
-    # Add organization banner (use default banner like in verification)
+    # Add organization banner (enhanced scraping like in verification)
     org_banner_url = "https://i.ibb.co/ZRSrt0Ph/0coc-1.jpg"  # Default banner
     if organization and organization.get('sid'):
-        try:
-            # Use a simplified banner approach like in verification
-            org_sid = organization.get('sid', '')
-            if org_sid:
-                # Try to construct a direct banner URL (this matches verification logic)
-                org_banner_url = f"https://robertsspaceindustries.com/rsi/static/images/organization/defaults/logo/{org_sid}.jpg"
-        except:
-            pass  # Use default banner if fetching fails
+        org_sid = organization.get('sid', '')
+        print(f"🌐 Organization SID found: {org_sid}")
+        
+        if org_sid:
+            try:
+                import requests
+                from bs4 import BeautifulSoup
+
+                # Construct RSI org page URL
+                org_url = f"https://robertsspaceindustries.com/orgs/{org_sid}"
+                print(f"🌐 Fetching org page: {org_url}")
+
+                # Fetch the organization page
+                headers = {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/53.36'
+                }
+                response = requests.get(org_url, headers=headers, timeout=10)
+
+                if response.status_code == 200:
+                    soup = BeautifulSoup(response.content, 'html.parser')
+
+                    # Look for the banner image in various possible locations
+                    banner_img = None
+
+                    # Check for main banner image
+                    banner_selectors = [
+                        'img.organization-banner',
+                        '.organization-banner img',
+                        '.banner-image img',
+                        '.org-banner img',
+                        'img[src*="banner"]',
+                        'img[src*="cover"]'
+                    ]
+
+                    for selector in banner_selectors:
+                        banner_img = soup.select_one(selector)
+                        if banner_img:
+                            break
+
+                    # If no specific banner, look for large images that might be banners
+                    if not banner_img:
+                        all_images = soup.find_all('img')
+                        for img in all_images:
+                            src = img.get('src', '')
+                            # Look for images that are likely banners based on URL patterns
+                            if any(term in src.lower() for term in ['banner', 'cover', 'header', 'organization']):
+                                if 'heap_infobox' not in src:  # Exclude small logos
+                                    banner_img = img
+                                    break
+
+                    if banner_img:
+                        banner_src = banner_img.get('src', '')
+                        if banner_src:
+                            # Make sure it's a full URL
+                            if banner_src.startswith('//'):
+                                banner_src = 'https:' + banner_src
+                            elif banner_src.startswith('/'):
+                                banner_src = 'https://robertsspaceindustries.com' + banner_src
+
+                            if banner_src.startswith('http'):
+                                org_banner_url = banner_src
+                                print(f"✅ Found organization banner: {org_banner_url}")
+                            else:
+                                print(f"❌ Invalid banner URL: {banner_src}")
+                        else:
+                            print(f"❌ No banner src found")
+                    else:
+                        print(f"❌ No banner image found on org page")
+                else:
+                    print(f"❌ Failed to fetch org page: {response.status_code}")
+
+            except Exception as e:
+                print(f"❌ Error fetching org banner: {e}")
+        else:
+            print(f"❌ No organization SID found")
+    else:
+        print(f"❌ No organization data found")
     
     # Set the organization banner image
     embed.set_image(url=org_banner_url)

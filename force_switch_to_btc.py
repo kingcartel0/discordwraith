@@ -28,14 +28,26 @@ async def force_switch_to_btc():
         conn = psycopg2.connect(database_url)
         cur = conn.cursor()
         
-        # First, ensure we have a BTC template
+        # First, deactivate all other crypto templates to prevent conflicts
         cur.execute("""
-            SELECT name_order, name_text 
+            UPDATE server_names 
+            SET is_active = false 
+            WHERE guild_id = %s 
+            AND (name_text LIKE '%%eth%%' OR name_text LIKE '%%sol%%' OR name_text LIKE '%%ltc%%' OR name_text LIKE '%%xmr%%')
+        """, (guild_id,))
+        
+        affected_rows = cur.rowcount
+        if affected_rows > 0:
+            print(f"✅ Deactivated {affected_rows} other crypto templates")
+        
+        # Then, ensure we have a BTC template
+        cur.execute("""
+            SELECT id, name_text 
             FROM server_names 
             WHERE guild_id = %s 
             AND is_active = true 
             AND (name_text LIKE '%%btc%%' OR name_text LIKE '%%bitcoin%%')
-            ORDER BY name_order
+            ORDER BY id
             LIMIT 1
         """, (guild_id,))
         
@@ -44,32 +56,32 @@ async def force_switch_to_btc():
         if not btc_result:
             # Create BTC template if it doesn't exist
             cur.execute("""
-                INSERT INTO server_names (guild_id, name_text, name_order, is_active)
-                VALUES (%s, '🇺🇸 CARTEL • 𝗯𝘁𝗰 {btc_price}', 1, true)
-                ON CONFLICT DO NOTHING
+                INSERT INTO server_names (guild_id, name_text, is_active)
+                VALUES (%s, '🇺🇸 CARTEL • 𝗯𝘁𝗰 {btc_price}', true)
+                RETURNING id
             """, (guild_id,))
-            btc_order = 1
+            btc_id = cur.fetchone()[0]
             btc_template = '🇺🇸 CARTEL • 𝗯𝘁𝗰 {btc_price}'
             print("✅ Created new BTC template")
         else:
-            btc_order, btc_template = btc_result
+            btc_id, btc_template = btc_result
             print(f"✅ Found existing BTC template: '{btc_template}'")
         
         # Get all active templates to determine correct index
         cur.execute("""
-            SELECT name_order, name_text 
+            SELECT id, name_text 
             FROM server_names 
             WHERE guild_id = %s 
             AND is_active = true 
-            ORDER BY name_order
+            ORDER BY id
         """, (guild_id,))
         
         all_templates = cur.fetchall()
         
         # Find the index (0-based) of the BTC template
         btc_index = None
-        for i, (order, text) in enumerate(all_templates):
-            if order == btc_order:
+        for i, (template_id, text) in enumerate(all_templates):
+            if template_id == btc_id:
                 btc_index = i
                 break
         
