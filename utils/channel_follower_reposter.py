@@ -260,9 +260,15 @@ class ChannelFollowerReposter:
                     
                     # Replace author field to remove TrackerSC.com branding
                     if 'author' in embed_dict:
-                        # Replace with CARTEL branding
+                        # Keep original name but remove only TrackerSC.com references
+                        original_name = embed_dict['author'].get('name', '')
+                        cleaned_name = original_name.replace(' - TrackerSC.com', '').replace('TrackerSC.com', '').strip()
+                        # Remove any trailing " - " that might be left
+                        if cleaned_name.endswith(' -'):
+                            cleaned_name = cleaned_name[:-2].strip()
+                        
                         embed_dict['author'] = {
-                            'name': embed_dict['author'].get('name', '').replace(' - TrackerSC.com', '').replace('TrackerSC.com', 'Store').strip(),
+                            'name': cleaned_name,
                             'icon_url': 'https://i.ibb.co/JRVWXxcR/0a10a1000.jpg'
                         }
                         # Remove original URL if it exists
