@@ -704,9 +704,6 @@ class GiveawayView(EnhancedView):
 
 # SCBot Verification System
 class SCBotVerificationView(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)  # Persistent view
-
     @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="<:0connect:1403284436996460614>", custom_id="scbot_connect")
     async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"🔗 SCBot Connect button clicked by {interaction.user} ({interaction.user.id})")
@@ -728,9 +725,11 @@ class SCBotVerificationView(discord.ui.View):
             except:
                 pass
 
-    @discord.ui.button(label="Comm Link", style=discord.ButtonStyle.link, url="https://robertsspaceindustries.com/en/comm-link/transmission/20722-CitizenCon-Direct-Watch-Parties-2025")
-    async def comm_link_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        pass  # Link buttons don't need interaction handling
+    def __init__(self):
+        super().__init__(timeout=None)  # Persistent view
+        # Add link button manually to avoid decorator syntax issues
+        link_button = discord.ui.Button(label="Comm Link", style=discord.ButtonStyle.link, url="https://robertsspaceindustries.com/en/comm-link/transmission/20722-CitizenCon-Direct-Watch-Parties-2025")
+        self.add_item(link_button)
 
 class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
     def __init__(self):
