@@ -259,32 +259,45 @@ class WorkingSCVerifier:
                             org_rank = None
                             
                             # Look for rank patterns in the HTML (fallback for when API fails)
+                            # Enhanced patterns to better capture organization ranks
                             rank_patterns = [
-                                r'<span[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{2,30})</span>',
-                                r'<strong[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{2,30})</strong>',
-                                r'Rank[:\s]*([A-Za-z][A-Za-z\s]{2,30})',
-                                r'>([A-Za-z][A-Za-z\s]{4,30})<',
+                                # Direct rank patterns around organization context
+                                r'<span[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{3,30})</span>',
+                                r'<strong[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{3,30})</strong>',
+                                r'<td[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{3,30})</td>',
+                                r'Rank[:\s]*([A-Za-z][A-Za-z\s]{3,30})',
+                                r'Organization\s*Rank[:\s]*([A-Za-z][A-Za-z\s]{3,30})',
+                                r'Member\s*Rank[:\s]*([A-Za-z][A-Za-z\s]{3,30})',
+                                # Common Star Citizen ranks
+                                r'(Colonel|Admiral|Commander|Captain|Lieutenant|Sergeant|Major|General|Marshal|Wing Commander|Squadron Leader|Flight Lieutenant|Group Captain|Commodore|Rear Admiral|Vice Admiral|Fleet Admiral|High Admiral|Space Marshal|Praetorian|Legatus)',
+                                # Value patterns in table cells or spans
+                                r'>([A-Za-z][A-Za-z\s]{4,25})<(?!/)',
                             ]
                             
-                            # Search for rank near the organization info
+                            # Search for rank near the organization info with expanded context
                             org_context_start = html.find(f'orgs/{org_sid}')
                             if org_context_start > -1:
-                                # Get text around the org link (500 chars before and after)
-                                context_start = max(0, org_context_start - 500)
-                                context_end = min(len(html), org_context_start + 500)
+                                # Get text around the org link (1000 chars before and after for better context)
+                                context_start = max(0, org_context_start - 1000)
+                                context_end = min(len(html), org_context_start + 1000)
                                 org_context = html[context_start:context_end]
                                 
                                 for pattern in rank_patterns:
                                     rank_matches = re.findall(pattern, org_context, re.IGNORECASE)
                                     for potential_rank in rank_matches:
                                         cleaned_rank = potential_rank.strip()
-                                        # Filter out common non-rank words
-                                        excluded_words = {'organization', 'member', 'profile', 'citizens', 'cartel', 'primary', 'secondary', 'affiliation', 'joined', 'enlisted'}
+                                        # Filter out common non-rank words but allow common military ranks
+                                        excluded_words = {'organization', 'member', 'profile', 'citizens', 'cartel', 'primary', 'secondary', 'affiliation', 'joined', 'enlisted', 'view', 'edit', 'home', 'settings', 'account'}
+                                        # Allow common military/org ranks
+                                        allowed_ranks = {'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'marshal', 'wing commander', 'squadron leader', 'commodore', 'rear admiral', 'vice admiral', 'fleet admiral', 'high admiral', 'space marshal', 'praetorian', 'legatus', 'recruiter', 'pilot', 'engineer', 'medic', 'scout'}
+                                        
                                         if (cleaned_rank and 
-                                            len(cleaned_rank) > 2 and 
-                                            cleaned_rank.lower() not in excluded_words and
-                                            not any(word in cleaned_rank.lower() for word in ['organization', 'member of', 'primary', 'secondary'])):
+                                            len(cleaned_rank) > 2 and len(cleaned_rank) < 40 and
+                                            (cleaned_rank.lower() in allowed_ranks or 
+                                             (cleaned_rank.lower() not in excluded_words and
+                                              not any(word in cleaned_rank.lower() for word in ['organization', 'member of', 'primary', 'secondary', 'view profile', 'edit profile'])))):
                                             org_rank = cleaned_rank
+                                            print(f"🎖️ Found organization rank: '{org_rank}' using pattern: {pattern[:50]}...")
                                             break
                                     if org_rank:
                                         break
@@ -413,6 +426,33 @@ class WorkingSCVerifier:
                     profile_data['title'] = None
                     profile_data['display_title'] = None
 
+                # Try to get API data to enhance the profile with better organization rank info
+                try:
+                    api_data = await self.get_api_data_with_verification(handle, "")
+                    if api_data:
+                        print(f"🔗 Merging API data with scraped profile data")
+                        # Merge API data - prioritize API organization rank over scraped data
+                        if 'organization' in api_data and api_data['organization']:
+                            api_org = api_data['organization']
+                            if 'rank' in api_org and api_org['rank']:
+                                # Update organization rank from API
+                                if profile_data.get('organization'):
+                                    profile_data['organization']['rank'] = api_org['rank']
+                                    print(f"🎖️ Updated organization rank from API: {api_org['rank']}")
+                                else:
+                                    # Create organization data if it didn't exist
+                                    profile_data['organization'] = {'rank': api_org['rank']}
+                                    print(f"🎖️ Created organization data with API rank: {api_org['rank']}")
+                        
+                        # Prioritize API badge over scraped badge if available
+                        if 'badge' in api_data and api_data['badge']:
+                            profile_data['badge'] = api_data['badge']
+                            profile_data['display_title'] = api_data['badge']
+                            profile_data['title'] = api_data['badge']
+                            print(f"🏷️ Updated badge from API: {api_data['badge']}")
+                except Exception as e:
+                    print(f"⚠️ Failed to get API data for profile enhancement: {e}")
+
                 return profile_data
 
         except Exception as e:
@@ -426,13 +466,13 @@ class WorkingSCVerifier:
             session = await self.get_session()
             api_url = f"https://api.starcitizen-api.com/v1/live/user/{handle}"
             
-            # Add API key authentication
+            # Add API key authentication using correct format
             import os
             api_key = os.getenv('STARCITIZEN_API_KEY')
             headers = {'User-Agent': 'Mozilla/5.0'}
             if api_key:
-                headers['Authorization'] = f'Bearer {api_key}'
-                headers['X-API-Key'] = api_key
+                # Use the correct API key format based on the API documentation
+                headers['apikey'] = api_key
             
             async with session.get(api_url, headers=headers) as api_response:
                 if api_response.status == 200:
@@ -535,8 +575,7 @@ class WorkingSCVerifier:
                 
                 headers = {'User-Agent': 'Mozilla/5.0'}
                 if api_key:
-                    headers['Authorization'] = f'Bearer {api_key}'
-                    headers['X-API-Key'] = api_key
+                    headers['apikey'] = api_key
                 
                 async with session.get(api_url, headers=headers) as api_response:
                     if api_response.status == 200:
