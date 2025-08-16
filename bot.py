@@ -3528,7 +3528,7 @@ async def force_youtube_embed(interaction: discord.Interaction):
     
     try:
         channel_id = 1383191739010908270
-        message_id = 1403336034288144424
+        message_id = 1405087414753558598
         
         channel = bot.get_channel(channel_id)
         message = await channel.fetch_message(message_id)
@@ -3564,9 +3564,9 @@ async def update_scbot_panel(interaction: discord.Interaction):
     await interaction.response.defer()
 
     try:
-        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1403336034288144424
+        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1405087414753558598
         channel_id = 1383191739010908270
-        message_id = 1403336034288144424
+        message_id = 1405087414753558598
 
         channel = bot.get_channel(channel_id)
         if not channel:
@@ -3692,9 +3692,9 @@ async def auto_update_scbot_panel():
     try:
         await asyncio.sleep(15)  # Wait for bot to be fully ready
         
-        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1403336034288144424
+        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1405087414753558598
         channel_id = 1383191739010908270
-        message_id = 1403336034288144424
+        message_id = 1405087414753558598
 
         channel = bot.get_channel(channel_id)
         if not channel:
