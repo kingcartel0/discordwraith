@@ -1174,7 +1174,10 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                         banner_src = 'https://robertsspaceindustries.com' + banner_src
 
                                     if banner_src.startswith('http'):
-                                        org_banner_url = banner_src
+                                        # Add cache-busting parameter to force fresh image load
+                                        import time
+                                        cache_buster = f"?v={int(time.time())}"
+                                        org_banner_url = banner_src + cache_buster
                                         print(f"✅ Found organization banner: {org_banner_url}")
                                     else:
                                         print(f"❌ Invalid banner URL: {banner_src}")
@@ -4919,7 +4922,10 @@ async def create_profile_confirmation_embed(user_id: int, handle: str, profile_d
                                 banner_src = 'https://robertsspaceindustries.com' + banner_src
 
                             if banner_src.startswith('http'):
-                                org_banner_url = banner_src
+                                # Add cache-busting parameter to force fresh image load
+                                import time
+                                cache_buster = f"?v={int(time.time())}"
+                                org_banner_url = banner_src + cache_buster
                                 print(f"✅ Found organization banner: {org_banner_url}")
                             else:
                                 print(f"❌ Invalid banner URL: {banner_src}")
