@@ -255,29 +255,8 @@ class WorkingSCVerifier:
                             # Try to get the banner from the organization page
                             banner_url = f"https://robertsspaceindustries.com/media/dwkdew3c7s4gbr/logo/{org_sid}.jpg"
                             
-                            # Extract organization rank from the HTML around the org section
+                            # Organization rank will come from API when it's working
                             org_rank = None
-                            
-                            # Find the organization section and look for rank nearby
-                            org_section_pattern = rf'href="[^"]*orgs/{re.escape(org_sid)}[^"]*"[^>]*>.*?</a>(.*?)(?=<(?:div|section|p)[^>]*class|$)'
-                            org_section_match = re.search(org_section_pattern, html, re.IGNORECASE | re.DOTALL)
-                            
-                            if org_section_match:
-                                org_section = org_section_match.group(1)
-                                # Look for rank in the org section
-                                rank_patterns = [
-                                    r'<span[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</span>',
-                                    r'<strong[^>]*class="[^"]*value[^"]*"[^>]*>([^<]+)</strong>',
-                                    r'>([A-Za-z][A-Za-z\s]{2,20})</(?:span|strong|div)',
-                                ]
-                                
-                                for pattern in rank_patterns:
-                                    rank_match = re.search(pattern, org_section, re.IGNORECASE)
-                                    if rank_match:
-                                        potential_rank = rank_match.group(1).strip()
-                                        if potential_rank and potential_rank not in ['Organization', 'Member', 'Profile', 'N/A'] and len(potential_rank) > 1:
-                                            org_rank = potential_rank
-                                            break
                             
                             profile_data['organization'] = {
                                 'name': org_name,
