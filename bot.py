@@ -2845,9 +2845,26 @@ class SCBotVerifyView(discord.ui.View):
                         profile_data['api_organization'] = api_data['organization']
                 else:
                     print(f"⚠️ No badge data available from API verification")
+                
+                # CRITICAL FIX: Ensure display_title from profile scraping is preserved
+                # The profile scraping found 'Citizen' but it's getting lost
+                if profile_data and 'display_title' in profile_data and profile_data['display_title']:
+                    print(f"✅ Found display_title in profile_data: '{profile_data['display_title']}'")
+                elif hasattr(sc_verifier, 'last_extracted_title') and sc_verifier.last_extracted_title:
+                    # Use the title that was extracted during verification
+                    profile_data['display_title'] = sc_verifier.last_extracted_title
+                    print(f"✅ Using last extracted title from verifier: '{sc_verifier.last_extracted_title}'")
+                else:
+                    # Check if we have organization rank as fallback
+                    if profile_data and 'organization' in profile_data and isinstance(profile_data['organization'], dict):
+                        org_rank = profile_data['organization'].get('rank', '')
+                        if org_rank and org_rank != profile_data['organization'].get('sid', ''):
+                            profile_data['display_title'] = org_rank
+                            print(f"✅ Using organization rank as display_title: '{org_rank}'")
                     
                 print(f"🔍 Final profile_data keys after merge: {list(profile_data.keys())}")
                 print(f"🔍 Final badge value: {repr(profile_data.get('badge', 'NOT_FOUND'))}")
+                print(f"🔍 Final display_title value: {repr(profile_data.get('display_title', 'NOT_FOUND'))}")
 
                 # Create SCBot-style confirmation embed
                 embed = discord.Embed(
@@ -2937,12 +2954,31 @@ class SCBotVerifyView(discord.ui.View):
                                     print(f"🔍 Debug profile data keys: {list(profile_data.keys())}")
                                     print(f"🔍 Debug badge field value: {repr(profile_data.get('badge', 'NOT_FOUND'))}")
                                     
-                                    # Priority order: badge first (the Star Citizen display title), then fallbacks
+                                    # Priority order: display_title first (from profile scraping), badge second, then organization rank
                                     
-                                    # Check for badge field directly first (most common case from API)
-                                    if 'badge' in profile_data and profile_data['badge'] and str(profile_data['badge']).strip():
+                                    # Check for display_title that was extracted during verification
+                                    if 'display_title' in profile_data and profile_data['display_title'] and str(profile_data['display_title']).strip():
+                                        display_title = str(profile_data['display_title']).strip()
+                                        print(f"🔍 Found display_title from profile scraping: {display_title}")
+                                    
+                                    # Check for badge field directly (from API data)
+                                    elif 'badge' in profile_data and profile_data['badge'] and str(profile_data['badge']).strip():
                                         display_title = str(profile_data['badge']).strip()
                                         print(f"🔍 Found Star Citizen badge directly: {display_title}")
+                                    
+                                    # Check for organization rank as fallback
+                                    elif 'organization' in profile_data and isinstance(profile_data['organization'], dict):
+                                        org_data = profile_data['organization']
+                                        org_rank = org_data.get('rank', '')
+                                        org_sid = org_data.get('sid', '')
+                                        
+                                        # Use rank if it's different from SID (avoiding CARTELPMC as title)
+                                        if org_rank and org_rank != org_sid and len(org_rank) > 2:
+                                            display_title = org_rank
+                                            print(f"🔍 Using organization rank as display_title: {display_title}")
+                                        elif org_sid and len(org_sid) <= 6:  # Short org codes like "CARTEL"
+                                            display_title = org_sid
+                                            print(f"🔍 Using organization SID as display_title: {display_title}")
                                     
                                     # Check for badge in nested profile structure
                                     elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
@@ -2952,27 +2988,21 @@ class SCBotVerifyView(discord.ui.View):
                                             display_title = str(nested_profile['badge']).strip()
                                             print(f"🔍 Found Star Citizen badge from nested profile: {display_title}")
                                     
-                                    # Only use fallback keys if no badge found AND filter out "Profile"
+                                    # Only use fallback keys if nothing else found
                                     if not display_title:
-                                        print(f"🔍 No badge found, checking fallbacks...")
-                                        title_keys = ['role', 'occupation']  # Removed 'title' and 'display_title' as they show "Profile"
+                                        print(f"🔍 No badge or org rank found, checking fallbacks...")
+                                        title_keys = ['role', 'occupation', 'title']
                                         for key in title_keys:
                                             print(f"🔍 Checking fallback key '{key}': {repr(profile_data.get(key, 'NOT_FOUND'))}")
                                             if key in profile_data and profile_data[key] and str(profile_data[key]).strip():
                                                 potential_title = str(profile_data[key]).strip()
-                                                # Filter out "Profile" and other UI elements
-                                                if potential_title.lower() not in ['profile', 'unknown', 'n/a', '']:
+                                                # Filter out UI elements
+                                                if potential_title.lower() not in ['profile', 'unknown', 'n/a', ''] and not potential_title.startswith('{'):
                                                     display_title = potential_title
                                                     print(f"🔍 Found display title from fallback {key}: {display_title}")
                                                     break
                                                 else:
                                                     print(f"🔍 Skipped filtered fallback {key}: {potential_title}")
-                                        
-                                        # If still no display title found, check if the problematic keys have been set
-                                        if not display_title:
-                                            print(f"🔍 Still no title found, checking problematic keys...")
-                                            print(f"🔍 title field: {repr(profile_data.get('title', 'NOT_FOUND'))}")
-                                            print(f"🔍 display_title field: {repr(profile_data.get('display_title', 'NOT_FOUND'))}")
                                     
                                     print(f"🔍 Final extracted display title: '{display_title}'")
                                 
