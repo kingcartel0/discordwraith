@@ -1452,14 +1452,14 @@ class SCBotVerifyView(EnhancedView):
                 nickname_settings = verification_db.get_forced_nickname_settings(guild.id)
                 print(f"🏷️ Nickname settings: {nickname_settings}")
 
-                # Extract display title first, outside of the try block  
+                # Extract display title and org rank separately for nickname formatting
                 display_title = None
-                print(f"🔍 Debug - Starting display title extraction")
+                org_rank = None
+                print(f"🔍 Debug - Starting display title and org rank extraction")
                 print(f"🔍 Debug - profile_data type: {type(profile_data)}")
                 print(f"🔍 Debug - profile_data keys: {list(profile_data.keys()) if profile_data else 'None'}")
                 
                 if profile_data:
-                    # Priority order: badge > display_title > organization rank > title
                     # Check badge first (most reliable from scraping)
                     if 'badge' in profile_data and profile_data['badge']:
                         display_title = profile_data['badge']
@@ -1467,16 +1467,21 @@ class SCBotVerifyView(EnhancedView):
                     elif 'display_title' in profile_data and profile_data['display_title']:
                         display_title = profile_data['display_title']
                         print(f"🔍 Debug - Found display_title field: {display_title}")
-                    elif 'organization' in profile_data and isinstance(profile_data['organization'], dict):
-                        org_rank = profile_data['organization'].get('rank')
-                        if org_rank:
-                            display_title = org_rank
-                            print(f"🔍 Debug - Found organization rank: {display_title}")
                     elif 'title' in profile_data and profile_data['title']:
                         display_title = profile_data['title']
                         print(f"🔍 Debug - Found title field: {display_title}")
+                    
+                    # Extract organization rank separately 
+                    if 'organization' in profile_data and isinstance(profile_data['organization'], dict):
+                        org_rank = profile_data['organization'].get('rank')
+                        print(f"🔍 Debug - Found organization rank: {org_rank}")
+                        # If no display_title found yet, use org_rank as display_title
+                        if not display_title and org_rank:
+                            display_title = org_rank
+                            print(f"🔍 Debug - Using organization rank as display_title: {display_title}")
                 
                 print(f"🔍 Debug - Final display_title value: '{display_title}'")
+                print(f"🔍 Debug - Final org_rank value: '{org_rank}'")
 
                 try:
                     # Initialize nickname to prevent NameError
@@ -1486,24 +1491,33 @@ class SCBotVerifyView(EnhancedView):
                         # Use format from settings
                         nickname_format = nickname_settings.get('format', '{rsi_handle}')
                         
-                        # Format nickname with display title support
-                        if display_title and '{display_title}' in nickname_format:
-                            new_nickname = nickname_format.format(
-                                username=member.display_name,
-                                rsi_handle=self.rsi_handle,
-                                display_title=display_title
-                            )
-                        else:
-                            new_nickname = nickname_format.format(
-                                username=member.display_name,
-                                rsi_handle=self.rsi_handle
-                            )
+                        # Format nickname with support for both org_rank and display_title
+                        format_vars = {
+                            'username': member.display_name,
+                            'rsi_handle': self.rsi_handle,
+                            'display_title': display_title or '',
+                            'org_rank': org_rank or ''
+                        }
+                        
+                        # Remove empty variables from format if they don't exist
+                        if not display_title and '{display_title}' in nickname_format:
+                            # Try with org_rank if display_title is empty
+                            if org_rank:
+                                format_vars['display_title'] = org_rank
+                        
+                        new_nickname = nickname_format.format(**format_vars)
+                        
+                        # Clean up any double separators or trailing separators
+                        new_nickname = re.sub(r'\s*\|\s*\|\s*', ' | ', new_nickname)  # Remove double pipes
+                        new_nickname = re.sub(r'\s*\|\s*$', '', new_nickname)  # Remove trailing pipe
+                        new_nickname = re.sub(r'^\s*\|\s*', '', new_nickname)  # Remove leading pipe
+                        
                     else:
-                        # Default format: {rsi_handle} | {display_title} if display title exists, otherwise just {rsi_handle}
-                        if display_title:
-                            new_nickname = f"{self.rsi_handle} | {display_title}"
+                        # Default format: {rsi_handle} | {org_rank} only
+                        if org_rank:
+                            new_nickname = f"{self.rsi_handle} | {org_rank}"
                         else:
-                            new_nickname = self.rsi_handle
+                            new_nickname = f"{self.rsi_handle} | "
 
                     print(f"🏷️ Attempting to set nickname to: '{new_nickname}'")
                     
