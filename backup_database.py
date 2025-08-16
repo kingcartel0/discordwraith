@@ -31,7 +31,7 @@ def main():
         sys.exit(1)
     
     # Backup database 
-    backup_db = "postgresql://neondb_owner:npg_gyEiDmrv2oP3@ep-fancy-night-ae2j4591-pooler.c-2.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+    backup_db = "postgresql://neondb_owner:npg_LR9rzTEoj3IU@ep-square-grass-aepn835y-pooler.c-2.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
     
     print("🚀 Starting database backup process...")
     print(f"📂 Source: {source_db[:50]}...")
