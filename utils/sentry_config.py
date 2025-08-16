@@ -91,7 +91,7 @@ def add_workflow_context(event, workflow_name):
     
     return event
 
-def capture_workflow_exception(exception, workflow_name: str = None, extra_context: dict = None):
+def capture_workflow_exception(exception, workflow_name: str | None = None, extra_context: dict | None = None):
     """
     Capture an exception with workflow-specific context
     
@@ -110,7 +110,7 @@ def capture_workflow_exception(exception, workflow_name: str = None, extra_conte
         
         sentry_sdk.capture_exception(exception)
 
-def capture_workflow_message(message: str, level: str = "info", workflow_name: str = None):
+def capture_workflow_message(message: str, level: str = "info", workflow_name: str | None = None):
     """
     Capture a message with workflow context
     
@@ -123,9 +123,9 @@ def capture_workflow_message(message: str, level: str = "info", workflow_name: s
         if workflow_name:
             scope.set_tag("workflow", workflow_name)
         
-        sentry_sdk.capture_message(message, level=level)
+        sentry_sdk.capture_message(message, level=level if level in ["debug", "info", "warning", "error", "fatal"] else "info")
 
-def set_workflow_user_context(user_id: str = None, username: str = None, guild_id: str = None):
+def set_workflow_user_context(user_id: str | None = None, username: str | None = None, guild_id: str | None = None):
     """Set user context for Discord-related operations"""
     sentry_sdk.set_user({
         "id": user_id,
@@ -133,7 +133,7 @@ def set_workflow_user_context(user_id: str = None, username: str = None, guild_i
         "guild_id": guild_id
     })
 
-def add_breadcrumb(message: str, category: str = "workflow", level: str = "info", data: dict = None):
+def add_breadcrumb(message: str, category: str = "workflow", level: str = "info", data: dict | None = None):
     """Add a breadcrumb for debugging context"""
     sentry_sdk.add_breadcrumb(
         message=message,
