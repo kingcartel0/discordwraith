@@ -467,23 +467,66 @@ class WorkingSCVerifier:
                         # Merge API data - prioritize API organization rank over scraped data
                         if 'organization' in api_data and api_data['organization']:
                             api_org = api_data['organization']
-                            if 'rank' in api_org and api_org['rank']:
-                                # Update organization rank from API
-                                if profile_data.get('organization'):
-                                    profile_data['organization']['rank'] = api_org['rank']
-                                    print(f"🎖️ Updated organization rank from API: {api_org['rank']}")
-                                    # Use organization rank as display title for nickname
-                                    profile_data['display_title'] = api_org['rank']
-                                    profile_data['title'] = api_org['rank']
-                                    print(f"✅ Set display_title to organization rank: {api_org['rank']}")
+                            org_rank = api_org.get('rank', '')
+                            org_sid = api_org.get('sid', '')
+                            org_name = api_org.get('name', '')
+                            
+                            print(f"🔍 API organization data - Name: '{org_name}', SID: '{org_sid}', Rank: '{org_rank}'")
+                            
+                            # Filter out organization SID being returned as "rank"
+                            # The API sometimes incorrectly returns the org SID (like "CARTELPMC") as the user's rank
+                            actual_user_rank = None
+                            if org_rank and org_rank != org_sid:
+                                # Check if it's a valid user rank (not the org SID)
+                                # Allow various valid ranks including military ranks and member titles in different languages
+                                valid_ranks = [
+                                    'Colonel', 'Lieutenant', 'Captain', 'Major', 'Admiral', 'Commander', 'General',
+                                    'Sergeant', 'Corporal', 'Private', 'Officer', 'Pilot', 'Navigator', 'Engineer',
+                                    'Membre', 'Member', 'Recruit', 'Veteran', 'Leader', 'Deputy', 'Chief'
+                                ]
+                                
+                                # Valid if it's not all uppercase (org SIDs are usually all caps) OR it's a known valid rank
+                                if not org_rank.isupper() or org_rank in valid_ranks or len(org_rank) <= 10:
+                                    # Additional check: avoid obvious org SIDs that are all caps and longer than typical ranks
+                                    if not (org_rank.isupper() and len(org_rank) > 10):
+                                        actual_user_rank = org_rank
+                                        print(f"✅ Found valid user rank: '{actual_user_rank}'")
+                                    else:
+                                        print(f"⚠️ Filtered out '{org_rank}' - appears to be long org SID")
                                 else:
-                                    # Create organization data if it didn't exist
-                                    profile_data['organization'] = {'rank': api_org['rank']}
-                                    print(f"🎖️ Created organization data with API rank: {api_org['rank']}")
-                                    # Use organization rank as display title for nickname
-                                    profile_data['display_title'] = api_org['rank']
-                                    profile_data['title'] = api_org['rank']
-                                    print(f"✅ Set display_title to organization rank: {api_org['rank']}")
+                                    print(f"⚠️ Filtered out '{org_rank}' - appears to be org SID, not user rank")
+                            else:
+                                print(f"⚠️ No valid user rank found in API data (rank same as SID or empty)")
+                            
+                            # Update or create organization data
+                            if profile_data.get('organization'):
+                                profile_data['organization']['rank'] = actual_user_rank or 'Member'
+                                profile_data['organization']['name'] = org_name
+                                profile_data['organization']['sid'] = org_sid
+                                print(f"🎖️ Updated organization data from API: {org_name} - User Rank: {actual_user_rank or 'Member'}")
+                            else:
+                                # Create organization data if it didn't exist
+                                profile_data['organization'] = {
+                                    'name': org_name,
+                                    'sid': org_sid,
+                                    'rank': actual_user_rank or 'Member'
+                                }
+                                print(f"🎖️ Created organization data from API: {org_name} - User Rank: {actual_user_rank or 'Member'}")
+                                
+                            # Use valid organization rank as display title for nickname
+                            if actual_user_rank and actual_user_rank != 'Member':
+                                profile_data['display_title'] = actual_user_rank
+                                profile_data['title'] = actual_user_rank
+                                print(f"✅ Set display_title to organization rank: '{actual_user_rank}'")
+                            elif org_sid and not actual_user_rank:
+                                # If we didn't get a valid rank from user API, try organization members API
+                                print(f"🔍 No valid rank from user API, checking organization members API for '{org_sid}'")
+                                org_rank_from_members = await self.get_organization_rank_from_members_api(handle, org_sid)
+                                if org_rank_from_members:
+                                    profile_data['organization']['rank'] = org_rank_from_members
+                                    profile_data['display_title'] = org_rank_from_members
+                                    profile_data['title'] = org_rank_from_members
+                                    print(f"✅ Set display_title from org members API: '{org_rank_from_members}'")
                         
                         # Handle citizen_id from API with proper formatting
                         if 'citizen_id' in api_data:
@@ -513,6 +556,44 @@ class WorkingSCVerifier:
             logger.error(f"Error getting profile data for {handle}: {e}")
             return None
     
+    async def get_organization_rank_from_members_api(self, handle: str, org_sid: str) -> Optional[str]:
+        """Get user's rank within organization using the organization members API"""
+        try:
+            session = await self.get_session()
+            api_key = os.getenv('STARCITIZEN_API_KEY')
+            
+            if not api_key:
+                print("⚠️ No API key available for organization members lookup")
+                return None
+                
+            # Use organization members API to find the user's rank
+            api_url = f"https://api.starcitizen-api.com/{api_key}/v1/live/organization_members/{org_sid}"
+            
+            async with session.get(api_url) as response:
+                if response.status == 200:
+                    api_data = await response.json()
+                    if api_data and api_data.get('success') and 'data' in api_data:
+                        members = api_data['data']
+                        
+                        # Find the specific user in the members list
+                        for member in members:
+                            if member.get('handle', '').lower() == handle.lower():
+                                member_rank = member.get('rank', '')
+                                if member_rank and member_rank != org_sid:
+                                    print(f"🎖️ Found user rank from org members API: '{member_rank}'")
+                                    return member_rank
+                                break
+                        
+                        print(f"⚠️ User '{handle}' not found in organization '{org_sid}' members list")
+                    else:
+                        print(f"⚠️ Organization members API returned error: {api_data}")
+                else:
+                    print(f"⚠️ Organization members API request failed with status: {response.status}")
+        except Exception as e:
+            print(f"⚠️ Error fetching organization members: {e}")
+            
+        return None
+
     async def get_api_data_with_verification(self, handle: str, verification_code: str) -> Optional[Dict[str, Any]]:
         """Get API data that was fetched during verification process"""
         try:
@@ -1348,8 +1429,31 @@ class SCVerificationCompleteView(discord.ui.View):
         try:
             # Check if code is in profile
             if await verifier.check_verification_code(self.handle, self.verification_code):
-                # Get display title from the stored profile data
-                display_title = self.profile_data.get('display_title') or self.profile_data.get('badge') or self.profile_data.get('title')
+                # Get display title from the stored profile data with priority for organization rank
+                display_title = None
+                
+                # Priority 1: Organization rank from profile data (this should be the user's rank in their org)
+                if 'organization' in self.profile_data and isinstance(self.profile_data['organization'], dict):
+                    org_rank = self.profile_data['organization'].get('rank')
+                    if org_rank and org_rank.strip() and len(org_rank) > 2:
+                        # Ensure we're not using organization SID like "CARTELPMC" as rank
+                        if org_rank != self.profile_data['organization'].get('sid') and not org_rank.isupper():
+                            display_title = org_rank
+                            print(f"🎖️ Using organization rank as display title: '{display_title}'")
+                
+                # Priority 2: Extracted display_title from profile scraping
+                if not display_title:
+                    display_title = self.profile_data.get('display_title')
+                    if display_title:
+                        print(f"🏷️ Using extracted display_title: '{display_title}'")
+                
+                # Priority 3: Badge from API or profile data
+                if not display_title:
+                    display_title = self.profile_data.get('badge') or self.profile_data.get('title')
+                    if display_title:
+                        print(f"🏷️ Using badge/title as display_title: '{display_title}'")
+                
+                print(f"🔍 Final display_title for nickname: '{display_title}'")
                 
                 # Mark as verified and store display title
                 if db.complete_verification(interaction.user.id, self.handle, display_title):
