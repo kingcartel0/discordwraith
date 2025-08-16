@@ -4467,7 +4467,7 @@ async def verified_users_cmd(interaction: discord.Interaction):
         # Create the profile confirmation format with 2 embeds like SCBot
         # 1. Question embed (above profile)
         confirmation_embed = discord.Embed(
-            description="Browse verified users with profile confirmation format",
+            description="<:0btn:1403283903648764001> Browse [verified](https://discord.com/channels/872042429472178208/1383191739010908270) users",
             color=0x2b2d31
         )
         
@@ -5052,7 +5052,7 @@ class VerifiedUsersDropdown(discord.ui.Select):
             
             # Create updated embeds in profile confirmation format
             confirmation_embed = discord.Embed(
-                description="Browse verified users with profile confirmation format",
+                description="<:0btn:1403283903648764001> Browse [verified](https://discord.com/channels/872042429472178208/1383191739010908270) users",
                 color=0x2b2d31
             )
             profile_embed = await create_profile_confirmation_embed(user_id, handle, profile_data, self.guild, verified_by, verification_method, verified_at)
