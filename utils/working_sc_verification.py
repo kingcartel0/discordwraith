@@ -258,6 +258,26 @@ class WorkingSCVerifier:
                             # Try to extract organization rank as fallback when API is down
                             org_rank = None
                             
+                            # First, check page title and meta tags for organization rank (most reliable)
+                            title_rank_patterns = [
+                                rf'{re.escape(org_sid)}\s*\(([^)]+)\)',  # CARTELPMC (Board Member)
+                                rf'{re.escape(org_name)}\s*\|\s*{re.escape(org_sid)}\s*\(([^)]+)\)',  # CARTEL | CARTELPMC (Board Member)
+                                r'<title>[^<]*\|\s*([^|<]*)\s*-\s*Roberts Space Industries',  # General title pattern
+                                r'<meta[^>]*property="og:title"[^>]*content="[^"]*\(([^)]+)\)[^"]*"',  # Meta tag
+                            ]
+                            
+                            for pattern in title_rank_patterns:
+                                title_match = re.search(pattern, html, re.IGNORECASE)
+                                if title_match:
+                                    potential_rank = title_match.group(1).strip()
+                                    print(f"🔍 Found potential rank in title/meta: '{potential_rank}'")
+                                    # Validate it's actually a rank, not just organization name
+                                    rank_words = ['board member', 'ceo', 'director', 'manager', 'senior', 'junior', 'executive', 'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'member', 'officer', 'recruit', 'founder', 'president', 'vice president']
+                                    if any(rank_word in potential_rank.lower() for rank_word in rank_words):
+                                        org_rank = potential_rank
+                                        print(f"🎖️ Found organization rank from title: '{org_rank}'")
+                                        break
+                            
                             # Look for rank patterns in the HTML (fallback for when API fails)
                             # Enhanced patterns to better capture organization ranks
                             rank_patterns = [
@@ -298,6 +318,14 @@ class WorkingSCVerifier:
                                     # Look for organization member listings with rank
                                     r'Member[^<]*</span>.*?<span[^>]*>([^<]+)</span>',
                                     r'Rank[^<]*</span>.*?<span[^>]*>([^<]+)</span>',
+                                    # Look for roles section with checkmarks (RSI profile roles)
+                                    r'✓[^<]*CEO',
+                                    r'✓[^<]*Board Member',
+                                    r'✓[^<]*Director',
+                                    r'✓[^<]*Executive',
+                                    r'class="[^"]*role[^"]*"[^>]*>.*?CEO',
+                                    r'class="[^"]*role[^"]*"[^>]*>.*?Board Member',
+                                    r'class="[^"]*role[^"]*"[^>]*>.*?Director',
                                 ]
                                 
                                 for table_pattern in table_patterns:
@@ -308,7 +336,7 @@ class WorkingSCVerifier:
                                             print(f"🔍 Found table rank match: '{cleaned_match}'")
                                             # Don't allow handles as ranks - exclude the actual RSI handle
                                             if (cleaned_match.lower() != handle.lower() and 
-                                                cleaned_match.lower() in ['colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'board member', 'member', 'officer', 'recruit']):
+                                                cleaned_match.lower() in ['colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'board member', 'member', 'officer', 'recruit', 'ceo', 'founder', 'president', 'director', 'executive', 'leader', 'deputy', 'chief']):
                                                 org_rank = cleaned_match
                                                 print(f"🎖️ Confirmed organization rank from table: '{org_rank}'")
                                                 break
@@ -325,7 +353,7 @@ class WorkingSCVerifier:
                                             # Filter out common non-rank words and organization SIDs
                                             excluded_words = {'organization', 'profile', 'citizens', 'cartel', 'cartelpmc', 'primary', 'secondary', 'affiliation', 'joined', 'enlisted', 'view', 'edit', 'home', 'settings', 'account', org_sid.lower() if org_sid else '', org_name.lower() if org_name else ''}
                                             # Allow only actual military/organization ranks
-                                            allowed_ranks = {'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'marshal', 'wing commander', 'squadron leader', 'commodore', 'rear admiral', 'vice admiral', 'fleet admiral', 'high admiral', 'space marshal', 'praetorian', 'legatus', 'recruiter', 'pilot', 'engineer', 'medic', 'scout', 'board member', 'member', 'officer', 'recruit', 'founder', 'leader', 'deputy', 'executive', 'director'}
+                                            allowed_ranks = {'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'marshal', 'wing commander', 'squadron leader', 'commodore', 'rear admiral', 'vice admiral', 'fleet admiral', 'high admiral', 'space marshal', 'praetorian', 'legatus', 'recruiter', 'pilot', 'engineer', 'medic', 'scout', 'board member', 'member', 'officer', 'recruit', 'founder', 'leader', 'deputy', 'executive', 'director', 'ceo', 'president', 'vice president', 'cto', 'cfo', 'chief'}
                                             
                                             if (cleaned_rank and 
                                                 len(cleaned_rank) > 2 and len(cleaned_rank) < 25 and
@@ -345,6 +373,13 @@ class WorkingSCVerifier:
                                 'banner_url': banner_url,
                                 'rank': org_rank
                             }
+                            
+                            # Use organization rank as display title if it's more specific than generic titles
+                            if org_rank and org_rank.lower() not in ['member', 'recruit']:
+                                profile_data['display_title'] = org_rank
+                                profile_data['title'] = org_rank
+                                print(f"✅ Using organization rank as display_title: '{org_rank}'")
+                            
                             print(f"🏢 Organization data: {org_name} ({org_sid}) - Rank: {org_rank}")
                             break
                 else:
@@ -400,9 +435,13 @@ class WorkingSCVerifier:
                             skip_titles = ['profile', 'select', 'click', 'view', 'edit', 'update', 'save', 'cancel', 'submit', 'loading', 'error', 'home', 'settings', 'account', 'navigation', 'menu']
                             # Also skip template variables like {$title}, {{title}}, etc.
                             if not any(skip in title.lower() for skip in skip_titles) and not re.match(r'^[\{\$\}]+.*[\{\$\}]*$', title):
+                                # Only set display_title if we don't already have an organization rank
                                 profile_data['title'] = title
-                                profile_data['display_title'] = title  # Also set as display_title for compatibility
-                                print(f"✅ Set display title: '{title}'")
+                                if not profile_data.get('display_title'):  # Don't override org rank
+                                    profile_data['display_title'] = title
+                                    print(f"✅ Set display title: '{title}'")
+                                else:
+                                    print(f"✅ Set title (keeping org rank as display_title): '{title}'")
                                 break
                             else:
                                 print(f"❌ Skipped potential title '{title}' - contains filtered word or template variable")
@@ -486,7 +525,8 @@ class WorkingSCVerifier:
                                 valid_ranks = [
                                     'Colonel', 'Lieutenant', 'Captain', 'Major', 'Admiral', 'Commander', 'General',
                                     'Sergeant', 'Corporal', 'Private', 'Officer', 'Pilot', 'Navigator', 'Engineer',
-                                    'Membre', 'Member', 'Recruit', 'Veteran', 'Leader', 'Deputy', 'Chief'
+                                    'Membre', 'Member', 'Recruit', 'Veteran', 'Leader', 'Deputy', 'Chief',
+                                    'CEO', 'Founder', 'President', 'Director', 'Executive', 'Vice President', 'CTO', 'CFO'
                                 ]
                                 
                                 # Valid if it's not all uppercase (org SIDs are usually all caps) OR it's a known valid rank
