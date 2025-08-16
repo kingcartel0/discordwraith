@@ -836,6 +836,9 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
                             # Extract citizen ID from 'id' field (format: '#103440')
                             citizen_record = data.get('id', 'N/A')
+                            # Normalize citizen_id format: "n/a" → "N/A"
+                            if isinstance(citizen_record, str) and citizen_record.lower() == 'n/a':
+                                citizen_record = 'N/A'
                             # Keep the # symbol as it should be displayed
 
                             real_profile_data = {

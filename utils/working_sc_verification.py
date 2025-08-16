@@ -520,14 +520,19 @@ class WorkingSCVerifier:
             session = await self.get_session()
             api_url = f"https://api.starcitizen-api.com/v1/live/user/{handle}"
             
-            # Add API key authentication using correct format
+            # Add API key authentication using correct format with backup key support
             import os
             api_key = os.getenv('STARCITIZEN_API_KEY')
+            backup_api_key = os.getenv('BACKUPSTARKEY')
             headers = {'User-Agent': 'Mozilla/5.0'}
-            if api_key:
-                # Use the correct API key format based on the API documentation
-                headers['apikey'] = api_key
             
+            # Try primary key first, then backup
+            current_key = api_key if api_key else backup_api_key
+            if current_key:
+                headers['apikey'] = current_key
+                print(f"🔑 Using API key: {'primary' if api_key and current_key == api_key else 'backup'}")
+            
+            # Try primary API key first
             async with session.get(api_url, headers=headers) as api_response:
                 if api_response.status == 200:
                     api_data = await api_response.json()
@@ -546,6 +551,7 @@ class WorkingSCVerifier:
                                 
                         if 'organization' in data_section and data_section['organization']:
                             result['organization'] = data_section['organization']
+                            print(f"🎖️ Retrieved API organization: {data_section['organization'].get('name', 'Unknown')} - Rank: {data_section['organization'].get('rank', 'Unknown')}")
                         
                         # Handle citizen_id with proper formatting
                         if 'profile' in data_section and 'id' in data_section['profile']:
@@ -558,10 +564,80 @@ class WorkingSCVerifier:
                         return result if result else None
                         
                     else:
-                        print(f"⚠️ API returned unsuccessful response: {api_data}")
+                        print(f"⚠️ Primary API returned unsuccessful response: {api_data}")
+                        # Try backup key if primary failed and we have a backup
+                        if backup_api_key and current_key != backup_api_key:
+                            print(f"🔄 Trying backup API key...")
+                            headers['apikey'] = backup_api_key
+                            async with session.get(api_url, headers=headers) as backup_response:
+                                if backup_response.status == 200:
+                                    backup_data = await backup_response.json()
+                                    if backup_data and backup_data.get('success') and 'data' in backup_data:
+                                        data_section = backup_data['data']
+                                        result = {}
+                                        if 'profile' in data_section:
+                                            profile = data_section['profile']
+                                            if 'badge' in profile and profile['badge']:
+                                                result['badge'] = profile['badge']
+                                                print(f"🏷️ Retrieved backup API badge: {profile['badge']}")
+                                            if 'display_name' in profile:
+                                                result['display_name'] = profile['display_name']
+                                                
+                                        if 'organization' in data_section and data_section['organization']:
+                                            result['organization'] = data_section['organization']
+                                            print(f"🎖️ Retrieved backup API organization: {data_section['organization'].get('name', 'Unknown')} - Rank: {data_section['organization'].get('rank', 'Unknown')}")
+                                        
+                                        if 'profile' in data_section and 'id' in data_section['profile']:
+                                            citizen_id = data_section['profile']['id']
+                                            if isinstance(citizen_id, str) and citizen_id.lower() == 'n/a':
+                                                result['citizen_id'] = 'N/A'
+                                            else:
+                                                result['citizen_id'] = citizen_id
+                                        
+                                        print(f"✅ Backup API successful!")
+                                        return result if result else None
+                                    else:
+                                        print(f"⚠️ Backup API also returned unsuccessful response: {backup_data}")
+                                else:
+                                    print(f"⚠️ Backup API request failed with status: {backup_response.status}")
                         return None
                 else:
-                    print(f"⚠️ API request failed with status: {api_response.status}")
+                    print(f"⚠️ Primary API request failed with status: {api_response.status}")
+                    # Try backup key if primary failed and we have a backup
+                    if backup_api_key and current_key != backup_api_key:
+                        print(f"🔄 Trying backup API key...")
+                        headers['apikey'] = backup_api_key
+                        async with session.get(api_url, headers=headers) as backup_response:
+                            if backup_response.status == 200:
+                                backup_data = await backup_response.json()
+                                if backup_data and backup_data.get('success') and 'data' in backup_data:
+                                    data_section = backup_data['data']
+                                    result = {}
+                                    if 'profile' in data_section:
+                                        profile = data_section['profile']
+                                        if 'badge' in profile and profile['badge']:
+                                            result['badge'] = profile['badge']
+                                            print(f"🏷️ Retrieved backup API badge: {profile['badge']}")
+                                        if 'display_name' in profile:
+                                            result['display_name'] = profile['display_name']
+                                            
+                                    if 'organization' in data_section and data_section['organization']:
+                                        result['organization'] = data_section['organization']
+                                        print(f"🎖️ Retrieved backup API organization: {data_section['organization'].get('name', 'Unknown')} - Rank: {data_section['organization'].get('rank', 'Unknown')}")
+                                    
+                                    if 'profile' in data_section and 'id' in data_section['profile']:
+                                        citizen_id = data_section['profile']['id']
+                                        if isinstance(citizen_id, str) and citizen_id.lower() == 'n/a':
+                                            result['citizen_id'] = 'N/A'
+                                        else:
+                                            result['citizen_id'] = citizen_id
+                                    
+                                    print(f"✅ Backup API successful!")
+                                    return result if result else None
+                                else:
+                                    print(f"⚠️ Backup API also returned unsuccessful response: {backup_data}")
+                            else:
+                                print(f"⚠️ Backup API request failed with status: {backup_response.status}")
                     return None
                     
         except Exception as e:
@@ -1196,6 +1272,10 @@ class SCVerificationModal(discord.ui.Modal):
             # Prepare display name with UEE Citizen Record number
             display_name = profile_data.get('display_name', 'Unknown')
             citizen_id = profile_data.get('citizen_id', 'N/A')
+            
+            # Normalize citizen_id format: "n/a" → "N/A"
+            if isinstance(citizen_id, str) and citizen_id.lower() == 'n/a':
+                citizen_id = 'N/A'
 
             # Format display name with mathematical monospace for citizen ID
             formatted_display_name = f"{display_name} (`{citizen_id}`)"
@@ -1315,6 +1395,11 @@ class SCVerificationCompleteView(discord.ui.View):
                     # Prepare display name with UEE Citizen Record number for the success embed
                     display_name = self.profile_data.get('display_name', 'Unknown')
                     citizen_id = self.profile_data.get('citizen_id', 'N/A')
+                    
+                    # Normalize citizen_id format: "n/a" → "N/A"
+                    if isinstance(citizen_id, str) and citizen_id.lower() == 'n/a':
+                        citizen_id = 'N/A'
+                        
                     formatted_display_name = f"{display_name} (`{citizen_id}`)" # Using backticks for monospace
 
                     # Generate custom verification image with RSI profile picture
@@ -1450,6 +1535,11 @@ def setup_sc_verification_commands(bot):
             if profile_data:
                 display_name = profile_data.get('display_name', 'Unknown')
                 citizen_id = profile_data.get('citizen_id', 'N/A')
+                
+                # Normalize citizen_id format: "n/a" → "N/A"
+                if isinstance(citizen_id, str) and citizen_id.lower() == 'n/a':
+                    citizen_id = 'N/A'
+                    
                 formatted_display_name = f"{display_name} (`{citizen_id}`)" # Using backticks for monospace
             else:
                 formatted_display_name = verification['rsi_handle'] # Fallback to handle if profile data fails
