@@ -4857,7 +4857,7 @@ async def create_profile_confirmation_embed(user_id: int, handle: str, profile_d
         embed.set_thumbnail(url=profile_pic_url)
     
     # Add organization banner (enhanced scraping like in verification)
-    org_banner_url = "https://i.ibb.co/ZRSrt0Ph/0coc-1.jpg"  # Default banner
+    org_banner_url = "https://i.ibb.co/k635DYBT/000bannersc.jpg"  # Updated CARTEL banner
     if organization and organization.get('sid'):
         org_sid = organization.get('sid', '')
         print(f"🌐 Organization SID found: {org_sid}")
