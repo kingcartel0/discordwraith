@@ -258,6 +258,17 @@ class ChannelFollowerReposter:
                     # Apply custom color (bright pink for Star Citizen content)
                     embed_dict['color'] = branding.get('color', 0xFF1493)  # Bright pink
                     
+                    # Replace author field to remove TrackerSC.com branding
+                    if 'author' in embed_dict:
+                        # Replace with CARTEL branding
+                        embed_dict['author'] = {
+                            'name': embed_dict['author'].get('name', '').replace(' - TrackerSC.com', '').replace('TrackerSC.com', 'Store').strip(),
+                            'icon_url': 'https://i.ibb.co/JRVWXxcR/0a10a1000.jpg'
+                        }
+                        # Remove original URL if it exists
+                        if 'url' in embed_dict['author']:
+                            del embed_dict['author']['url']
+                    
                     # Handle images: use banner as large image only if no original image exists
                     if not embed_dict.get('image'):
                         # No original image, use our banner as large image
@@ -296,7 +307,7 @@ class ChannelFollowerReposter:
                     'color': branding.get('color', 0xFF00FF),
                     'footer': {
                         'text': branding.get('footer_text', 'CARTEL • Official News'),
-                        'icon_url': 'https://i.ibb.co/Lz53FW16/0CIGLOL.jpg'
+                        'icon_url': 'https://i.ibb.co/JRVWXxcR/0a10a1000.jpg'
                     },
                     'timestamp': datetime.now(timezone.utc).isoformat()
                 }
@@ -307,7 +318,7 @@ class ChannelFollowerReposter:
                 'content': content[:2000],  # Discord limit
                 'embeds': embeds_data[:10],  # Discord limit
                 'username': webhook_name,
-                'avatar_url': webhook_avatar or 'https://i.ibb.co/Lz53FW16/0CIGLOL.jpg'
+                'avatar_url': webhook_avatar or 'https://i.ibb.co/JRVWXxcR/0a10a1000.jpg'
             }
             
             # Send via webhook
