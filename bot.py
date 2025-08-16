@@ -3604,8 +3604,11 @@ async def update_scbot_panel(interaction: discord.Interaction):
                 inline=False
             )
         
-        # Set thumbnail
-        embed.set_thumbnail(url="https://i.ibb.co/fdRyS2f0/0rock.jpg")
+        # Set thumbnail back to original
+        embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+        
+        # Set large image
+        embed.set_image(url="https://i.ibb.co/fdRyS2f0/0rock.jpg")
         
         # Edit with persistent verification button
         view = SCBotVerificationView()
