@@ -277,30 +277,57 @@ class WorkingSCVerifier:
                             # Search for rank near the organization info with expanded context
                             org_context_start = html.find(f'orgs/{org_sid}')
                             if org_context_start > -1:
-                                # Get text around the org link (1000 chars before and after for better context)
-                                context_start = max(0, org_context_start - 1000)
-                                context_end = min(len(html), org_context_start + 1000)
+                                # Get text around the org link (2000 chars before and after for better context)
+                                context_start = max(0, org_context_start - 2000)
+                                context_end = min(len(html), org_context_start + 2000)
                                 org_context = html[context_start:context_end]
                                 
-                                for pattern in rank_patterns:
-                                    rank_matches = re.findall(pattern, org_context, re.IGNORECASE)
-                                    for potential_rank in rank_matches:
-                                        cleaned_rank = potential_rank.strip()
-                                        # Filter out common non-rank words but allow common military ranks
-                                        excluded_words = {'organization', 'member', 'profile', 'citizens', 'cartel', 'primary', 'secondary', 'affiliation', 'joined', 'enlisted', 'view', 'edit', 'home', 'settings', 'account'}
-                                        # Allow common military/org ranks
-                                        allowed_ranks = {'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'marshal', 'wing commander', 'squadron leader', 'commodore', 'rear admiral', 'vice admiral', 'fleet admiral', 'high admiral', 'space marshal', 'praetorian', 'legatus', 'recruiter', 'pilot', 'engineer', 'medic', 'scout'}
-                                        
-                                        if (cleaned_rank and 
-                                            len(cleaned_rank) > 2 and len(cleaned_rank) < 40 and
-                                            (cleaned_rank.lower() in allowed_ranks or 
-                                             (cleaned_rank.lower() not in excluded_words and
-                                              not any(word in cleaned_rank.lower() for word in ['organization', 'member of', 'primary', 'secondary', 'view profile', 'edit profile'])))):
-                                            org_rank = cleaned_rank
-                                            print(f"🎖️ Found organization rank: '{org_rank}' using pattern: {pattern[:50]}...")
-                                            break
+                                # Debug: Print the organization context to see what we're working with
+                                print(f"🔍 Organization context snippet: {org_context[500:1500]}")
+                                
+                                # Try to find rank in various sections of the org context
+                                # Look for table rows or data structures containing rank info
+                                table_patterns = [
+                                    r'<tr[^>]*>.*?<td[^>]*>[^<]*(?:rank|position|role)[^<]*</td>.*?<td[^>]*>([^<]+)</td>.*?</tr>',
+                                    r'<div[^>]*class="[^"]*(?:rank|position|role)[^"]*"[^>]*>.*?<span[^>]*>([^<]+)</span>',
+                                    r'<dt[^>]*>[^<]*(?:rank|position|role)[^<]*</dt>.*?<dd[^>]*>([^<]+)</dd>',
+                                ]
+                                
+                                for table_pattern in table_patterns:
+                                    table_matches = re.findall(table_pattern, org_context, re.IGNORECASE | re.DOTALL)
+                                    for match in table_matches:
+                                        cleaned_match = re.sub(r'<[^>]+>', '', match).strip()
+                                        if cleaned_match and len(cleaned_match) > 2:
+                                            print(f"🔍 Found table rank match: '{cleaned_match}'")
+                                            if cleaned_match.lower() in ['colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general']:
+                                                org_rank = cleaned_match
+                                                print(f"🎖️ Confirmed organization rank from table: '{org_rank}'")
+                                                break
                                     if org_rank:
                                         break
+                                
+                                # Try the original patterns first
+                                if not org_rank:
+                                    for pattern in rank_patterns:
+                                        rank_matches = re.findall(pattern, org_context, re.IGNORECASE)
+                                        for potential_rank in rank_matches:
+                                            cleaned_rank = potential_rank.strip()
+                                            print(f"🔍 Testing rank match: '{cleaned_rank}' from pattern")
+                                            # Filter out common non-rank words but allow common military ranks
+                                            excluded_words = {'organization', 'member', 'profile', 'citizens', 'cartel', 'primary', 'secondary', 'affiliation', 'joined', 'enlisted', 'view', 'edit', 'home', 'settings', 'account'}
+                                            # Allow common military/org ranks
+                                            allowed_ranks = {'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'marshal', 'wing commander', 'squadron leader', 'commodore', 'rear admiral', 'vice admiral', 'fleet admiral', 'high admiral', 'space marshal', 'praetorian', 'legatus', 'recruiter', 'pilot', 'engineer', 'medic', 'scout'}
+                                            
+                                            if (cleaned_rank and 
+                                                len(cleaned_rank) > 2 and len(cleaned_rank) < 40 and
+                                                (cleaned_rank.lower() in allowed_ranks or 
+                                                 (cleaned_rank.lower() not in excluded_words and
+                                                  not any(word in cleaned_rank.lower() for word in ['organization', 'member of', 'primary', 'secondary', 'view profile', 'edit profile'])))):
+                                                org_rank = cleaned_rank
+                                                print(f"🎖️ Found organization rank: '{org_rank}' using pattern: {pattern[:50]}...")
+                                                break
+                                        if org_rank:
+                                            break
                             
                             profile_data['organization'] = {
                                 'name': org_name,
