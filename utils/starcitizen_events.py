@@ -559,7 +559,28 @@ class StarCitizenEventsTracker:
                 'image_url': None
             }
         
-        name = event_data['name']
+        raw_name = event_data['name']
+        
+        # Clean up messy event names
+        if 'Direct Watch Parties' in raw_name:
+            name = 'Direct Watch Parties 2025'
+        elif 'postCitizenCon' in raw_name:
+            name = 'Direct Watch Parties 2025'  
+        elif 'Ship Showdown' in raw_name:
+            name = 'Ship Showdown 2025'
+        else:
+            # Extract clean name by removing timestamps, emojis and extra text
+            import re
+            # Remove timestamps like "20250Posted:1 week ago"
+            cleaned = re.sub(r'\d{5}Posted:.*?ago', '', raw_name)
+            # Remove leading emoji and extra text
+            cleaned = re.sub(r'^[🚀📅]*\s*', '', cleaned)
+            # Remove trailing descriptions
+            cleaned = re.split(r'This year|Let\'s celebrate|See you soon', cleaned)[0].strip()
+            # Remove extra whitespace
+            cleaned = ' '.join(cleaned.split())
+            name = cleaned if cleaned else raw_name
+        
         status_emoji = event_data['status_emoji']
         status_text = event_data['status_text']
         start_unix = event_data['start_unix']
