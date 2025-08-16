@@ -3540,13 +3540,13 @@ async def force_youtube_embed(interaction: discord.Interaction):
         await message.delete()
         await asyncio.sleep(1)
         
-        # Send new message with YouTube URL first
+        # Send new message
         youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
-        new_message = await channel.send(content=youtube_url)
+        new_message = await channel.send()
         await asyncio.sleep(3)  # Wait for Discord to generate rich embed
         
         # Edit to add embed and view
-        await new_message.edit(content=youtube_url, embed=old_embed, view=SCBotVerificationView())
+        await new_message.edit(content=None, embed=old_embed, view=SCBotVerificationView())
         
         await interaction.followup.send("✅ Forced YouTube embed refresh!", ephemeral=True)
     except Exception as e:
@@ -3607,11 +3607,11 @@ async def update_scbot_panel(interaction: discord.Interaction):
         # Set thumbnail
         embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
         
-        # Edit with persistent verification button and YouTube video as content
+        # Edit with persistent verification button
         view = SCBotVerificationView()
         youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
         
-        await message.edit(content=youtube_url, embed=embed, view=view)
+        await message.edit(content=None, embed=embed, view=view)
 
         await interaction.followup.send("✅ SCBot verification panel updated successfully!", ephemeral=True)
 
@@ -3674,9 +3674,9 @@ async def send_scbot_panel(interaction: discord.Interaction, channel: discord.Te
         # Create the verification view
         view = SCBotVerificationView()
         
-        # Send the panel with YouTube video
+        # Send the panel
         youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
-        new_message = await channel.send(content=youtube_url)
+        new_message = await channel.send()
         await asyncio.sleep(3)  # Wait for Discord to generate rich embed
         
         # Edit to add the embed and view
@@ -3707,7 +3707,7 @@ async def auto_update_scbot_panel():
             print("⚠️ Original message not found, creating new SCBot panel...")
             # Create new message instead
             youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
-            new_message = await channel.send(content=youtube_url)
+            new_message = await channel.send()
             await asyncio.sleep(3)  # Wait for rich embed
             
             # Create the embed
@@ -3800,8 +3800,8 @@ async def auto_update_scbot_panel():
         await message.delete()
         await asyncio.sleep(1)
         
-        # Send new message with YouTube URL to generate rich embed
-        new_message = await channel.send(content=youtube_url)
+        # Send new message
+        new_message = await channel.send()
         await asyncio.sleep(3)  # Wait for Discord to generate rich embed
         
         # Edit to add the embed and view  
