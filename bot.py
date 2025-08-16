@@ -3564,9 +3564,9 @@ async def update_scbot_panel(interaction: discord.Interaction):
     await interaction.response.defer()
 
     try:
-        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1403336034288144424
+        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1405087414753558598
         channel_id = 1383191739010908270
-        message_id = 1403336034288144424
+        message_id = 1405087414753558598
 
         channel = bot.get_channel(channel_id)
         if not channel:
@@ -3579,7 +3579,7 @@ async def update_scbot_panel(interaction: discord.Interaction):
             return
 
         # Create updated SCBot-style verification embed
-        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+        embed = discord.Embed(color=0xfcc102, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
         embed.add_field(
             name="**ORG Requirements:**",
             value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
@@ -3605,7 +3605,7 @@ async def update_scbot_panel(interaction: discord.Interaction):
             )
         
         # Set thumbnail
-        embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+        embed.set_thumbnail(url="https://i.ibb.co/fdRyS2f0/0rock.jpg")
         
         # Edit with persistent verification button
         view = SCBotVerificationView()
