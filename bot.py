@@ -1109,7 +1109,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 print(f"✅ Set profile thumbnail: {avatar_url}")
 
             # Get organization banner image from RSI org page
-            org_banner_url = "https://i.ibb.co/ZRSrt0Ph/0coc-1.jpg"  # Default banner
+            org_banner_url = "https://i.ibb.co/k635DYBT/000bannersc.jpg"  # Updated CARTEL banner
 
             if profile_to_use and profile_to_use.get('organization') and profile_to_use.get('organization').get('name'):
                 org_data = profile_to_use['organization']
