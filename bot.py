@@ -71,7 +71,7 @@ async def start_sc_events_monitoring():
     
     current_event_name = None
     scbot_panel_channel_id = 1383191739010908270  # Specific channel ID
-    scbot_panel_message_id = 1403336034288144424  # Corrected message ID
+    scbot_panel_message_id = 1405087414753558598  # Updated message ID
     
     while True:
         try:
@@ -99,7 +99,7 @@ async def start_sc_events_monitoring():
                             )
                             
                             # Add current event information and set event image
-                            event_image_url = "https://i.ibb.co/1tkvsj8f/0aaaa.jpg"  # Default image
+                            event_image_url = "https://i.ibb.co/rKVpmSzX/000bg-1.jpg"  # Default image
                             if event_data:
                                 event_field = sc_events_tracker.format_event_field(event_data)
                                 embed.add_field(
@@ -3382,7 +3382,7 @@ async def send_verification(interaction: discord.Interaction, channel_id: str):
             )
         
         # Set the big image as specified
-        embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+        embed.set_image(url="https://i.ibb.co/rKVpmSzX/000bg-1.jpg")
         # Set the thumbnail as specified
         embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
 
@@ -3453,7 +3453,7 @@ async def edit_verification(interaction: discord.Interaction, channel_id: str, m
             )
         
         # Set the big image as specified
-        embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+        embed.set_image(url="https://i.ibb.co/rKVpmSzX/000bg-1.jpg")
         # Set the thumbnail as specified
         embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
 
@@ -3652,14 +3652,14 @@ async def send_scbot_panel(interaction: discord.Interaction, channel: discord.Te
                 if event_field.get('image_url'):
                     embed.set_image(url=event_field['image_url'])
                 else:
-                    embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+                    embed.set_image(url="https://i.ibb.co/rKVpmSzX/000bg-1.jpg")
             else:
                 embed.add_field(
                     name="🌌 **Star Citizen Events**",
                     value="No current events found",
                     inline=False
                 )
-                embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+                embed.set_image(url="https://i.ibb.co/rKVpmSzX/000bg-1.jpg")
         except Exception as e:
             print(f"❌ Error fetching event info: {e}")
             embed.add_field(
@@ -3667,7 +3667,7 @@ async def send_scbot_panel(interaction: discord.Interaction, channel: discord.Te
                 value="Event information temporarily unavailable",
                 inline=False
             )
-            embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+            embed.set_image(url="https://i.ibb.co/rKVpmSzX/000bg-1.jpg")
         
         embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
         
@@ -3732,7 +3732,7 @@ async def auto_update_scbot_panel():
                 if event_field.get('image_url'):
                     embed.set_image(url=event_field['image_url'])
                 else:
-                    embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+                    embed.set_image(url="https://i.ibb.co/rKVpmSzX/000bg-1.jpg")
             except:
                 embed.add_field(
                     name="🌌 **Star Citizen Events**",
@@ -3740,7 +3740,7 @@ async def auto_update_scbot_panel():
                     inline=False
                 )
                 # Set default image when event info fails
-                embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+                embed.set_image(url="https://i.ibb.co/rKVpmSzX/000bg-1.jpg")
             
             embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
             view = SCBotVerificationView()
@@ -3786,10 +3786,10 @@ async def auto_update_scbot_panel():
                 embed.set_image(url=event_field['image_url'])
                 print(f"✅ Set large image: {event_field['image_url']}")
             else:
-                embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+                embed.set_image(url="https://i.ibb.co/rKVpmSzX/000bg-1.jpg")
                 print("✅ Set default large image")
         except:
-            embed.set_image(url="https://i.ibb.co/1tkvsj8f/0aaaa.jpg")
+            embed.set_image(url="https://i.ibb.co/rKVpmSzX/000bg-1.jpg")
             print("✅ Set fallback large image")
         
         # Edit with persistent verification button and YouTube video as content
