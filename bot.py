@@ -63,6 +63,50 @@ wow_updates_tracker = None
 # Initialize Channel Follower Reposter (will be set when bot is ready)
 channel_reposter = None
 
+# Force update SCBot panel function
+async def force_update_scbot_panel():
+    """Force update the SCBot panel with new image"""
+    try:
+        scbot_panel_channel_id = 1383191739010908270
+        scbot_panel_message_id = 1405087414753558598
+        
+        channel = bot.get_channel(scbot_panel_channel_id)
+        if channel:
+            message = await channel.fetch_message(scbot_panel_message_id)
+            if message:
+                # Get current event data
+                event_data = await sc_events_tracker.get_current_events()
+                
+                # Create updated embed
+                embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+                embed.add_field(
+                    name="**ORG Requirements:**",
+                    value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                    inline=False
+                )
+                
+                # Add current event information and set new image
+                event_image_url = "https://i.ibb.co/YB682LmV/drawg.jpg"  # Force new image
+                if event_data:
+                    event_field = sc_events_tracker.format_event_field(event_data)
+                    embed.add_field(
+                        name=event_field['name'],
+                        value=event_field['value'],
+                        inline=event_field.get('inline', False)
+                    )
+                
+                embed.set_image(url=event_image_url)
+                embed.set_thumbnail(url="https://i.ibb.co/wF5tpCgv/0-CIGLOL-1.jpg")
+                
+                # Update the message with persistent view
+                view = SCBotVerificationView()
+                await message.edit(embed=embed, view=view)
+                print(f"✅ Force updated SCBot panel with new image: {event_image_url}")
+                return True
+    except Exception as e:
+        print(f"❌ Error force updating SCBot panel: {e}")
+        return False
+
 # Star Citizen events monitoring function
 async def start_sc_events_monitoring():
     """Monitor Star Citizen events for SCBot panel updates"""
@@ -99,7 +143,7 @@ async def start_sc_events_monitoring():
                             )
                             
                             # Add current event information and set event image
-                            event_image_url = "https://i.ibb.co/fdRyS2f0/0rock.jpg"  # Default image
+                            event_image_url = "https://i.ibb.co/YB682LmV/drawg.jpg"  # Updated SCBot image
                             if event_data:
                                 event_field = sc_events_tracker.format_event_field(event_data)
                                 embed.add_field(
@@ -475,6 +519,9 @@ class GiveawayView(EnhancedView):
         """Show recent giveaways when button is clicked"""
 
         try:
+            # Defer immediately to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+            
             # Check if interaction is already responded to
             if interaction.response.is_done():
                 return

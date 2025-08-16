@@ -222,10 +222,12 @@ async def main():
     logger.info("🚀 Starting Star Citizen Comprehensive Tracker...")
     
     # Check for required environment variables
-    bot_token = os.getenv('STAR_CITIZEN_DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN') or os.getenv('DISCORD_TOKEN')
+    bot_token = os.getenv('DISCORD_BOT_TOKEN') or os.getenv('DISCORD_TOKEN')
     if not bot_token:
         logger.error("❌ Bot token not configured")
         return
+    
+    logger.info(f"✅ Using bot token (length: {len(bot_token)})")
     
     database_url = os.getenv('DATABASE_URL')
     if not database_url:
