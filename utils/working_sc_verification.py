@@ -189,7 +189,7 @@ class WorkingSCVerifier:
                         profile_data['citizen_id'] = f"#{citizen_match.group(1)}"
                         break
                 else:
-                    # Set to N/A if no actual citizen record found
+                    # Set to N/A if no actual citizen record found  
                     profile_data['citizen_id'] = 'N/A'
 
                 # Extract Location - improved patterns for RSI website
@@ -291,6 +291,9 @@ class WorkingSCVerifier:
                                     r'<tr[^>]*>.*?<td[^>]*>[^<]*(?:rank|position|role)[^<]*</td>.*?<td[^>]*>([^<]+)</td>.*?</tr>',
                                     r'<div[^>]*class="[^"]*(?:rank|position|role)[^"]*"[^>]*>.*?<span[^>]*>([^<]+)</span>',
                                     r'<dt[^>]*>[^<]*(?:rank|position|role)[^<]*</dt>.*?<dd[^>]*>([^<]+)</dd>',
+                                    # Look for organization member listings with rank
+                                    r'Member[^<]*</span>.*?<span[^>]*>([^<]+)</span>',
+                                    r'Rank[^<]*</span>.*?<span[^>]*>([^<]+)</span>',
                                 ]
                                 
                                 for table_pattern in table_patterns:
@@ -299,7 +302,9 @@ class WorkingSCVerifier:
                                         cleaned_match = re.sub(r'<[^>]+>', '', match).strip()
                                         if cleaned_match and len(cleaned_match) > 2:
                                             print(f"🔍 Found table rank match: '{cleaned_match}'")
-                                            if cleaned_match.lower() in ['colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general']:
+                                            # Don't allow handles as ranks - exclude the actual RSI handle
+                                            if (cleaned_match.lower() != handle.lower() and 
+                                                cleaned_match.lower() in ['colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'board member', 'member', 'officer', 'recruit']):
                                                 org_rank = cleaned_match
                                                 print(f"🎖️ Confirmed organization rank from table: '{org_rank}'")
                                                 break
@@ -316,10 +321,11 @@ class WorkingSCVerifier:
                                             # Filter out common non-rank words but allow common military ranks
                                             excluded_words = {'organization', 'member', 'profile', 'citizens', 'cartel', 'primary', 'secondary', 'affiliation', 'joined', 'enlisted', 'view', 'edit', 'home', 'settings', 'account'}
                                             # Allow common military/org ranks
-                                            allowed_ranks = {'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'marshal', 'wing commander', 'squadron leader', 'commodore', 'rear admiral', 'vice admiral', 'fleet admiral', 'high admiral', 'space marshal', 'praetorian', 'legatus', 'recruiter', 'pilot', 'engineer', 'medic', 'scout'}
+                                            allowed_ranks = {'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'marshal', 'wing commander', 'squadron leader', 'commodore', 'rear admiral', 'vice admiral', 'fleet admiral', 'high admiral', 'space marshal', 'praetorian', 'legatus', 'recruiter', 'pilot', 'engineer', 'medic', 'scout', 'board member', 'member', 'officer', 'recruit'}
                                             
                                             if (cleaned_rank and 
                                                 len(cleaned_rank) > 2 and len(cleaned_rank) < 40 and
+                                                cleaned_rank.lower() != handle.lower() and  # Don't allow the handle itself as a rank
                                                 (cleaned_rank.lower() in allowed_ranks or 
                                                  (cleaned_rank.lower() not in excluded_words and
                                                   not any(word in cleaned_rank.lower() for word in ['organization', 'member of', 'primary', 'secondary', 'view profile', 'edit profile'])))):
@@ -466,17 +472,38 @@ class WorkingSCVerifier:
                                 if profile_data.get('organization'):
                                     profile_data['organization']['rank'] = api_org['rank']
                                     print(f"🎖️ Updated organization rank from API: {api_org['rank']}")
+                                    # Use organization rank as display title for nickname
+                                    profile_data['display_title'] = api_org['rank']
+                                    profile_data['title'] = api_org['rank']
+                                    print(f"✅ Set display_title to organization rank: {api_org['rank']}")
                                 else:
                                     # Create organization data if it didn't exist
                                     profile_data['organization'] = {'rank': api_org['rank']}
                                     print(f"🎖️ Created organization data with API rank: {api_org['rank']}")
+                                    # Use organization rank as display title for nickname
+                                    profile_data['display_title'] = api_org['rank']
+                                    profile_data['title'] = api_org['rank']
+                                    print(f"✅ Set display_title to organization rank: {api_org['rank']}")
                         
-                        # Prioritize API badge over scraped badge if available
-                        if 'badge' in api_data and api_data['badge']:
+                        # Handle citizen_id from API with proper formatting
+                        if 'citizen_id' in api_data:
+                            citizen_id = api_data['citizen_id']
+                            if isinstance(citizen_id, str) and citizen_id.lower() == 'n/a':
+                                profile_data['citizen_id'] = 'N/A'
+                                print(f"🆔 Fixed citizen_id format: 'n/a' → 'N/A'")
+                            else:
+                                profile_data['citizen_id'] = citizen_id
+                                print(f"🆔 Set citizen_id from API: {citizen_id}")
+                        
+                        # Only use API badge if no organization rank was found
+                        if 'badge' in api_data and api_data['badge'] and not profile_data.get('display_title'):
                             profile_data['badge'] = api_data['badge']
                             profile_data['display_title'] = api_data['badge']
                             profile_data['title'] = api_data['badge']
-                            print(f"🏷️ Updated badge from API: {api_data['badge']}")
+                            print(f"🏷️ Updated badge from API (no org rank): {api_data['badge']}")
+                        elif 'badge' in api_data and api_data['badge']:
+                            profile_data['badge'] = api_data['badge']
+                            print(f"🏷️ Set badge from API: {api_data['badge']}")
                 except Exception as e:
                     print(f"⚠️ Failed to get API data for profile enhancement: {e}")
 
@@ -519,6 +546,14 @@ class WorkingSCVerifier:
                                 
                         if 'organization' in data_section and data_section['organization']:
                             result['organization'] = data_section['organization']
+                        
+                        # Handle citizen_id with proper formatting
+                        if 'profile' in data_section and 'id' in data_section['profile']:
+                            citizen_id = data_section['profile']['id']
+                            if isinstance(citizen_id, str) and citizen_id.lower() == 'n/a':
+                                result['citizen_id'] = 'N/A'
+                            else:
+                                result['citizen_id'] = citizen_id
                             
                         return result if result else None
                         
