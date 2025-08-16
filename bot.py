@@ -91,7 +91,7 @@ async def start_sc_events_monitoring():
                         message = await channel.fetch_message(scbot_panel_message_id)
                         if message:
                             # Create updated embed
-                            embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+                            embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
                             embed.add_field(
                                 name="**ORG Requirements:**",
                                 value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
@@ -727,6 +727,10 @@ class SCBotVerificationView(discord.ui.View):
                     await interaction.response.send_message("❌ Error opening verification modal. Please try again.", ephemeral=True)
             except:
                 pass
+
+    @discord.ui.button(label="Comm Link", style=discord.ButtonStyle.link, url="https://robertsspaceindustries.com/en/comm-link/transmission/20722-CitizenCon-Direct-Watch-Parties-2025")
+    async def comm_link_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        pass  # Link buttons don't need interaction handling
 
 class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
     def __init__(self):
@@ -2636,7 +2640,7 @@ class VerificationStepView(EnhancedView):
                 # Show profile confirmation like SCBot
                 confirm_embed = discord.Embed(
                     title="Do you want to link to this Star Citizen account?",
-                    color=0x5865F2
+                    color=0xFFD700
                 )
 
                 # Add profile info
@@ -3356,7 +3360,7 @@ async def send_verification(interaction: discord.Interaction, channel_id: str):
             return
 
         # Create SCBot-style verification embed with specified images
-        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")  # Discord blurple
+        embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")  # Discord blurple
         embed.add_field(
             name="**ORG Requirements:**",
             value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
@@ -3427,7 +3431,7 @@ async def edit_verification(interaction: discord.Interaction, channel_id: str, m
             return
 
         # Create updated SCBot-style verification embed with corrected text
-        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")  # Discord blurple
+        embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")  # Discord blurple
         embed.add_field(
             name="**ORG Requirements:**",
             value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
@@ -3579,7 +3583,7 @@ async def update_scbot_panel(interaction: discord.Interaction):
             return
 
         # Create updated SCBot-style verification embed
-        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+        embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
         embed.add_field(
             name="**ORG Requirements:**",
             value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
@@ -3631,7 +3635,7 @@ async def send_scbot_panel(interaction: discord.Interaction, channel: discord.Te
 
     try:
         # Create the SCBot verification embed
-        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+        embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
         embed.add_field(
             name="**ORG Requirements:**",
             value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
@@ -3711,7 +3715,7 @@ async def auto_update_scbot_panel():
             await asyncio.sleep(3)  # Wait for rich embed
             
             # Create the embed
-            embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+            embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
             embed.add_field(
                 name="**ORG Requirements:**",
                 value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
@@ -3750,7 +3754,7 @@ async def auto_update_scbot_panel():
             return
 
         # Create updated SCBot-style verification embed
-        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+        embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
         embed.add_field(
             name="**ORG Requirements:**",
             value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
