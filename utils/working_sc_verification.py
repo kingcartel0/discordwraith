@@ -261,17 +261,21 @@ class WorkingSCVerifier:
                             # Look for rank patterns in the HTML (fallback for when API fails)
                             # Enhanced patterns to better capture organization ranks
                             rank_patterns = [
-                                # Direct rank patterns around organization context
-                                r'<span[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{3,30})</span>',
-                                r'<strong[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{3,30})</strong>',
-                                r'<td[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{3,30})</td>',
-                                r'Rank[:\s]*([A-Za-z][A-Za-z\s]{3,30})',
-                                r'Organization\s*Rank[:\s]*([A-Za-z][A-Za-z\s]{3,30})',
-                                r'Member\s*Rank[:\s]*([A-Za-z][A-Za-z\s]{3,30})',
-                                # Common Star Citizen ranks
-                                r'(Colonel|Admiral|Commander|Captain|Lieutenant|Sergeant|Major|General|Marshal|Wing Commander|Squadron Leader|Flight Lieutenant|Group Captain|Commodore|Rear Admiral|Vice Admiral|Fleet Admiral|High Admiral|Space Marshal|Praetorian|Legatus)',
-                                # Value patterns in table cells or spans
-                                r'>([A-Za-z][A-Za-z\s]{4,25})<(?!/)',
+                                # Specific organization rank patterns
+                                r'<span[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</span>',
+                                r'<td[^>]*class="[^"]*rank[^"]*"[^>]*>([^<]+)</td>',
+                                r'rank["\'][^>]*>([^<]+)<',
+                                r'Rank[:\s]*<[^>]*>([^<]+)<',
+                                r'Organization\s*Rank[:\s]*<[^>]*>([^<]+)<',
+                                r'Member\s*Rank[:\s]*<[^>]*>([^<]+)<',
+                                # Member info table patterns
+                                r'<tr[^>]*>.*?[Rr]ank.*?<td[^>]*>([^<]+)</td>',
+                                r'<tr[^>]*>.*?<td[^>]*>([^<]*(?:Colonel|Admiral|Commander|Captain|Lieutenant|Sergeant|Major|General|Marshal|Member|Officer|Recruit|Leader|Founder|Deputy|Executive|Director)[^<]*)</td>',
+                                # Direct rank values in spans
+                                r'<span[^>]*class="[^"]*value[^"]*"[^>]*>(Colonel|Admiral|Commander|Captain|Lieutenant|Sergeant|Major|General|Marshal|Member|Officer|Recruit|Leader|Founder|Deputy|Executive|Director)</span>',
+                                r'<strong[^>]*class="[^"]*value[^"]*"[^>]*>(Colonel|Admiral|Commander|Captain|Lieutenant|Sergeant|Major|General|Marshal|Member|Officer|Recruit|Leader|Founder|Deputy|Executive|Director)</strong>',
+                                # Common Star Citizen organization ranks - very specific
+                                r'\b(Colonel|Admiral|Commander|Captain|Lieutenant|Sergeant|Major|General|Marshal|Wing Commander|Squadron Leader|Flight Lieutenant|Group Captain|Commodore|Rear Admiral|Vice Admiral|Fleet Admiral|High Admiral|Space Marshal|Praetorian|Legatus|Member|Officer|Recruit|Leader|Founder|Deputy|Executive|Director)\b',
                             ]
                             
                             # Search for rank near the organization info with expanded context
@@ -318,18 +322,18 @@ class WorkingSCVerifier:
                                         for potential_rank in rank_matches:
                                             cleaned_rank = potential_rank.strip()
                                             print(f"🔍 Testing rank match: '{cleaned_rank}' from pattern")
-                                            # Filter out common non-rank words but allow common military ranks
-                                            excluded_words = {'organization', 'member', 'profile', 'citizens', 'cartel', 'primary', 'secondary', 'affiliation', 'joined', 'enlisted', 'view', 'edit', 'home', 'settings', 'account'}
-                                            # Allow common military/org ranks
-                                            allowed_ranks = {'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'marshal', 'wing commander', 'squadron leader', 'commodore', 'rear admiral', 'vice admiral', 'fleet admiral', 'high admiral', 'space marshal', 'praetorian', 'legatus', 'recruiter', 'pilot', 'engineer', 'medic', 'scout', 'board member', 'member', 'officer', 'recruit'}
+                                            # Filter out common non-rank words and organization SIDs
+                                            excluded_words = {'organization', 'profile', 'citizens', 'cartel', 'cartelpmc', 'primary', 'secondary', 'affiliation', 'joined', 'enlisted', 'view', 'edit', 'home', 'settings', 'account', org_sid.lower() if org_sid else '', org_name.lower() if org_name else ''}
+                                            # Allow only actual military/organization ranks
+                                            allowed_ranks = {'colonel', 'admiral', 'commander', 'captain', 'lieutenant', 'sergeant', 'major', 'general', 'marshal', 'wing commander', 'squadron leader', 'commodore', 'rear admiral', 'vice admiral', 'fleet admiral', 'high admiral', 'space marshal', 'praetorian', 'legatus', 'recruiter', 'pilot', 'engineer', 'medic', 'scout', 'board member', 'member', 'officer', 'recruit', 'founder', 'leader', 'deputy', 'executive', 'director'}
                                             
                                             if (cleaned_rank and 
-                                                len(cleaned_rank) > 2 and len(cleaned_rank) < 40 and
+                                                len(cleaned_rank) > 2 and len(cleaned_rank) < 25 and
                                                 cleaned_rank.lower() != handle.lower() and  # Don't allow the handle itself as a rank
-                                                (cleaned_rank.lower() in allowed_ranks or 
-                                                 (cleaned_rank.lower() not in excluded_words and
-                                                  not any(word in cleaned_rank.lower() for word in ['organization', 'member of', 'primary', 'secondary', 'view profile', 'edit profile'])))):
-                                                org_rank = cleaned_rank
+                                                cleaned_rank.lower() not in excluded_words and  # Exclude org names/SIDs
+                                                cleaned_rank.lower() in allowed_ranks and  # Only allow actual ranks
+                                                not any(word in cleaned_rank.lower() for word in ['organization', 'member of', 'primary', 'secondary', 'view profile', 'edit profile', 'cartel'])):
+                                                org_rank = cleaned_rank.title()  # Capitalize properly (e.g., "colonel" -> "Colonel")
                                                 print(f"🎖️ Found organization rank: '{org_rank}' using pattern: {pattern[:50]}...")
                                                 break
                                         if org_rank:
