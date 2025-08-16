@@ -577,7 +577,7 @@ class MainCityMonitor:
                         data_url = f"data:image/png;base64,{b64_data}"
                         
                         # Always use web URL for Discord compatibility (data URLs are too long)
-                        replit_domain = os.getenv('REPLIT_DOMAINS') or os.getenv('REPLIT_DEV_DOMAIN') or os.getenv('REPLIT_URL') or "584296eb-5eac-40f4-a843-52352442300a-00-1g09beampx37n.janeway.replit.dev"
+                        replit_domain = os.getenv('REPLIT_DOMAINS') or os.getenv('REPLIT_DEV_DOMAIN') or os.getenv('REPLIT_URL') or "9af54189-178b-4b5b-a95c-c7968c997034-00-13npybojsunmp.riker.replit.dev"
                         if replit_domain:
                             # Remove any protocol and ensure https
                             if replit_domain.startswith(('http://', 'https://')):
