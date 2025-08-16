@@ -2309,6 +2309,20 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Failed to initialize channel reposter: {e}")
 
+    # Force update SCBot panel with new image
+    try:
+        async def update_scbot_panel():
+            """Update SCBot panel with new image after bot starts"""
+            await asyncio.sleep(20)  # Wait for bot to fully connect
+            print("🎯 Updating SCBot panel with new image...")
+            await force_update_scbot_panel()
+        
+        # Schedule SCBot panel update
+        asyncio.create_task(update_scbot_panel())
+        print("✅ SCBot panel update scheduled")
+    except Exception as e:
+        print(f"❌ Failed to schedule SCBot panel update: {e}")
+
 # Basic ping command
 @bot.tree.command(name="ping", description="Check if the bot is responsive")
 async def ping(interaction: discord.Interaction):
