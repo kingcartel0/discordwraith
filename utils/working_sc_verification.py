@@ -255,8 +255,39 @@ class WorkingSCVerifier:
                             # Try to get the banner from the organization page
                             banner_url = f"https://robertsspaceindustries.com/media/dwkdew3c7s4gbr/logo/{org_sid}.jpg"
                             
-                            # Organization rank will come from API when it's working
+                            # Try to extract organization rank as fallback when API is down
                             org_rank = None
+                            
+                            # Look for rank patterns in the HTML (fallback for when API fails)
+                            rank_patterns = [
+                                r'<span[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{2,30})</span>',
+                                r'<strong[^>]*class="[^"]*value[^"]*"[^>]*>([A-Za-z][A-Za-z\s]{2,30})</strong>',
+                                r'Rank[:\s]*([A-Za-z][A-Za-z\s]{2,30})',
+                                r'>([A-Za-z][A-Za-z\s]{4,30})<',
+                            ]
+                            
+                            # Search for rank near the organization info
+                            org_context_start = html.find(f'orgs/{org_sid}')
+                            if org_context_start > -1:
+                                # Get text around the org link (500 chars before and after)
+                                context_start = max(0, org_context_start - 500)
+                                context_end = min(len(html), org_context_start + 500)
+                                org_context = html[context_start:context_end]
+                                
+                                for pattern in rank_patterns:
+                                    rank_matches = re.findall(pattern, org_context, re.IGNORECASE)
+                                    for potential_rank in rank_matches:
+                                        cleaned_rank = potential_rank.strip()
+                                        # Filter out common non-rank words
+                                        excluded_words = {'organization', 'member', 'profile', 'citizens', 'cartel', 'primary', 'secondary', 'affiliation', 'joined', 'enlisted'}
+                                        if (cleaned_rank and 
+                                            len(cleaned_rank) > 2 and 
+                                            cleaned_rank.lower() not in excluded_words and
+                                            not any(word in cleaned_rank.lower() for word in ['organization', 'member of', 'primary', 'secondary'])):
+                                            org_rank = cleaned_rank
+                                            break
+                                    if org_rank:
+                                        break
                             
                             profile_data['organization'] = {
                                 'name': org_name,
