@@ -86,7 +86,7 @@ async def force_update_scbot_panel():
                 )
                 
                 # Add current event information and set new image
-                event_image_url = "https://i.ibb.co/YB682LmV/drawg.jpg"  # Force new image
+                event_image_url = "https://i.ibb.co/5x2SjSym/0veni123.jpg"  # Restored large image
                 if event_data:
                     event_field = sc_events_tracker.format_event_field(event_data)
                     embed.add_field(
@@ -3426,7 +3426,7 @@ async def send_verification(interaction: discord.Interaction, channel_id: str):
         embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")  # Discord blurple
         embed.add_field(
             name="**ORG Requirements:**",
-            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:spectrum:1406373266754375760> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
         
@@ -3497,7 +3497,7 @@ async def edit_verification(interaction: discord.Interaction, channel_id: str, m
         embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")  # Discord blurple
         embed.add_field(
             name="**ORG Requirements:**",
-            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:spectrum:1406373266754375760> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
         
@@ -3649,7 +3649,7 @@ async def update_scbot_panel(interaction: discord.Interaction):
         embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
         embed.add_field(
             name="**ORG Requirements:**",
-            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:spectrum:1406373266754375760> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
         
@@ -3671,7 +3671,8 @@ async def update_scbot_panel(interaction: discord.Interaction):
                 inline=False
             )
         
-        # Set thumbnail
+        # Set the large image and thumbnail
+        embed.set_image(url="https://i.ibb.co/5x2SjSym/0veni123.jpg")  # Restored large image
         embed.set_thumbnail(url="https://i.ibb.co/wF5tpCgv/0-CIGLOL-1.jpg")
         
         # Edit with persistent verification button
@@ -3701,7 +3702,7 @@ async def send_scbot_panel(interaction: discord.Interaction, channel: discord.Te
         embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
         embed.add_field(
             name="**ORG Requirements:**",
-            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:spectrum:1406373266754375760> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
         
@@ -3781,7 +3782,7 @@ async def auto_update_scbot_panel():
             embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
             embed.add_field(
                 name="**ORG Requirements:**",
-                value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:spectrum:1406373266754375760> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
                 inline=False
             )
             
@@ -3820,7 +3821,7 @@ async def auto_update_scbot_panel():
         embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
         embed.add_field(
             name="**ORG Requirements:**",
-            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:spectrum:1406373266754375760> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
         
