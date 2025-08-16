@@ -2122,6 +2122,25 @@ async def on_member_remove(member):
     except Exception as e:
         print(f"❌ Error in ban-on-leave system: {e}")
 
+# Channel reposter message handler
+@bot.event
+async def on_message(message):
+    """Handle message events for channel reposter and other features"""
+    # Skip processing commands
+    if message.content.startswith(bot.command_prefix):
+        await bot.process_commands(message)
+        return
+    
+    # Handle channel reposter functionality
+    if channel_reposter:
+        try:
+            await channel_reposter.handle_message(message)
+        except Exception as e:
+            print(f"❌ Error in channel reposter: {e}")
+    
+    # Process other message-based features here if needed
+    await bot.process_commands(message)
+
 @bot.event
 async def on_ready():
     print(f'{bot.user} has connected to Discord!')
