@@ -2857,10 +2857,24 @@ class SCBotVerifyView(discord.ui.View):
                 else:
                     # Check if we have organization rank as fallback
                     if profile_data and 'organization' in profile_data and isinstance(profile_data['organization'], dict):
-                        org_rank = profile_data['organization'].get('rank', '')
-                        if org_rank and org_rank != profile_data['organization'].get('sid', ''):
-                            profile_data['display_title'] = org_rank
-                            print(f"✅ Using organization rank as display_title: '{org_rank}'")
+                        org_data = profile_data['organization']
+                        org_rank = org_data.get('rank', '')
+                        org_sid = org_data.get('sid', '')
+                        
+                        # Filter out organization SID being returned as rank (like "CARTELPMC")
+                        valid_ranks = [
+                            'Colonel', 'Lieutenant', 'Captain', 'Major', 'Admiral', 'Commander', 'General',
+                            'Sergeant', 'Corporal', 'Private', 'Officer', 'Pilot', 'Navigator', 'Engineer',
+                            'Membre', 'Member', 'Recruit', 'Veteran', 'Leader', 'Deputy', 'Chief'
+                        ]
+                        
+                        if org_rank and org_rank != org_sid:
+                            # Valid if it's not all uppercase OR it's a known valid rank OR it's short enough
+                            if not org_rank.isupper() or org_rank in valid_ranks or len(org_rank) <= 10:
+                                # Additional check: avoid obvious org SIDs that are all caps and longer than typical ranks
+                                if not (org_rank.isupper() and len(org_rank) > 10):
+                                    profile_data['display_title'] = org_rank
+                                    print(f"✅ Using organization rank as display_title: '{org_rank}'")
                     
                 print(f"🔍 Final profile_data keys after merge: {list(profile_data.keys())}")
                 print(f"🔍 Final badge value: {repr(profile_data.get('badge', 'NOT_FOUND'))}")
@@ -2972,13 +2986,25 @@ class SCBotVerifyView(discord.ui.View):
                                         org_rank = org_data.get('rank', '')
                                         org_sid = org_data.get('sid', '')
                                         
-                                        # Use rank if it's different from SID (avoiding CARTELPMC as title)
-                                        if org_rank and org_rank != org_sid and len(org_rank) > 2:
-                                            display_title = org_rank
-                                            print(f"🔍 Using organization rank as display_title: {display_title}")
-                                        elif org_sid and len(org_sid) <= 6:  # Short org codes like "CARTEL"
+                                        # Filter organization rank with same logic as other verification functions
+                                        valid_ranks = [
+                                            'Colonel', 'Lieutenant', 'Captain', 'Major', 'Admiral', 'Commander', 'General',
+                                            'Sergeant', 'Corporal', 'Private', 'Officer', 'Pilot', 'Navigator', 'Engineer',
+                                            'Membre', 'Member', 'Recruit', 'Veteran', 'Leader', 'Deputy', 'Chief'
+                                        ]
+                                        
+                                        if org_rank and org_rank != org_sid:
+                                            # Valid if it's not all uppercase OR it's a known valid rank OR it's short enough
+                                            if not org_rank.isupper() or org_rank in valid_ranks or len(org_rank) <= 10:
+                                                # Additional check: avoid obvious org SIDs that are all caps and longer than typical ranks
+                                                if not (org_rank.isupper() and len(org_rank) > 10):
+                                                    display_title = org_rank
+                                                    print(f"🔍 Using organization rank as display_title: {display_title}")
+                                        
+                                        # Only fall back to short org SID if no valid rank found
+                                        if not display_title and org_sid and len(org_sid) <= 6:
                                             display_title = org_sid
-                                            print(f"🔍 Using organization SID as display_title: {display_title}")
+                                            print(f"🔍 Using organization SID as display_title fallback: {display_title}")
                                     
                                     # Check for badge in nested profile structure
                                     elif 'profile' in profile_data and isinstance(profile_data['profile'], dict):
