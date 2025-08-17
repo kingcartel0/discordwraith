@@ -145,29 +145,51 @@ class PriceRefreshWorkflow:
                 await asyncio.sleep(60)  # Wait before retrying
     
     async def refresh_guild_prices(self, client, guild_id):
-        """Refresh prices for the currently active template (set by Server Name Rotator)"""
+        """Refresh prices for the currently active template (manual or auto-rotated)"""
         try:
             logger.info(f"💰 Refreshing prices for guild {guild_id}")
             
-            # Get the currently active template from server_names table (set by Server Name Rotator)
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
             
-            # ONLY get the currently active template - DO NOT change templates
+            # FIRST: Check for active manual templates
             cur.execute("""
-                SELECT name_text, id, usage_count FROM server_names 
-                WHERE guild_id = %s AND is_active = true AND enabled = true
+                SELECT template, id FROM manual_templates 
+                WHERE guild_id = %s AND active = true AND expires_at > NOW()
+                ORDER BY created_at DESC
                 LIMIT 1
             """, (guild_id,))
             
-            result = cur.fetchone()
-            if not result:
-                logger.warning(f"No active server name template found for guild {guild_id} - Server Name Rotator needs to set one first")
-                conn.close()
-                return
+            manual_result = cur.fetchone()
             
-            template, template_id, current_usage = result
-            logger.info(f"💰 Using active template set by Server Name Rotator: '{template}' (ID: {template_id}, Usage: {current_usage})")
+            if manual_result:
+                template, manual_id = manual_result
+                logger.info(f"💰 Using manual template: '{template}' (Manual ID: {manual_id})")
+                template_id = None  # No server_names template ID for manual
+                current_usage = 0
+            else:
+                # Clean up expired manual templates
+                cur.execute("""
+                    UPDATE manual_templates 
+                    SET active = FALSE 
+                    WHERE guild_id = %s AND expires_at <= NOW()
+                """, (guild_id,))
+                
+                # FALLBACK: Get the currently active template from server_names table (set by Server Name Rotator)
+                cur.execute("""
+                    SELECT name_text, id, usage_count FROM server_names 
+                    WHERE guild_id = %s AND is_active = true AND enabled = true
+                    LIMIT 1
+                """, (guild_id,))
+                
+                result = cur.fetchone()
+                if not result:
+                    logger.warning(f"No active server name template found for guild {guild_id} - Server Name Rotator needs to set one first")
+                    conn.close()
+                    return
+                
+                template, template_id, current_usage = result
+                logger.info(f"💰 Using active template set by Server Name Rotator: '{template}' (ID: {template_id}, Usage: {current_usage})")
             
             conn.close()
             
