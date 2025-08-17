@@ -128,36 +128,10 @@ class ServerBackgroundRotator:
             return None
 
     async def download_image(self, image_path: str) -> Optional[bytes]:
-        """Load image content from local file"""
-        try:
-            # Check if it's a local path or URL
-            if image_path.startswith('http'):
-                # Fallback to URL download for backwards compatibility
-                async with aiohttp.ClientSession() as session:
-                    async with session.get(image_path) as response:
-                        if response.status == 200:
-                            content = await response.read()
-                            # Discord has a 10MB limit for background images
-                            if len(content) > 10 * 1024 * 1024:
-                                logger.warning(f"⚠️ Image too large: {len(content)} bytes")
-                                return None
-                            return content
-                        else:
-                            logger.error(f"❌ Failed to download image: HTTP {response.status}")
-            else:
-                # Load from local file
-                with open(image_path, 'rb') as f:
-                    content = f.read()
-                    # Discord has a 10MB limit for background images
-                    if len(content) > 10 * 1024 * 1024:
-                        logger.warning(f"⚠️ Image too large: {len(content)} bytes")
-                        return None
-                    logger.info(f"✅ Loaded local image: {len(content)} bytes")
-                    return content
-                    
-        except Exception as e:
-            logger.error(f"❌ Error loading image: {e}")
-
+        """Deprecated - use download_image_from_url instead"""
+        logger.warning(f"⚠️ download_image() called with path: {image_path} - should use download_image_from_url()")
+        if image_path.startswith('http'):
+            return await self.download_image_from_url(image_path)
         return None
 
     async def update_server_background(self, image_data: bytes, image_title: str) -> bool:
@@ -308,19 +282,15 @@ class ServerBackgroundRotator:
 
             logger.info(f"🔄 Rotating background: {old_image} → {next_image['title']}")
 
-            # Load and set new background
-            if 'url' in next_image:
-                # Download from Discord URL
-                image_data = await self.download_image_from_url(next_image['url'])
-                if not image_data:
-                    logger.error(f"❌ Failed to download image: {next_image['url']}")
-                    return
-            else:
-                # Fallback to local file (backwards compatibility)
-                image_data = await self.download_image(next_image.get('local_path', ''))
-                if not image_data:
-                    logger.error(f"❌ Failed to load image: {next_image.get('local_path', 'unknown')}")
-                    return
+            # Load and set new background - only from Discord URLs
+            if 'url' not in next_image:
+                logger.error(f"❌ Image missing URL field: {next_image}")
+                return
+                
+            image_data = await self.download_image_from_url(next_image['url'])
+            if not image_data:
+                logger.error(f"❌ Failed to download image: {next_image['url']}")
+                return
 
             # Update server background
             success = await self.update_server_background(image_data, next_image['title'])
