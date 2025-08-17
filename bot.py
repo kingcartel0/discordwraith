@@ -1227,7 +1227,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                     color=0x2b2d31
                 )
                 profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
-                profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
+                profile_embed.set_image(url="https://i.ibb.co/V0b15HK6/new.gif")
                 profile_embed.add_field(
                     name="",
                     value=f"```{verification_code}```",
