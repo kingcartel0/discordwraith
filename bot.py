@@ -85,15 +85,15 @@ async def force_update_scbot_panel():
                     inline=False
                 )
                 
-                # Add current event information and set new image
-                event_image_url = "https://i.ibb.co/5x2SjSym/0veni123.jpg"  # Restored large image
-                if event_data:
-                    event_field = sc_events_tracker.format_event_field(event_data)
-                    embed.add_field(
-                        name=event_field['name'],
-                        value=event_field['value'],
-                        inline=event_field.get('inline', False)
-                    )
+                # Add Alpha 4.3 event information and set new image
+                event_image_url = "https://i.ibb.co/tTzCYvDF/0veni123.jpg"  # Updated Alpha 4.3 large image
+                
+                # Add Alpha 4.3: Dark Territory event field
+                embed.add_field(
+                    name='🌌 **Current Star Citizen Event**',
+                    value="🚀 **Alpha 4.3: Dark Territory**\n**What Secrets Lie Beneath?**\n[📺 Watch Trailer](https://www.youtube.com/watch?v=MCJlD2Meuek) • [📰 Comm-Link](https://robertsspaceindustries.com/en/comm-link/transmission/20709-Alpha-43-Dark-Territory)",
+                    inline=False
+                )
                 
                 embed.set_image(url=event_image_url)
                 embed.set_thumbnail(url="https://i.ibb.co/wF5tpCgv/0-CIGLOL-1.jpg")
@@ -142,19 +142,15 @@ async def start_sc_events_monitoring():
                                 inline=False
                             )
                             
-                            # Add current event information and set event image
-                            event_image_url = "https://i.ibb.co/YB682LmV/drawg.jpg"  # Updated SCBot image
-                            if event_data:
-                                event_field = sc_events_tracker.format_event_field(event_data)
-                                embed.add_field(
-                                    name=event_field['name'],
-                                    value=event_field['value'],
-                                    inline=event_field.get('inline', False)
-                                )
-                                # Use event image if available
-                                if event_field.get('image_url'):
-                                    event_image_url = event_field['image_url']
-                                    print(f"🖼️ Using event image: {event_image_url}")
+                            # Add Alpha 4.3 event information with fixed image
+                            event_image_url = "https://i.ibb.co/tTzCYvDF/0veni123.jpg"  # Keep large image constant as requested
+                            
+                            # Add Alpha 4.3: Dark Territory event field
+                            embed.add_field(
+                                name='🌌 **Current Star Citizen Event**',
+                                value="🚀 **Alpha 4.3: Dark Territory**\n**What Secrets Lie Beneath?**\n[📺 Watch Trailer](https://www.youtube.com/watch?v=MCJlD2Meuek) • [📰 Comm-Link](https://robertsspaceindustries.com/en/comm-link/transmission/20709-Alpha-43-Dark-Territory)",
+                                inline=False
+                            )
                             
                             embed.set_image(url=event_image_url)
                             embed.set_thumbnail(url="https://i.ibb.co/wF5tpCgv/0-CIGLOL-1.jpg")
