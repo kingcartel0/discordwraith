@@ -533,12 +533,12 @@ class GiveawayView(EnhancedView):
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
-                description="We've given away **$414.83** worth of prizes to our community members!",
+                description="We've given away **$425.57** worth of prizes to our community members!",
                 color=0x7289da
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $279.47 (inc. tax)\n• Discord Nitro: 8 subscriptions worth $85.92 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $16.11 (inc. tax)\n• Bot Subscriptions: 1 lifetime subscription worth $33.33 (inc. tax)",
+                value="• Gaming: 3 games worth $279.47 (inc. tax)\n• Discord Nitro: 9 subscriptions worth $96.66 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $16.11 (inc. tax)\n• Bot Subscriptions: 1 lifetime subscription worth $33.33 (inc. tax)",
                 inline=False
             )
             overview_embed.add_field(
@@ -574,7 +574,7 @@ class GiveawayView(EnhancedView):
             )
             bf6_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-kAtRsRM)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/giveaway-proof-discord-gg-cartel-po9ZMLh)",
                 inline=False
             )
             bf6_embed.set_footer(text="CARTEL • Total Value: $150.48 (including taxes)")
@@ -605,7 +605,7 @@ class GiveawayView(EnhancedView):
             )
             crew_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-UYxVNIL)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/giveaway-proof-discord-gg-cartel-po9ZMLh)",
                 inline=False
             )
             crew_embed.set_footer(text="CARTEL • Total Value: $128.99 (including taxes)")
@@ -614,7 +614,7 @@ class GiveawayView(EnhancedView):
             # Discord Nitro embed
             discord_nitro_embed = discord.Embed(
                 title="💎 Discord Nitro Subscriptions",
-                description="**8x subscriptions given away**\nBase Value: $9.99 each + tax ($10.74)\nTotal Value: $85.92",
+                description="**9x subscriptions given away**\nBase Value: $9.99 each + tax ($10.74)\nTotal Value: $96.66",
                 color=0x5865f2
             )
 
@@ -636,10 +636,10 @@ class GiveawayView(EnhancedView):
             )
             discord_nitro_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-84BJ8oP)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/giveaway-proof-discord-gg-cartel-po9ZMLh)",
                 inline=False
             )
-            discord_nitro_embed.set_footer(text="CARTEL • Total Value: $85.92 (including taxes)")
+            discord_nitro_embed.set_footer(text="CARTEL • Total Value: $96.66 (including taxes)")
             embeds.append(discord_nitro_embed)
 
 
@@ -679,7 +679,7 @@ class GiveawayView(EnhancedView):
             )
             discord_nameplate_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-84BJ8oP)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/giveaway-proof-discord-gg-cartel-po9ZMLh)",
                 inline=False
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Total Value: $16.11 (including taxes)")

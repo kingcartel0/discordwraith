@@ -54,10 +54,10 @@ class GiveawayView(ui.View):
             # Calculate current totals with taxes included:
             # BF6: 2x $75.24 = $150.48 (includes tax)
             # Crew: 1x $128.99 = $128.99 (includes tax) 
-            # Nitro: 8x $10.74 = $85.92 (includes tax)
+            # Nitro: 9x $10.74 = $96.66 (includes tax)
             # Nameplates: 3x $5.37 avg = $16.11 (includes tax)
             # Bleed Bot: 1x $33.33 = $33.33 (includes tax)
-            total_value = 150.48 + 128.99 + 85.92 + 16.11 + 33.33  # $414.83
+            total_value = 150.48 + 128.99 + 96.66 + 16.11 + 33.33  # $425.57
             
             # Overview embed
             overview_embed = discord.Embed(
@@ -67,7 +67,7 @@ class GiveawayView(ui.View):
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $279.47 (inc. tax)\n• Discord Nitro: 8 subscriptions worth $85.92 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $16.11 (inc. tax)\n• Bot Subscriptions: 1 lifetime subscription worth $33.33 (inc. tax)",
+                value="• Gaming: 3 games worth $279.47 (inc. tax)\n• Discord Nitro: 9 subscriptions worth $96.66 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $16.11 (inc. tax)\n• Bot Subscriptions: 1 lifetime subscription worth $33.33 (inc. tax)",
                 inline=False
             )
             overview_embed.add_field(
@@ -106,7 +106,7 @@ class GiveawayView(ui.View):
             )
             bf6_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-kAtRsRM)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/giveaway-proof-discord-gg-cartel-po9ZMLh)",
                 inline=False
             )
             bf6_embed.set_footer(text="CARTEL • Total Value: $150.48 (including taxes)")
@@ -140,7 +140,7 @@ class GiveawayView(ui.View):
             )
             crew_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-UYxVNIL)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/giveaway-proof-discord-gg-cartel-po9ZMLh)",
                 inline=False
             )
             crew_embed.set_footer(text="CARTEL • Total Value: $128.99 (including taxes)")
@@ -149,7 +149,7 @@ class GiveawayView(ui.View):
             # Discord Nitro embed
             nitro_embed = discord.Embed(
                 title="💎 Discord Nitro Subscriptions",
-                description="**8x subscriptions given away**\nBase Value: $9.99 each + tax ($10.74)\nTotal Value: $85.92",
+                description="**9x subscriptions given away**\nBase Value: $9.99 each + tax ($10.74)\nTotal Value: $96.66",
                 color=0x5865f2
             )
 
@@ -171,10 +171,10 @@ class GiveawayView(ui.View):
             )
             nitro_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-84BJ8oP)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/giveaway-proof-discord-gg-cartel-po9ZMLh)",
                 inline=False
             )
-            nitro_embed.set_footer(text="CARTEL • Total Value: $85.92 (including taxes)")
+            nitro_embed.set_footer(text="CARTEL • Total Value: $96.66 (including taxes)")
             embeds.append(nitro_embed)
 
             # Discord Profile Nameplates embed
@@ -213,7 +213,7 @@ class GiveawayView(ui.View):
             )
             discord_nameplate_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-84BJ8oP)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/giveaway-proof-discord-gg-cartel-po9ZMLh)",
                 inline=False
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Total Value: $16.11 (including taxes)")
