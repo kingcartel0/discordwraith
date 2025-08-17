@@ -519,13 +519,9 @@ class GiveawayView(EnhancedView):
         """Show recent giveaways when button is clicked"""
 
         try:
-            # Defer immediately to prevent timeout
-            await interaction.response.defer(ephemeral=True)
-            
             # Check if interaction is already responded to
-            if interaction.response.is_done():
-                return
-            await interaction.response.defer(ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True)
 
             # Create multiple embeds for each giveaway category
             embeds = []
@@ -732,11 +728,11 @@ class GiveawayView(EnhancedView):
 
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
-                print(f"❌ Interaction expired: {e}")
+                logger.error(f"Giveaway button error: {e}")
                 return
-            print(f"❌ Discord NotFound error in GiveawayView: {e}")
+            logger.error(f"Discord NotFound error in GiveawayView: {e}")
         except Exception as e:
-            print(f"❌ Error in GiveawayView: {e}")
+            logger.error(f"Error in GiveawayView: {e}")
             import traceback
             traceback.print_exc()
 
@@ -747,7 +743,7 @@ class GiveawayView(EnhancedView):
                 else:
                     await interaction.followup.send("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
             except (discord.NotFound, discord.InteractionResponded):
-                print("❌ Could not send error message - interaction invalid")
+                pass  # Ignore if we can't send error message
 
 # SCBot Verification System
 class SCBotVerificationView(discord.ui.View):
