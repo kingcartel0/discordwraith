@@ -771,7 +771,7 @@ class SCBotVerificationView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)  # Persistent view
         # Add link button manually to avoid decorator syntax issues
-        link_button = discord.ui.Button(label="Comm Link", style=discord.ButtonStyle.link, url="https://robertsspaceindustries.com/en/comm-link/transmission/20722-CitizenCon-Direct-Watch-Parties-2025")
+        link_button = discord.ui.Button(label="Comm Link", style=discord.ButtonStyle.link, url="https://robertsspaceindustries.com/en/comm-link/transmission/20709-Alpha-43-Dark-Territory")
         self.add_item(link_button)
 
 class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
