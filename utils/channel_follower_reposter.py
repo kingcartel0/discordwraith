@@ -101,8 +101,37 @@ class ChannelFollowerReposter:
                         }
                         
             logger.info(f"📺 Loaded {len(self.monitored_channels)} channel monitoring configs")
+            
+            # Load recent processed messages to prevent duplicates on restart
+            self.load_processed_messages()
+            
         except Exception as e:
             logger.error(f"❌ Error loading monitoring configs: {e}")
+    
+    def load_processed_messages(self):
+        """Load recent processed messages from database to prevent duplicates on restart"""
+        if not self.database_url:
+            return
+            
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Load messages processed in the last 24 hours
+                    cursor.execute('''
+                        SELECT message_id FROM processed_reposts 
+                        WHERE processed_at > NOW() - INTERVAL '24 hours'
+                        ORDER BY processed_at DESC
+                    ''')
+                    
+                    processed_count = 0
+                    for (message_id,) in cursor.fetchall():
+                        self.processed_messages.add(message_id)
+                        processed_count += 1
+                        
+            logger.info(f"🔄 Loaded {processed_count} recent processed messages to prevent duplicates")
+            
+        except Exception as e:
+            logger.error(f"❌ Error loading processed messages: {e}")
     
     async def add_channel_monitoring(self, guild_id: int, source_channel_id: int, target_channel_id: int, 
                                    webhook_url: str = None, webhook_name: str = "CARTEL News", 
@@ -380,6 +409,26 @@ class ChannelFollowerReposter:
         except Exception as e:
             logger.error(f"❌ Error recording repost: {e}")
     
+    async def is_message_already_processed(self, message_id: int) -> bool:
+        """Check if a message has already been processed"""
+        if not self.database_url:
+            return False
+            
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        SELECT 1 FROM processed_reposts 
+                        WHERE message_id = %s
+                        LIMIT 1
+                    ''', (message_id,))
+                    
+                    return cursor.fetchone() is not None
+                    
+        except Exception as e:
+            logger.error(f"❌ Error checking processed messages: {e}")
+            return False
+    
     async def handle_message(self, message: discord.Message):
         """Handle new messages and check if they should be reposted"""
         # Skip if message is from a bot (except specific followed channel bots)
@@ -388,6 +437,7 @@ class ChannelFollowerReposter:
         
         # Skip if we've already processed this message
         if message.id in self.processed_messages:
+            logger.debug(f"🔄 Skipping already processed message {message.id}")
             return
             
         # Check if this channel is monitored
@@ -397,6 +447,12 @@ class ChannelFollowerReposter:
             
         config = self.monitored_channels[channel_id]
         if not config.get('enabled', True):
+            return
+        
+        # Check database to ensure we haven't processed this message before
+        if await self.is_message_already_processed(message.id):
+            logger.debug(f"🔄 Message {message.id} already processed (found in database)")
+            self.processed_messages.add(message.id)  # Add to memory cache
             return
         
         # Check if this appears to be a followed channel message
