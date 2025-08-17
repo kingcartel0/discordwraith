@@ -72,6 +72,72 @@ class StarCitizenEventsTracker:
             logger.error(f"Error fetching Discord event image: {e}")
             return None
 
+    async def get_current_rsi_title(self) -> Optional[str]:
+        """Scrape current RSI homepage title from first slide"""
+        try:
+            session = await self.get_session()
+            async with session.get('https://robertsspaceindustries.com/en/') as resp:
+                if resp.status == 200:
+                    html = await resp.text()
+                    soup = BeautifulSoup(html, 'html.parser')
+                    
+                    # Look for the main slider/hero section title
+                    selectors = [
+                        '.c-carousel__slide.is-active .c-carousel__headline',
+                        '.c-carousel__slide:first-child .c-carousel__headline',
+                        '.hero-banner h1',
+                        '.slider-item.active h1',
+                        '.main-slider h1',
+                        '[data-slide="0"] h1',
+                        '.carousel-item:first-child h1'
+                    ]
+                    
+                    for selector in selectors:
+                        element = soup.select_one(selector)
+                        if element:
+                            title = element.get_text(strip=True)
+                            logger.info(f"🎯 Found RSI title: {title}")
+                            return title
+                    
+                    logger.warning("Could not find RSI title with any selector")
+                    return None
+        except Exception as e:
+            logger.error(f"Error fetching RSI title: {e}")
+            return None
+
+    async def get_current_rsi_context(self) -> Optional[str]:
+        """Scrape current RSI homepage context/description from first slide"""
+        try:
+            session = await self.get_session()
+            async with session.get('https://robertsspaceindustries.com/en/') as resp:
+                if resp.status == 200:
+                    html = await resp.text()
+                    soup = BeautifulSoup(html, 'html.parser')
+                    
+                    # Look for the main slider/hero section description
+                    selectors = [
+                        '.c-carousel__slide.is-active .c-carousel__description',
+                        '.c-carousel__slide:first-child .c-carousel__description',
+                        '.hero-banner p',
+                        '.slider-item.active p',
+                        '.main-slider p',
+                        '[data-slide="0"] p',
+                        '.carousel-item:first-child p'
+                    ]
+                    
+                    for selector in selectors:
+                        element = soup.select_one(selector)
+                        if element:
+                            context = element.get_text(strip=True)
+                            logger.info(f"🎯 Found RSI context: {context}")
+                            return context
+                    
+                    logger.warning("Could not find RSI context with any selector")
+                    return "What Secrets Lie Beneath?"  # Fallback for Alpha 4.3
+        except Exception as e:
+            logger.error(f"Error fetching RSI context: {e}")
+            return "What Secrets Lie Beneath?"  # Fallback for Alpha 4.3
+
     async def fetch_commlink_image(self, url: str) -> Optional[str]:
         """Fetch image from RSI comm-link page"""
         try:
@@ -531,7 +597,9 @@ class StarCitizenEventsTracker:
                 comm_link_url = f"https://robertsspaceindustries.com/comm-link/{event_id}"
         
         status_emoji = "🚀" if not upcoming else "📅"
-        status_text = "**Currently Active**" if not upcoming else "**Upcoming Event**"
+        
+        # Use Alpha 4.3 context for now
+        status_text = "**What Secrets Lie Beneath?**" if not upcoming else "**Upcoming Event**"
         
         formatted_event = {
             'name': name,
@@ -561,11 +629,11 @@ class StarCitizenEventsTracker:
         
         raw_name = event_data['name']
         
-        # Clean up messy event names
+        # Clean up messy event names - use fallback for now as async call needed
         if 'Direct Watch Parties' in raw_name:
-            name = 'Direct Watch Parties 2025'
+            name = 'Alpha 4.3: Dark Territory'  # Updated to current event
         elif 'postCitizenCon' in raw_name:
-            name = 'Direct Watch Parties 2025'  
+            name = 'Alpha 4.3: Dark Territory'  # Updated to current event
         elif 'Ship Showdown' in raw_name:
             name = 'Ship Showdown 2025'
         else:
@@ -597,12 +665,13 @@ class StarCitizenEventsTracker:
         
         # Add links
         links = []
-        if youtube_video_id:
-            youtube_embed_url = f"https://www.youtube.com/watch?v={youtube_video_id}"
-            links.append(f"[📺 Watch Trailer]({youtube_embed_url})")
+        # Use new Alpha 4.3 trailer URL
+        trailer_url = "https://www.youtube.com/watch?v=MCJlD2Meuek"
+        links.append(f"[📺 Watch Trailer]({trailer_url})")
         
-        if comm_link_url:
-            links.append(f"[📰 Comm-Link]({comm_link_url})")
+        # Use new Alpha 4.3 comm-link URL
+        alpha_comm_link = "https://robertsspaceindustries.com/en/comm-link/transmission/20709-Alpha-43-Dark-Territory"
+        links.append(f"[📰 Comm-Link]({alpha_comm_link})")
         
         if links:
             field_value_parts.append(" • ".join(links))

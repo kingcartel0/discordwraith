@@ -21,6 +21,9 @@ from datetime import datetime, timezone
 from dotenv import load_dotenv
 from utils.comprehensive_sc_monitor import ComprehensiveSCMonitor
 import traceback
+import aiohttp
+from bs4 import BeautifulSoup
+from typing import Optional, Dict
 
 load_dotenv()
 
@@ -57,6 +60,16 @@ class StarCitizenTracker(commands.Bot):
         # Initialize comprehensive Star Citizen monitor
         self.sc_monitor = None
         
+        # SCBot panel configuration
+        self.scbot_channel_id = 1383191739010908270
+        self.scbot_message_id = 1405087414753558598
+        self.large_image_url = "https://i.ibb.co/tTzCYvDF/0veni123.jpg"
+        
+        # RSI homepage tracking
+        self.session = None
+        self.last_rsi_title = None
+        self.last_rsi_context = None
+        
     async def setup_hook(self):
         """Setup hook called when bot starts"""
         logger.info("🚀 Setting up Star Citizen Update Tracker...")
@@ -66,6 +79,9 @@ class StarCitizenTracker(commands.Bot):
         
         # Start comprehensive monitoring
         self.sc_monitor.start_monitoring()
+        
+        # Start RSI homepage monitoring for SCBot panel
+        self.loop.create_task(self.start_rsi_monitoring())
         
         logger.info("✅ Star Citizen Update Tracker setup complete")
     
