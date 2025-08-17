@@ -69,6 +69,7 @@ class StarCitizenTracker(commands.Bot):
         self.session = None
         self.last_rsi_title = None
         self.last_rsi_context = None
+        self.last_rsi_comm_link_url = None
         
     async def setup_hook(self):
         """Setup hook called when bot starts"""
@@ -113,7 +114,7 @@ class StarCitizenTracker(commands.Bot):
         return self.session
     
     async def scrape_rsi_homepage(self) -> Dict[str, Optional[str]]:
-        """Scrape RSI homepage for current title and context from first slide"""
+        """Scrape RSI homepage for current title, context, and comm-link URL from first slide"""
         try:
             session = await self.get_session()
             headers = {
@@ -169,6 +170,34 @@ class StarCitizenTracker(commands.Bot):
                             logger.info(f"🎯 Found RSI context: {context}")
                             break
                     
+                    # Look for comm-link URL from first slide
+                    comm_link_selectors = [
+                        '.c-carousel__slide.is-active a[href*="comm-link"]',
+                        '.c-carousel__slide:first-child a[href*="comm-link"]',
+                        '.hero-banner a[href*="comm-link"]',
+                        '.slider-item.active a[href*="comm-link"]',
+                        '.main-slider a[href*="comm-link"]',
+                        '[data-slide="0"] a[href*="comm-link"]',
+                        '.carousel-item:first-child a[href*="comm-link"]',
+                        '.slide:first-child a[href*="comm-link"]',
+                        'a[href*="comm-link"]'  # Fallback to any comm-link
+                    ]
+                    
+                    comm_link_url = None
+                    for selector in comm_link_selectors:
+                        element = soup.select_one(selector)
+                        if element and element.get('href'):
+                            href = element.get('href')
+                            # Ensure it's a full URL
+                            if href.startswith('/'):
+                                comm_link_url = f"https://robertsspaceindustries.com{href}"
+                            elif href.startswith('http'):
+                                comm_link_url = href
+                            else:
+                                comm_link_url = f"https://robertsspaceindustries.com/{href}"
+                            logger.info(f"🎯 Found RSI comm-link URL: {comm_link_url}")
+                            break
+                    
                     # Fallback values if nothing found
                     if not title:
                         title = "Alpha 4.3: Dark Territory"
@@ -178,9 +207,14 @@ class StarCitizenTracker(commands.Bot):
                         context = "What Secrets Lie Beneath?"
                         logger.warning("Using fallback context")
                     
+                    if not comm_link_url:
+                        comm_link_url = "https://robertsspaceindustries.com/en/comm-link/transmission/20709-Alpha-43-Dark-Territory"
+                        logger.warning("Using fallback comm-link URL")
+                    
                     return {
                         'title': title,
-                        'context': context
+                        'context': context,
+                        'comm_link_url': comm_link_url
                     }
                     
         except Exception as e:
@@ -189,10 +223,11 @@ class StarCitizenTracker(commands.Bot):
         # Return fallback values on error
         return {
             'title': "Alpha 4.3: Dark Territory",
-            'context': "What Secrets Lie Beneath?"
+            'context': "What Secrets Lie Beneath?",
+            'comm_link_url': "https://robertsspaceindustries.com/en/comm-link/transmission/20709-Alpha-43-Dark-Territory"
         }
     
-    async def update_scbot_panel(self, title: str, context: str) -> bool:
+    async def update_scbot_panel(self, title: str, context: str, comm_link_url: str) -> bool:
         """Update the SCBot panel with new information"""
         try:
             channel = self.get_channel(self.scbot_channel_id)
@@ -216,7 +251,7 @@ class StarCitizenTracker(commands.Bot):
             # Add current event information
             embed.add_field(
                 name='🌌 **Current Star Citizen Event**',
-                value=f"🚀 **{title}**\n**{context}**\n[📺 Watch Trailer](https://www.youtube.com/watch?v=MCJlD2Meuek) • [📰 Comm-Link](https://robertsspaceindustries.com/en/comm-link/transmission/20709-Alpha-43-Dark-Territory)",
+                value=f"🚀 **{title}**\n**{context}**\n[📺 Watch Trailer](https://www.youtube.com/watch?v=MCJlD2Meuek) • [📰 Comm-Link]({comm_link_url})",
                 inline=False
             )
             
@@ -224,13 +259,33 @@ class StarCitizenTracker(commands.Bot):
             embed.set_image(url=self.large_image_url)
             embed.set_thumbnail(url="https://i.ibb.co/wF5tpCgv/0-CIGLOL-1.jpg")
             
-            # Import the verification view to maintain buttons
+            # Create custom view with dynamic comm-link button
             try:
-                from bot import SCBotVerificationView
-                view = SCBotVerificationView()
+                class DynamicSCBotView(discord.ui.View):
+                    def __init__(self, comm_link_url: str):
+                        super().__init__(timeout=None)
+                        
+                        # Add Connect button for verification
+                        connect_button = discord.ui.Button(
+                            label='Connect', 
+                            style=discord.ButtonStyle.primary, 
+                            emoji='<:0connect:1403284436996460614>',
+                            custom_id='scbot_connect'
+                        )
+                        self.add_item(connect_button)
+                        
+                        # Add dynamic Comm Link button
+                        link_button = discord.ui.Button(
+                            label='Comm Link', 
+                            style=discord.ButtonStyle.link, 
+                            url=comm_link_url
+                        )
+                        self.add_item(link_button)
+                
+                view = DynamicSCBotView(comm_link_url)
                 await message.edit(embed=embed, view=view)
-            except ImportError:
-                # If import fails, just update without view
+            except Exception as e:
+                logger.warning(f"Could not create dynamic view: {e}, updating embed only")
                 await message.edit(embed=embed)
             
             logger.info(f"✅ Updated SCBot panel: {title} | {context}")
@@ -248,23 +303,28 @@ class StarCitizenTracker(commands.Bot):
         rsi_data = await self.scrape_rsi_homepage()
         current_title = rsi_data['title']
         current_context = rsi_data['context']
+        current_comm_link_url = rsi_data['comm_link_url']
         
         # Check if anything changed
         title_changed = current_title != self.last_rsi_title
         context_changed = current_context != self.last_rsi_context
+        comm_link_changed = current_comm_link_url != self.last_rsi_comm_link_url
         
-        if title_changed or context_changed:
+        if title_changed or context_changed or comm_link_changed:
             logger.info(f"📝 RSI content changed:")
             if title_changed:
                 logger.info(f"  Title: '{self.last_rsi_title}' → '{current_title}'")
             if context_changed:
                 logger.info(f"  Context: '{self.last_rsi_context}' → '{current_context}'")
+            if comm_link_changed:
+                logger.info(f"  Comm-Link URL: '{self.last_rsi_comm_link_url}' → '{current_comm_link_url}'")
             
             # Update the panel
-            success = await self.update_scbot_panel(current_title, current_context)
+            success = await self.update_scbot_panel(current_title, current_context, current_comm_link_url)
             if success:
                 self.last_rsi_title = current_title
                 self.last_rsi_context = current_context
+                self.last_rsi_comm_link_url = current_comm_link_url
                 logger.info("✅ SCBot panel updated successfully")
             else:
                 logger.error("❌ Failed to update SCBot panel")
