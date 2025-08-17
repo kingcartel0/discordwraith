@@ -195,49 +195,45 @@ class ServerSplashRotator:
         self.rotation_task = None
         self.current_image_index = 0
 
-        # Load splash images from attached_assets folder
+        # Initialize splash images list (will be loaded when bot is ready)
         self.splash_images = []
-        self.load_local_splash_images()
 
         # Initialize database
         self.init_database()
 
-    def load_local_splash_images(self):
-        """Load only the original 10 CARTEL splash images from attached_assets folder"""
-        import os
-        import glob
-        
-        splash_folder = './attached_assets'
-        if not os.path.exists(splash_folder):
-            logger.warning(f"⚠️ Splash folder not found: {splash_folder}")
-            return
+    async def load_discord_channel_images(self):
+        """Load images from Discord channel 1406504572964442235"""
+        try:
+            channel = self.bot.get_channel(1406504572964442235)  # 🗞︱server-bgs
+            if not channel:
+                logger.error(f"❌ Discord channel 1406504572964442235 not found")
+                return
+                
+            logger.info(f"📡 Fetching images from Discord channel: {channel.name}")
             
-        # Only load the original 10 CARTEL backgrounds
-        cartel_files = [
-            '0crabrawq_1754963425990.jpg',   # CARTEL Background 1
-            '0crabrawq2_1754963425990.jpg',  # CARTEL Background 2  
-            '0crabrawq3_1754963425990.jpg',  # CARTEL Background 3
-            '0crabrawq4_1754963425990.jpg',  # CARTEL Background 4
-            '0crabrawq5_1754963425990.jpg',  # CARTEL Background 5
-            '0crabrawq6_1754963425990.jpg',  # CARTEL Background 6
-            '0crabrawq7_1754963425990.jpg',  # CARTEL Background 7
-            '0crabrawq8_1754963425990.jpg',  # CARTEL Background 8
-            '0crabrawq9_1754963425990.jpg',  # CARTEL Background 9
-            '0crabrawq10_1754963425990.jpg'  # CARTEL Background 10
-        ]
-        
-        for i, filename in enumerate(cartel_files, 1):
-            image_path = os.path.join(splash_folder, filename)
-            if os.path.exists(image_path):
-                self.splash_images.append({
-                    'path': image_path,
-                    'title': f'CARTEL Background {i}',
-                    'description': f'Original CARTEL splash background {i}'
-                })
-            else:
-                logger.warning(f"⚠️ CARTEL image not found: {filename}")
+            # Fetch messages with image attachments
+            images = []
+            image_counter = 1
             
-        logger.info(f"📸 Loaded {len(self.splash_images)} original CARTEL splash images")
+            async for message in channel.history(limit=50):
+                if message.attachments:
+                    for attachment in message.attachments:
+                        if attachment.content_type and attachment.content_type.startswith('image/'):
+                            images.append({
+                                'url': attachment.url,
+                                'title': f'Background Image {image_counter}',
+                                'description': f'Discord channel background {image_counter}'
+                            })
+                            image_counter += 1
+                            
+            # Sort by title to maintain consistent order
+            images.sort(key=lambda x: x['title'])
+            self.splash_images = images
+            logger.info(f"📸 Found {len(images)} images in Discord channel")
+            
+        except Exception as e:
+            logger.error(f"❌ Error fetching Discord channel images: {e}")
+            self.splash_images = []
 
     def init_database(self):
         """Initialize splash rotation tracking table"""
@@ -267,27 +263,24 @@ class ServerSplashRotator:
         except Exception as e:
             logger.error(f"❌ Error initializing splash rotation database: {e}")
 
-    async def load_local_image(self, image_path: str) -> Optional[bytes]:
-        """Load image content from local file"""
+    async def download_image_from_url(self, url: str) -> Optional[bytes]:
+        """Download image from Discord URL"""
         try:
-            import os
-            if not os.path.exists(image_path):
-                logger.error(f"❌ Image file not found: {image_path}")
-                return None
-                
-            with open(image_path, 'rb') as f:
-                content = f.read()
-                
-            # Discord has a 10MB limit for splash images
-            if len(content) > 10 * 1024 * 1024:
-                logger.warning(f"⚠️ Image too large: {len(content)} bytes")
-                return None
-                
-            logger.info(f"✅ Loaded local image: {len(content)} bytes from {image_path}")
-            return content
-            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url) as response:
+                    if response.status == 200:
+                        content = await response.read()
+                        # Discord has a 10MB limit for splash images
+                        if len(content) > 10 * 1024 * 1024:
+                            logger.warning(f"⚠️ Image too large: {len(content)} bytes")
+                            return None
+                        logger.info(f"✅ Downloaded image: {len(content)} bytes")
+                        return content
+                    else:
+                        logger.error(f"❌ Failed to download image: HTTP {response.status}")
+                        return None
         except Exception as e:
-            logger.error(f"❌ Error loading local image {image_path}: {e}")
+            logger.error(f"❌ Error downloading image from URL: {e}")
             return None
 
     async def update_server_splash(self, image_data: bytes, image_title: str) -> bool:
@@ -424,10 +417,14 @@ class ServerSplashRotator:
 
             logger.info(f"🔄 Rotating splash: {old_image} → {next_image['title']}")
 
-            # Load local splash image
-            image_data = await self.load_local_image(next_image['path'])
+            # Download image from Discord URL
+            if 'url' not in next_image:
+                logger.error(f"❌ Image missing URL field: {next_image}")
+                return
+                
+            image_data = await self.download_image_from_url(next_image['url'])
             if not image_data:
-                logger.error(f"❌ Failed to load image: {next_image['path']}")
+                logger.error(f"❌ Failed to download image: {next_image['url']}")
                 return
 
             # Update server splash
@@ -468,6 +465,13 @@ class ServerSplashRotator:
 
         logger.info("🚀 Starting server splash rotation system...")
         self.running = True
+
+        # Load Discord channel images first
+        await self.load_discord_channel_images()
+        
+        if not self.splash_images:
+            logger.error("❌ No splash images loaded from Discord channel")
+            return
 
         # Initial setup
         status = await self.load_database_status()
