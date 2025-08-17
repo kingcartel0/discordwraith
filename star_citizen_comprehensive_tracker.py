@@ -105,8 +105,194 @@ class StarCitizenTracker(commands.Bot):
         """Handle errors"""
         logger.error(f"❌ Error in {event}: {traceback.format_exc()}")
     
+    async def get_session(self):
+        """Get or create aiohttp session"""
+        if not self.session or self.session.closed:
+            timeout = aiohttp.ClientTimeout(total=30)
+            self.session = aiohttp.ClientSession(timeout=timeout)
+        return self.session
+    
+    async def scrape_rsi_homepage(self) -> Dict[str, Optional[str]]:
+        """Scrape RSI homepage for current title and context from first slide"""
+        try:
+            session = await self.get_session()
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            }
+            
+            async with session.get('https://robertsspaceindustries.com/en/', headers=headers) as resp:
+                if resp.status == 200:
+                    html = await resp.text()
+                    soup = BeautifulSoup(html, 'html.parser')
+                    
+                    # Look for the main slider/hero section title (first slide)
+                    title_selectors = [
+                        '.c-carousel__slide.is-active .c-carousel__headline',
+                        '.c-carousel__slide:first-child .c-carousel__headline',
+                        '.hero-banner h1',
+                        '.slider-item.active h1',
+                        '.main-slider h1',
+                        '[data-slide="0"] h1',
+                        '.carousel-item:first-child h1',
+                        '.slide:first-child h1',
+                        '.banner-title',
+                        '.main-title'
+                    ]
+                    
+                    title = None
+                    for selector in title_selectors:
+                        element = soup.select_one(selector)
+                        if element:
+                            title = element.get_text(strip=True)
+                            logger.info(f"🎯 Found RSI title: {title}")
+                            break
+                    
+                    # Look for context/description
+                    context_selectors = [
+                        '.c-carousel__slide.is-active .c-carousel__description',
+                        '.c-carousel__slide:first-child .c-carousel__description',
+                        '.hero-banner p',
+                        '.slider-item.active p',
+                        '.main-slider p',
+                        '[data-slide="0"] p',
+                        '.carousel-item:first-child p',
+                        '.slide:first-child p',
+                        '.banner-description',
+                        '.main-description'
+                    ]
+                    
+                    context = None
+                    for selector in context_selectors:
+                        element = soup.select_one(selector)
+                        if element:
+                            context = element.get_text(strip=True)
+                            logger.info(f"🎯 Found RSI context: {context}")
+                            break
+                    
+                    # Fallback values if nothing found
+                    if not title:
+                        title = "Alpha 4.3: Dark Territory"
+                        logger.warning("Using fallback title")
+                    
+                    if not context:
+                        context = "What Secrets Lie Beneath?"
+                        logger.warning("Using fallback context")
+                    
+                    return {
+                        'title': title,
+                        'context': context
+                    }
+                    
+        except Exception as e:
+            logger.error(f"❌ Error scraping RSI homepage: {e}")
+            
+        # Return fallback values on error
+        return {
+            'title': "Alpha 4.3: Dark Territory",
+            'context': "What Secrets Lie Beneath?"
+        }
+    
+    async def update_scbot_panel(self, title: str, context: str) -> bool:
+        """Update the SCBot panel with new information"""
+        try:
+            channel = self.get_channel(self.scbot_channel_id)
+            if not channel:
+                logger.error(f"❌ Could not find channel {self.scbot_channel_id}")
+                return False
+            
+            message = await channel.fetch_message(self.scbot_message_id)
+            if not message:
+                logger.error(f"❌ Could not find message {self.scbot_message_id}")
+                return False
+            
+            # Create updated embed
+            embed = discord.Embed(color=0xFFD700, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+            embed.add_field(
+                name="**ORG Requirements:**",
+                value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:spectrum:1406373266754375760> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                inline=False
+            )
+            
+            # Add current event information
+            embed.add_field(
+                name='🌌 **Current Star Citizen Event**',
+                value=f"🚀 **{title}**\n**{context}**\n[📺 Watch Trailer](https://www.youtube.com/watch?v=MCJlD2Meuek) • [📰 Comm-Link](https://robertsspaceindustries.com/en/comm-link/transmission/20709-Alpha-43-Dark-Territory)",
+                inline=False
+            )
+            
+            # Set images - keep large image constant as requested
+            embed.set_image(url=self.large_image_url)
+            embed.set_thumbnail(url="https://i.ibb.co/wF5tpCgv/0-CIGLOL-1.jpg")
+            
+            # Import the verification view to maintain buttons
+            try:
+                from bot import SCBotVerificationView
+                view = SCBotVerificationView()
+                await message.edit(embed=embed, view=view)
+            except ImportError:
+                # If import fails, just update without view
+                await message.edit(embed=embed)
+            
+            logger.info(f"✅ Updated SCBot panel: {title} | {context}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"❌ Error updating SCBot panel: {e}")
+            return False
+    
+    async def check_rsi_updates(self):
+        """Check for RSI homepage updates and update panel if needed"""
+        logger.info("🔄 Checking for RSI homepage updates...")
+        
+        # Scrape current RSI data
+        rsi_data = await self.scrape_rsi_homepage()
+        current_title = rsi_data['title']
+        current_context = rsi_data['context']
+        
+        # Check if anything changed
+        title_changed = current_title != self.last_rsi_title
+        context_changed = current_context != self.last_rsi_context
+        
+        if title_changed or context_changed:
+            logger.info(f"📝 RSI content changed:")
+            if title_changed:
+                logger.info(f"  Title: '{self.last_rsi_title}' → '{current_title}'")
+            if context_changed:
+                logger.info(f"  Context: '{self.last_rsi_context}' → '{current_context}'")
+            
+            # Update the panel
+            success = await self.update_scbot_panel(current_title, current_context)
+            if success:
+                self.last_rsi_title = current_title
+                self.last_rsi_context = current_context
+                logger.info("✅ SCBot panel updated successfully")
+            else:
+                logger.error("❌ Failed to update SCBot panel")
+        else:
+            logger.info("📊 No changes detected in RSI homepage")
+    
+    async def start_rsi_monitoring(self):
+        """Start RSI homepage monitoring loop"""
+        await self.wait_until_ready()
+        logger.info("🌌 Starting RSI homepage monitoring for SCBot panel...")
+        
+        # Initial check
+        await self.check_rsi_updates()
+        
+        # Monitor every 30 minutes
+        while not self.is_closed():
+            try:
+                await asyncio.sleep(1800)  # 30 minutes
+                await self.check_rsi_updates()
+            except Exception as e:
+                logger.error(f"❌ Error in RSI monitoring loop: {e}")
+                await asyncio.sleep(300)  # Wait 5 minutes on error
+
     async def close(self):
         """Cleanup when bot shuts down"""
+        if self.session and not self.session.closed:
+            await self.session.close()
+            
         if self.sc_monitor:
             self.sc_monitor.stop_monitoring()
             await self.sc_monitor.close_session()
