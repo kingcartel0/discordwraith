@@ -1280,7 +1280,7 @@ class SCBotConfirmView(EnhancedView):
                 color=0x2b2d31
             )
             embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
-            embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
+            embed.set_image(url="https://i.ibb.co/V0b15HK6/new.gif")
 
             # Add verification code field
             embed.add_field(
@@ -1381,7 +1381,7 @@ class SCBotVerifyView(EnhancedView):
                     color=0x2b2d31
                 )
                 profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
-                profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
+                profile_embed.set_image(url="https://i.ibb.co/V0b15HK6/new.gif")
 
                 # Add NEW verification code field
                 profile_embed.add_field(
@@ -1719,7 +1719,7 @@ class SCBotVerifyView(EnhancedView):
                 color=0x2b2d31
             )
             profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
-            profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
+            profile_embed.set_image(url="https://i.ibb.co/V0b15HK6/new.gif")
 
             # Add NEW verification code field
             profile_embed.add_field(
@@ -3341,7 +3341,7 @@ class SCBotVerifyView(discord.ui.View):
                     color=0x2b2d31
                 )
                 profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
-                profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
+                profile_embed.set_image(url="https://i.ibb.co/V0b15HK6/new.gif")
 
                 # Add NEW verification code field
                 profile_embed.add_field(
@@ -3381,7 +3381,7 @@ class SCBotVerifyView(discord.ui.View):
                 color=0x2b2d31
             )
             profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
-            profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
+            profile_embed.set_image(url="https://i.ibb.co/V0b15HK6/new.gif")
 
             # Add NEW verification code field
             profile_embed.add_field(
