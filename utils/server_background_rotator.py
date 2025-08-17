@@ -22,8 +22,7 @@ class ServerBackgroundRotator:
         self.bot = bot
         self.guild_config_db = guild_config_db
         self.database_url = os.environ.get('DATABASE_URL')
-        self.imgur_gallery_url = "https://imgur.com/a/YsL3Ukt"
-        self.imgur_client_id = os.environ.get('IMGUR_CLIENT_ID', '')
+        self.discord_channel_id = 1406504572964442235  # Channel with background images
         self.rotation_interval = 20 * 60  # 20 minutes in seconds
         self.target_guild_id = 872042429472178208
         self.lifecycle_channel_id = 1328948377810894858
@@ -61,7 +60,7 @@ class ServerBackgroundRotator:
                             VALUES (%s, %s)
                             ON CONFLICT (guild_id) DO UPDATE SET
                                 imgur_gallery_hash = EXCLUDED.imgur_gallery_hash
-                        ''', (self.target_guild_id, 'YsL3Ukt'))
+                        ''', (self.target_guild_id, str(self.discord_channel_id)))
 
                         conn.commit()
                         logger.info("✅ Server background rotation database initialized")
@@ -71,70 +70,62 @@ class ServerBackgroundRotator:
             logger.error(f"❌ Error initializing background rotation database: {e}")
             logger.info("🔄 Continuing without database - using fallback defaults")
 
-    async def fetch_imgur_gallery_images(self) -> List[Dict]:
-        """Use local crab raw background images"""
+    async def fetch_discord_channel_images(self) -> List[Dict]:
+        """Fetch all images from the Discord channel"""
         try:
-            # Local image file paths
-            local_images = [
-                {
-                    'local_path': 'attached_assets/0crabrawq_1754963425990.jpg',
-                    'title': 'Crab Raw Background 1',
-                    'description': 'First crab raw background image'
-                },
-                {
-                    'local_path': 'attached_assets/0crabrawq2_1754963425990.jpg',
-                    'title': 'Crab Raw Background 2',
-                    'description': 'Second crab raw background image'
-                },
-                {
-                    'local_path': 'attached_assets/0crabrawq3_1754963425990.jpg',
-                    'title': 'Crab Raw Background 3',
-                    'description': 'Third crab raw background image'
-                },
-                {
-                    'local_path': 'attached_assets/0crabrawq4_1754963425990.jpg',
-                    'title': 'Crab Raw Background 4',
-                    'description': 'Fourth crab raw background image'
-                },
-                {
-                    'local_path': 'attached_assets/0crabrawq5_1754963425990.jpg',
-                    'title': 'Crab Raw Background 5',
-                    'description': 'Fifth crab raw background image'
-                },
-                {
-                    'local_path': 'attached_assets/0crabrawq6_1754963425990.jpg',
-                    'title': 'Crab Raw Background 6',
-                    'description': 'Sixth crab raw background image'
-                },
-                {
-                    'local_path': 'attached_assets/0crabrawq7_1754963425990.jpg',
-                    'title': 'Crab Raw Background 7',
-                    'description': 'Seventh crab raw background image'
-                },
-                {
-                    'local_path': 'attached_assets/0crabrawq8_1754963425990.jpg',
-                    'title': 'Crab Raw Background 8',
-                    'description': 'Eighth crab raw background image'
-                },
-                {
-                    'local_path': 'attached_assets/0crabrawq9_1754963425990.jpg',
-                    'title': 'Crab Raw Background 9',
-                    'description': 'Ninth crab raw background image'
-                },
-                {
-                    'local_path': 'attached_assets/0crabrawq10_1754963425990.jpg',
-                    'title': 'Crab Raw Background 10',
-                    'description': 'Tenth crab raw background image'
-                }
-            ]
+            channel = self.bot.get_channel(self.discord_channel_id)
+            if not channel:
+                logger.error(f"❌ Channel {self.discord_channel_id} not found")
+                return []
 
-            logger.info(f"📸 Loaded {len(local_images)} local splash images")
-            return local_images
+            logger.info(f"📡 Fetching images from Discord channel: {channel.name}")
+            images = []
+            
+            # Fetch all messages with images from the channel
+            async for message in channel.history(limit=200):  # Reasonable limit
+                if message.attachments:
+                    for attachment in message.attachments:
+                        # Check if attachment is an image
+                        if any(attachment.filename.lower().endswith(ext) for ext in ['.png', '.jpg', '.jpeg', '.gif', '.webp']):
+                            images.append({
+                                'url': attachment.url,
+                                'filename': attachment.filename,
+                                'title': f"Background Image {len(images) + 1}",
+                                'description': f"Discord image: {attachment.filename}",
+                                'message_id': message.id,
+                                'size': attachment.size
+                            })
+
+            logger.info(f"📸 Found {len(images)} images in Discord channel")
+            return images
 
         except Exception as e:
-            logger.error(f"❌ Error loading local images: {e}")
+            logger.error(f"❌ Error fetching Discord channel images: {e}")
+            return []
 
-        return []
+    async def fetch_imgur_gallery_images(self) -> List[Dict]:
+        """Fetch images for rotation - now using Discord channel"""
+        return await self.fetch_discord_channel_images()
+
+    async def download_image_from_url(self, url: str) -> Optional[bytes]:
+        """Download image from Discord URL"""
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url) as response:
+                    if response.status == 200:
+                        content = await response.read()
+                        # Discord has a 10MB limit for background images
+                        if len(content) > 10 * 1024 * 1024:
+                            logger.warning(f"⚠️ Image too large: {len(content)} bytes")
+                            return None
+                        logger.info(f"✅ Downloaded image: {len(content)} bytes")
+                        return content
+                    else:
+                        logger.error(f"❌ Failed to download image: HTTP {response.status}")
+                        return None
+        except Exception as e:
+            logger.error(f"❌ Error downloading image from URL: {e}")
+            return None
 
     async def download_image(self, image_path: str) -> Optional[bytes]:
         """Load image content from local file"""
@@ -318,10 +309,18 @@ class ServerBackgroundRotator:
             logger.info(f"🔄 Rotating background: {old_image} → {next_image['title']}")
 
             # Load and set new background
-            image_data = await self.download_image(next_image['local_path'])
-            if not image_data:
-                logger.error(f"❌ Failed to load image: {next_image['local_path']}")
-                return
+            if 'url' in next_image:
+                # Download from Discord URL
+                image_data = await self.download_image_from_url(next_image['url'])
+                if not image_data:
+                    logger.error(f"❌ Failed to download image: {next_image['url']}")
+                    return
+            else:
+                # Fallback to local file (backwards compatibility)
+                image_data = await self.download_image(next_image.get('local_path', ''))
+                if not image_data:
+                    logger.error(f"❌ Failed to load image: {next_image.get('local_path', 'unknown')}")
+                    return
 
             # Update server background
             success = await self.update_server_background(image_data, next_image['title'])
