@@ -51,13 +51,13 @@ class GiveawayView(ui.View):
             # Create multiple embeds for each giveaway category
             embeds = []
 
-            # Calculate current totals with taxes included (Nebraska tax rate):
-            # BF6: 2x $75.49 = $150.98 (includes NE tax)
-            # Crew: 1x $139.29 = $139.29 (includes NE tax) 
-            # Nitro: 9x $10.79 = $97.11 (includes NE tax)
-            # Nameplates: 3x $5.39 avg = $16.17 (includes NE tax)
-            # Bleed Bot: 1x $33.49 = $33.49 (includes NE tax)
-            total_value = 150.98 + 139.29 + 97.11 + 16.17 + 33.49  # $437.04
+            # Calculate current totals with taxes included:
+            # BF6: 2x $75.24 = $150.48 (includes tax)
+            # Crew: 1x $128.99 = $128.99 (includes tax) 
+            # Nitro: 9x $10.74 = $96.66 (includes tax)
+            # Nameplates: 3x $5.37 avg = $16.11 (includes tax)
+            # Bleed Bot: 1x $33.33 = $33.33 (includes tax)
+            total_value = 150.48 + 128.99 + 96.66 + 16.11 + 33.33  # $425.57
             
             # Overview embed
             overview_embed = discord.Embed(
@@ -67,7 +67,7 @@ class GiveawayView(ui.View):
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $290.27 (inc. NE tax)\n• Discord Nitro: 9 subscriptions worth $97.11 (inc. NE tax)\n• Discord Nameplates: 3 exclusive items worth $16.17 (inc. NE tax)\n• Bot Subscriptions: 1 lifetime subscription worth $33.49 (inc. NE tax)",
+                value="• Gaming: 3 games worth $279.47 (inc. tax)\n• Discord Nitro: 9 subscriptions worth $96.66 (inc. tax)\n• Discord Nameplates: 3 exclusive items worth $16.11 (inc. tax)\n• Bot Subscriptions: 1 lifetime subscription worth $33.33 (inc. tax)",
                 inline=False
             )
             overview_embed.add_field(
@@ -84,7 +84,7 @@ class GiveawayView(ui.View):
             # Battlefield 6 embed
             bf6_embed = discord.Embed(
                 title="🎮 Battlefield 6 - Standard Edition (Preorder)",
-                description="**2x copies given away**\nPlatform: Steam\nBase Value: $69.99 each + NE tax ($75.49)\nTotal Value: $150.98",
+                description="**2x copies given away**\nPlatform: Steam\nBase Value: $69.99 each + tax ($75.24)\nTotal Value: $150.48",
                 color=0xff6600
             )
 
@@ -101,7 +101,7 @@ class GiveawayView(ui.View):
             )
             bf6_embed.add_field(
                 name="💰 Tax Information",
-                value="• Base Price: $69.99\n• Nebraska Sales Tax (7.857%): $5.50\n• Final Price: $75.49 each",
+                value="• Base Price: $69.99\n• Sales Tax (7.5%): $5.25\n• Final Price: $75.24 each",
                 inline=False
             )
             bf6_embed.add_field(
