@@ -48,18 +48,12 @@ class VerificationImageGenerator:
             
             background = Image.open(self.background_path).convert("RGBA")
             
-            # Calculate the position and size for the profile picture
-            # The transparent square appears to be roughly in the center
-            bg_width, bg_height = background.size
-            
-            # Estimate the transparent square dimensions (adjust based on your image)
-            square_width = int(bg_width * 0.3)  # Approximately 30% of background width
-            square_height = int(bg_height * 0.5)  # Approximately 50% of background height
-            
-            # Position the profile picture in the center of the transparent square
-            # The transparent square appears to be roughly centered horizontally and vertically
-            square_x = int((bg_width - square_width) / 2)
-            square_y = int((bg_height - square_height) / 2) - int(bg_height * 0.05)  # Slightly higher
+            # Use exact dimensions and offset specified by user
+            # width: 302, height: 304, offset x: 863, offset y: 460
+            square_width = 302
+            square_height = 304
+            square_x = 863
+            square_y = 460
             
             # Resize and crop the profile picture to fit the square
             profile_resized = self._prepare_profile_image(profile_image, square_width, square_height)

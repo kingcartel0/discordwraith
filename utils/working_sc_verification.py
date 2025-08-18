@@ -1437,7 +1437,7 @@ class SCVerificationModal(discord.ui.Modal):
             )
 
             embed.set_footer(text="CARTEL • Star Citizen Verification")
-            embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+            embed.set_thumbnail(url="https://33e3e064-4992-4213-98a8-d6aebd96e858-00-jiddl6zxwpea.worf.replit.dev/images/verification_complete.png")
 
             view = SCVerificationCompleteView(handle, verification_code, profile_data) # Pass profile_data to the view
             await interaction.followup.send(embed=embed, view=view, ephemeral=True)
@@ -1628,8 +1628,8 @@ class SCVerificationCompleteView(discord.ui.View):
                         embed.set_image(url=f"attachment://verification_{interaction.user.id}.png")
                         await interaction.followup.send(embed=embed, file=file, ephemeral=True)
                     else:
-                        # Fallback to default thumbnail
-                        embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+                        # Fallback to new verification complete image
+                        embed.set_image(url="https://33e3e064-4992-4213-98a8-d6aebd96e858-00-jiddl6zxwpea.worf.replit.dev/images/verification_complete.png")
                         await interaction.followup.send(embed=embed, ephemeral=True)
                 else:
                     await interaction.followup.send("❌ Database error during verification.", ephemeral=True)
@@ -1663,7 +1663,7 @@ def setup_sc_verification_commands(bot):
             value="1. Click 'Start Verification'\n2. Enter your RSI handle\n3. Add verification code to your RSI profile\n4. Complete verification",
             inline=False
         )
-        embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+        embed.set_thumbnail(url="https://33e3e064-4992-4213-98a8-d6aebd96e858-00-jiddl6zxwpea.worf.replit.dev/images/verification_complete.png")
 
         view = SCVerificationView()
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
