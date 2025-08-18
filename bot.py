@@ -5637,6 +5637,80 @@ async def wow_find_channel(interaction: discord.Interaction):
     except Exception as e:
         await interaction.followup.send(f"❌ Error finding channels: {str(e)}")
 
+# Admin command to sync slash commands
+@bot.tree.command(name="sync_commands", description="Sync slash commands (Admin only)")
+async def sync_commands(interaction: discord.Interaction):
+    """Manually sync slash commands"""
+    # Check permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        # Sync commands to current guild
+        synced = await bot.tree.sync(guild=interaction.guild)
+        await interaction.followup.send(f"✅ Synced {len(synced)} commands to this server.")
+        
+        # Also sync globally
+        synced_global = await bot.tree.sync()
+        await interaction.followup.send(f"✅ Synced {len(synced_global)} commands globally.")
+        
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error syncing commands: {str(e)}")
+
+@bot.event
+async def on_ready():
+    """Called when the bot is ready"""
+    print(f'✅ {bot.user} has connected to Discord!')
+    print(f'📊 Connected to {len(bot.guilds)} guilds')
+    
+    # Set bot status
+    activity = discord.Activity(type=discord.ActivityType.watching, name="Star Citizen Universe")
+    await bot.change_presence(status=discord.Status.online, activity=activity)
+    
+    # Auto-sync commands on startup (only for main guild to avoid rate limits)
+    try:
+        main_guild_id = 872042429472178208  # CARTEL guild
+        main_guild = bot.get_guild(main_guild_id)
+        if main_guild:
+            synced = await bot.tree.sync(guild=main_guild)
+            print(f'✅ Synced {len(synced)} commands to {main_guild.name}')
+        
+        # Also sync globally but less frequently
+        synced_global = await bot.tree.sync()
+        print(f'✅ Synced {len(synced_global)} commands globally')
+        
+    except Exception as e:
+        print(f'❌ Failed to sync commands: {e}')
+    
+    # Initialize error logger
+    setup_error_logger(bot)
+    
+    # Log workflow start
+    await log_workflow_start("Main Discord Bot", "Main Discord Bot connected successfully")
+    
+    # Start SC events monitoring
+    try:
+        global enhanced_sc_updates, wow_updates_tracker, channel_reposter
+        
+        # Initialize Enhanced SC Updates
+        enhanced_sc_updates = EnhancedSCUpdates(bot)
+        await enhanced_sc_updates.start_monitoring()
+        
+        # Initialize WoW Updates Tracker
+        wow_updates_tracker = WoWUpdatesTracker(bot)
+        
+        # Initialize Channel Follower Reposter
+        channel_reposter = ChannelFollowerReposter(bot)
+        
+        print("✅ All trackers initialized successfully")
+        
+    except Exception as e:
+        print(f"❌ Error initializing trackers: {e}")
+        await log_error("tracker_init_error", e, {"component": "tracker_initialization"})
+
 # Run the bot
 if __name__ == "__main__":
     token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN') or os.getenv('MAIN_BOT_TOKEN')
