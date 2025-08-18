@@ -5143,7 +5143,7 @@ async def ship_command(interaction: discord.Interaction):
         )
         embed.add_field(
             name="Alternative",
-            value="You can still search for specific ships using `/ship-search ship_name:YourShip`",
+            value="You can still search for specific ships using `/ship-search search_name:YourShip`",
             inline=False
         )
         embed.set_footer(text="Star Citizen Ship Database")
@@ -5155,6 +5155,85 @@ async def ship_command(interaction: discord.Interaction):
                 await interaction.followup.send(embed=embed, ephemeral=True)
         except:
             pass  # If we can't respond, just log the error
+
+@bot.tree.command(name="vehicle", description="Browse Star Citizen ground vehicles with interactive selection")
+async def vehicle_command(interaction: discord.Interaction):
+    """Browse ground vehicles by manufacturer selection"""
+    try:
+        await interaction.response.defer()
+        
+        # Get all vehicles from database
+        vehicles = await get_all_vehicles()
+        
+        if not vehicles:
+            embed = discord.Embed(
+                title="❌ No Vehicles Found",
+                description="No ground vehicles found in the database. The database may need to be populated.",
+                color=0xFF6B6B
+            )
+            embed.add_field(
+                name="Available Commands",
+                value="Try using `/ship-search search_name:vehicle search_type:Vehicles Only` to search for vehicles",
+                inline=False
+            )
+            embed.set_footer(text="Star Citizen Vehicle Database")
+            await interaction.followup.send(embed=embed)
+            return
+        
+        # Group vehicles by manufacturer
+        vehicle_manufacturers = {}
+        for vehicle in vehicles:
+            manufacturer_code = vehicle.get('manufacturer_code', 'UNKN')
+            manufacturer_names = {
+                'GRIN': 'Greycat Industrial',
+                'TMBL': 'Tumbril Land Systems', 
+                'RSI': 'Roberts Space Industries',
+                'ORIG': 'Origin Jumpworks'
+            }
+            manufacturer_name = manufacturer_names.get(manufacturer_code, 'Unknown')
+            
+            if manufacturer_name not in vehicle_manufacturers:
+                vehicle_manufacturers[manufacturer_name] = []
+            vehicle_manufacturers[manufacturer_name].append(vehicle)
+        
+        # Create manufacturer selection embed
+        embed = discord.Embed(
+            title="🚗 Star Citizen Ground Vehicles",
+            description="Select a manufacturer to browse their ground vehicle lineup.",
+            color=0x00B4D8,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        manufacturer_info = ""
+        total_vehicles = 0
+        for manufacturer, manufacturer_vehicles in vehicle_manufacturers.items():
+            vehicle_count = len(manufacturer_vehicles)
+            total_vehicles += vehicle_count
+            manufacturer_info += f"🏭 **{manufacturer}**: {vehicle_count} vehicles\n"
+        
+        embed.add_field(name="🌟 Available Manufacturers", value=manufacturer_info, inline=False)
+        embed.add_field(name="📊 Database Stats", value=f"**Total Vehicles**: {total_vehicles}", inline=True)
+        embed.set_footer(text="Star Citizen Vehicle Database • CARTEL", icon_url="https://robertsspaceindustries.com/favicon.ico")
+        
+        # Create view with manufacturer selection
+        view = VehicleManufacturerSelectionView(vehicle_manufacturers)
+        await interaction.followup.send(embed=embed, view=view)
+        
+    except Exception as e:
+        logger.error(f"❌ Error in vehicle command: {e}")
+        
+        embed = discord.Embed(
+            title="❌ Vehicle Browser Error",
+            description="An error occurred while loading the vehicle browser. Please try again later.",
+            color=0xFF6B6B
+        )
+        embed.add_field(
+            name="Alternative",
+            value="Try using `/ship-search search_name:vehicle search_type:Vehicles Only`",
+            inline=False
+        )
+        embed.set_footer(text="Star Citizen Vehicle Database")
+        await interaction.followup.send(embed=embed)
 
 async def get_starcitizen_api_data(endpoint: str) -> Optional[Dict]:
     """Get data from starcitizen-api.com using credentials"""
@@ -5523,6 +5602,132 @@ async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
     # If database fails, return empty list - scraper will populate it
     logger.warning(f"⚠️ No ships found for {manufacturer_code} - run RSI scraper to populate data")
     return []
+
+async def search_vehicles(vehicle_name: str) -> List[Dict]:
+    """Search vehicles in the database"""
+    try:
+        from utils.database_connection import get_db_connection
+        
+        async with get_db_connection() as conn:
+            rows = await conn.fetch("""
+                SELECT v.*, 
+                       ARRAY_AGG(vi.image_url ORDER BY vi.order_index) as images
+                FROM vehicles v 
+                LEFT JOIN vehicle_images vi ON v.id = vi.vehicle_id
+                WHERE LOWER(v.name) LIKE LOWER($1) 
+                   OR LOWER(v.vehicle_type) LIKE LOWER($1)
+                   OR LOWER(v.manufacturer_code) IN (
+                       SELECT LOWER(code) FROM (VALUES 
+                           ('GRIN'), ('TMBL'), ('RSI'), ('ORIG')
+                       ) AS m(code) WHERE LOWER(code) LIKE LOWER($1)
+                   )
+                GROUP BY v.id
+                ORDER BY v.name
+                LIMIT 10
+            """, f"%{vehicle_name}%")
+            
+            return [dict(row) for row in rows] if rows else []
+            
+    except Exception as e:
+        logger.error(f"❌ Error searching vehicles: {e}")
+        return []
+
+async def get_all_vehicles() -> List[Dict]:
+    """Get all vehicles from the database"""
+    try:
+        from utils.database_connection import get_db_connection
+        
+        async with get_db_connection() as conn:
+            rows = await conn.fetch("""
+                SELECT v.*, 
+                       ARRAY_AGG(vi.image_url ORDER BY vi.order_index) as images
+                FROM vehicles v 
+                LEFT JOIN vehicle_images vi ON v.id = vi.vehicle_id
+                GROUP BY v.id
+                ORDER BY v.manufacturer_code, v.name
+            """)
+            
+            return [dict(row) for row in rows] if rows else []
+            
+    except Exception as e:
+        logger.error(f"❌ Error getting all vehicles: {e}")
+        return []
+
+class VehicleManufacturerSelectionView(discord.ui.View):
+    """View for selecting vehicle manufacturer"""
+    
+    def __init__(self, vehicle_manufacturers: Dict[str, List[Dict]]):
+        super().__init__(timeout=300)
+        self.vehicle_manufacturers = vehicle_manufacturers
+        
+        # Create manufacturer dropdown
+        self.manufacturer_select = VehicleManufacturerSelect(vehicle_manufacturers)
+        self.add_item(self.manufacturer_select)
+
+class VehicleManufacturerSelect(discord.ui.Select):
+    """Dropdown for selecting vehicle manufacturer"""
+    
+    def __init__(self, vehicle_manufacturers: Dict[str, List[Dict]]):
+        self.vehicle_manufacturers = vehicle_manufacturers
+        
+        # Create manufacturer options
+        options = []
+        manufacturer_logos = {
+            'Greycat Industrial': '🏭',
+            'Tumbril Land Systems': '🚛',
+            'Roberts Space Industries': '🚀',
+            'Origin Jumpworks': '✨'
+        }
+        
+        for manufacturer, vehicles in vehicle_manufacturers.items():
+            emoji = manufacturer_logos.get(manufacturer, '🏢')
+            vehicle_count = len(vehicles)
+            options.append(discord.SelectOption(
+                label=manufacturer,
+                value=manufacturer,
+                description=f"{vehicle_count} ground vehicles available",
+                emoji=emoji
+            ))
+        
+        super().__init__(
+            placeholder="Choose a manufacturer to browse vehicles...",
+            options=options,
+            min_values=1,
+            max_values=1
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        await interaction.response.defer()
+        
+        selected_manufacturer = self.values[0]
+        vehicles = self.vehicle_manufacturers.get(selected_manufacturer, [])
+        
+        if not vehicles:
+            await interaction.followup.send("❌ No vehicles found for this manufacturer.", ephemeral=True)
+            return
+        
+        # Create vehicles list embed
+        embed = discord.Embed(
+            title=f"🚗 {selected_manufacturer} Vehicles",
+            description=f"Available ground vehicles from {selected_manufacturer}",
+            color=0x00B4D8,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        # Add vehicle summary
+        vehicle_list = ""
+        for vehicle in vehicles:
+            name = vehicle.get('name', 'Unknown')
+            price = f"${vehicle.get('price')}" if vehicle.get('price') else "TBD"
+            status = "🎨" if vehicle.get('concept', False) else "✅"
+            vehicle_list += f"{status} **{name}** - {price}\n"
+        
+        embed.add_field(name="Available Vehicles", value=vehicle_list, inline=False)
+        embed.set_footer(text=f"{selected_manufacturer} • CARTEL Vehicle Database", icon_url="https://robertsspaceindustries.com/favicon.ico")
+        
+        # Create view for vehicle selection
+        view = VehicleSelectionView(vehicles, selected_manufacturer)
+        await interaction.followup.send(embed=embed, view=view)
 
 async def get_ship_details(ship_name: str) -> Optional[Dict]:
     """Get detailed information for a specific ship from database"""
@@ -5896,7 +6101,7 @@ class ShipSelect(discord.ui.Select):
         
         embed = discord.Embed(
             title=f"🚀 {ship_name}",
-            description=ship_data.get('description', 'A magnificent vessel from the stars.'),
+            description=ship_data.get('description', ship_data.get('technical_overview', ship_data.get('short_description', 'A magnificent vessel from the stars.'))),
             color=0x00B4D8,
             timestamp=datetime.now(timezone.utc)
         )
@@ -5944,8 +6149,22 @@ class ShipSelect(discord.ui.Select):
             embed.add_field(name="⚡ Performance", value=performance_text, inline=True)
         
         # Set manufacturer logo as thumbnail
-        if self.manufacturer.get('logo'):
-            embed.set_thumbnail(url=self.manufacturer['logo'])
+        manufacturer_logos = {
+            'Aegis Dynamics': 'https://starcitizen.tools/images/thumb/e/ee/Aegis_Dynamics_logo.svg/150px-Aegis_Dynamics_logo.svg.png',
+            'Anvil Aerospace': 'https://starcitizen.tools/images/thumb/8/8a/Anvil_Aerospace_logo.svg/150px-Anvil_Aerospace_logo.svg.png',
+            'Drake Interplanetary': 'https://starcitizen.tools/images/thumb/4/4c/Drake_Interplanetary_logo.svg/150px-Drake_Interplanetary_logo.svg.png',
+            'MISC': 'https://starcitizen.tools/images/thumb/4/48/MISC_logo.svg/150px-MISC_logo.svg.png',
+            'Origin Jumpworks': 'https://starcitizen.tools/images/thumb/f/f0/Origin_Jumpworks_logo.svg/150px-Origin_Jumpworks_logo.svg.png',
+            'Roberts Space Industries': 'https://starcitizen.tools/images/thumb/8/88/Roberts_Space_Industries_logo.svg/150px-Roberts_Space_Industries_logo.svg.png',
+            'Crusader Industries': 'https://starcitizen.tools/images/thumb/d/d7/Crusader_Industries_logo.svg/150px-Crusader_Industries_logo.svg.png',
+            'Consolidated Outland': 'https://starcitizen.tools/images/thumb/8/80/Consolidated_Outland_logo.svg/150px-Consolidated_Outland_logo.svg.png',
+            'Greycat Industrial': 'https://starcitizen.tools/images/thumb/f/f4/Greycat_Industrial_logo.svg/150px-Greycat_Industrial_logo.svg.png',
+            'Tumbril Land Systems': 'https://starcitizen.tools/images/thumb/3/30/Tumbril_logo.svg/150px-Tumbril_logo.svg.png',
+            'Kruger Intergalactic': 'https://starcitizen.tools/images/thumb/b/b4/Kruger_Intergalactic_logo.svg/150px-Kruger_Intergalactic_logo.svg.png'
+        }
+        logo_url = manufacturer_logos.get(manufacturer, self.manufacturer.get('logo'))
+        if logo_url:
+            embed.set_thumbnail(url=logo_url)
         
         # Set main ship image
         ship_images = ship_data.get('images', [])
@@ -5954,25 +6173,99 @@ class ShipSelect(discord.ui.Select):
         
         embed.set_footer(text=f"Manufactured by {manufacturer} • CARTEL Ship Database", icon_url="https://robertsspaceindustries.com/favicon.ico")
         
-        # Create gallery view if multiple images
-        if len(ship_images) > 1:
-            view = ShipGalleryView(ship_data, ship_images)
-            await interaction.followup.send(embed=embed, view=view)
-        else:
-            await interaction.followup.send(embed=embed)
+        # Create enhanced view with gallery and pledge store
+        view = ShipDetailView(ship_data, ship_images, self.manufacturer)
+        await interaction.followup.send(embed=embed, view=view)
 
 
-class ShipGalleryView(discord.ui.View):
-    """View for browsing ship image gallery"""
+
+
+class PreviousImageButton(discord.ui.Button):
+    def __init__(self):
+        super().__init__(style=discord.ButtonStyle.secondary, emoji="⬅️", label="Previous")
     
-    def __init__(self, ship_data: Dict, images: List[str]):
+    async def callback(self, interaction: discord.Interaction):
+        view = self.view
+        if view.current_index > 0:
+            view.current_index -= 1
+            await view.update_image(interaction)
+
+class NextImageButton(discord.ui.Button):
+    def __init__(self):
+        super().__init__(style=discord.ButtonStyle.secondary, emoji="➡️", label="Next")
+    
+    async def callback(self, interaction: discord.Interaction):
+        view = self.view
+        if view.current_index < len(view.images) - 1:
+            view.current_index += 1
+            await view.update_image(interaction)
+
+class ImageCounterButton(discord.ui.Button):
+    def __init__(self, current: int, total: int):
+        super().__init__(style=discord.ButtonStyle.primary, label=f"{current + 1}/{total}", disabled=True)
+    
+    def update_label(self, current: int, total: int):
+        self.label = f"{current + 1}/{total}"
+
+class ShipDetailView(discord.ui.View):
+    """Enhanced view for ship details with gallery and pledge store"""
+    
+    def __init__(self, ship_data: Dict, images: List[str], manufacturer: Dict):
         super().__init__(timeout=300)
         self.ship_data = ship_data
         self.images = images
+        self.manufacturer = manufacturer
         self.current_index = 0
         
-        # Update button states
-        self.update_buttons()
+        # Add pledge store button if URL available
+        if ship_data.get('pledge_url'):
+            pledge_button = discord.ui.Button(
+                label="View on Pledge Store",
+                style=discord.ButtonStyle.link,
+                url=ship_data['pledge_url'],
+                emoji="🛒"
+            )
+            self.add_item(pledge_button)
+        
+        # Add manufacturer website button
+        manufacturer_urls = {
+            'Aegis Dynamics': 'https://robertsspaceindustries.com/pledge/ships/aegis-dynamics',
+            'Anvil Aerospace': 'https://robertsspaceindustries.com/pledge/ships/anvil-aerospace', 
+            'Drake Interplanetary': 'https://robertsspaceindustries.com/pledge/ships/drake-interplanetary',
+            'MISC': 'https://robertsspaceindustries.com/pledge/ships/misc',
+            'Origin Jumpworks': 'https://robertsspaceindustries.com/pledge/ships/origin-jumpworks',
+            'Roberts Space Industries': 'https://robertsspaceindustries.com/pledge/ships/roberts-space-industries',
+            'Crusader Industries': 'https://robertsspaceindustries.com/pledge/ships/crusader-industries'
+        }
+        
+        manufacturer_name = manufacturer.get('name', '')
+        if manufacturer_name in manufacturer_urls:
+            manufacturer_button = discord.ui.Button(
+                label=f"More {manufacturer_name}",
+                style=discord.ButtonStyle.link,
+                url=manufacturer_urls[manufacturer_name],
+                emoji="🏭"
+            )
+            self.add_item(manufacturer_button)
+        
+        # Add image navigation if multiple images
+        if len(images) > 1:
+            self.add_item(PreviousImageButton())
+            self.add_item(NextImageButton())
+            self.counter_button = ImageCounterButton(0, len(images))
+            self.add_item(self.counter_button)
+    
+    async def update_image(self, interaction: discord.Interaction):
+        """Update the displayed image"""
+        embed = interaction.message.embeds[0]
+        if self.images and self.current_index < len(self.images):
+            embed.set_image(url=self.images[self.current_index])
+            
+            # Update counter button
+            if hasattr(self, 'counter_button'):
+                self.counter_button.update_label(self.current_index, len(self.images))
+        
+        await interaction.response.edit_message(embed=embed, view=self)
     
     def update_buttons(self):
         """Update button states based on current position"""
