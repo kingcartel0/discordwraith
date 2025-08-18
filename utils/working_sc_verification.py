@@ -1555,8 +1555,9 @@ class SCVerificationCompleteView(discord.ui.View):
                     rsi_avatar_url = self.profile_data.get('avatar_url')
                     if rsi_avatar_url:
                         try:
-                            from utils.verification_image_generator import verification_image_generator
-                            custom_image_path = await verification_image_generator.create_verification_image(
+                            from utils.verification_image_generator import VerificationImageGenerator
+                            generator = VerificationImageGenerator()
+                            custom_image_path = await generator.create_verification_image(
                                 rsi_avatar_url, interaction.user.id
                             )
                         except Exception as img_error:
