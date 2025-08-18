@@ -42,14 +42,6 @@ args = "Price Refresh Workflow"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "12 Hour Verification Announcements"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "City Monitor System"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Star Citizen Update Tracker"
 
 [[workflows.workflow]]
@@ -326,28 +318,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 price_refresh_workflow.py"
-
-[workflows.workflow.metadata]
-outputType = "console"
-
-[[workflows.workflow]]
-name = "12 Hour Verification Announcements"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 city_announcement_system.py"
-
-[workflows.workflow.metadata]
-outputType = "console"
-
-[[workflows.workflow]]
-name = "City Monitor System"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 city_monitor_main_only.py"
 
 [workflows.workflow.metadata]
 outputType = "console"

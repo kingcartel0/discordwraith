@@ -5580,23 +5580,28 @@ async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
     try:
         from utils.database_connection import get_db_connection
         
-        # Create reverse mapping from manufacturer short names to ship codes
-        manufacturer_reverse_mapping = {
-            'aegis': 'AEGS',
-            'anvil': 'ANVL', 
-            'consolidated-outland': 'CNOU',
-            'crusader': 'CRUS',
-            'drake': 'DRAK',
-            'greycat': 'GRIN',
-            'kruger': 'KRIG',
+        # Map manufacturer codes to full names used in database
+        manufacturer_name_mapping = {
+            'aegis': 'Aegis Dynamics',
+            'anvil': 'Anvil Aerospace', 
+            'consolidated-outland': 'Consolidated Outland',
+            'crusader': 'Crusader Industries',
+            'drake': 'Drake Interplanetary',
+            'greycat': 'Greycat Industrial',
+            'kruger': 'Kruger Intergalactic',
             'misc': 'MISC',
-            'origin': 'ORIG',
-            'rsi': 'RSI',
-            'tumbril': 'TMBL'
+            'origin': 'Origin Jumpworks',
+            'rsi': 'Roberts Space Industries',
+            'tumbril': 'Tumbril Land Systems',
+            'banu': 'Banu',
+            'esperia': 'Esperia',
+            'aopoa': 'Aopoa',
+            'argo': 'Argo Astronautics',
+            'vanduul': 'Vanduul'
         }
         
-        # Get the ship table manufacturer code from the manufacturer short name
-        ship_manufacturer_code = manufacturer_reverse_mapping.get(manufacturer_code, manufacturer_code)
+        # Get the full manufacturer name for database lookup
+        manufacturer_name = manufacturer_name_mapping.get(manufacturer_code, manufacturer_code)
         
         async with get_db_connection() as conn:
             rows = await conn.fetch("""
@@ -5609,7 +5614,7 @@ async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
                          s.length, s.beam, s.height, s.crew_min, s.crew_max, s.cargo_capacity, 
                          s.description, s.store_url, s.flight_ready
                 ORDER BY s.concept ASC, s.price_usd ASC
-            """, f"%{manufacturer_code}%")
+            """, manufacturer_name)
             
             ships = []
             for row in rows:
@@ -5635,7 +5640,7 @@ async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
                 ships.append(ship_data)
             
             if ships:
-                logger.info(f"✅ Loaded {len(ships)} ships for {manufacturer_code} ({ship_manufacturer_code}) from database")
+                logger.info(f"✅ Loaded {len(ships)} ships for {manufacturer_code} ({manufacturer_name}) from database")
                 return ships
                 
     except Exception as e:

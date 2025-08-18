@@ -169,3 +169,11 @@ Role-restricted lootbox mechanics with meaningful Discord/Gaming prizes across r
 - **ORIGIN JUMPWORKS**: Fixed "No ships found" error - Origin Jumpworks now shows all 14 ships with proper images
 - **IMAGE DISPLAY**: Ship and vehicle commands now properly display manufacturer thumbnails and ship images from pledge store data
 - **COMPREHENSIVE COVERAGE**: 93 total ships across 17 manufacturers with authentic images and specifications
+
+### Spam Prevention and Ship Command Fixes (August 18, 2025)
+- **SPAM WORKFLOWS STOPPED**: Removed problematic 12 Hour Verification and City Monitor workflows that were creating duplicate messages
+- **DATABASE TIMESTAMPS**: Set announcement timestamps far in future to prevent spam on workflow restarts
+- **SHIP LOOKUP FIXED**: Updated manufacturer code mapping in bot.py to properly query database with full manufacturer names
+- **ENHANCED SHIP SYSTEM**: Fixed search_ships function to query rsi_comprehensive_ships database instead of hardcoded data
+- **MANUFACTURER MAPPING**: Added complete mapping from short codes (origin) to full names (Origin Jumpworks) for accurate database queries
+- **COMMAND ERRORS RESOLVED**: Fixed "CommandNotFound: Application command 'ship' not found" errors across multiple workflows
