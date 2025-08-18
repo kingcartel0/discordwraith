@@ -1,0 +1,57 @@
+{
+  "ship_urls": [],
+  "vehicle_urls": [],
+  "paint_urls": [],
+  "detailed_analysis": {
+    "https://robertsspaceindustries.com/en/pledge/ships": {
+      "ship_urls": [],
+      "vehicle_urls": [],
+      "paint_urls": [],
+      "category_urls": [],
+      "script_urls": [
+        "/pledge"
+      ],
+      "total_links": 1
+    },
+    "https://robertsspaceindustries.com/en/store/pledge/browse/extras/standalone-ships": {
+      "ship_urls": [],
+      "vehicle_urls": [],
+      "paint_urls": [],
+      "category_urls": [],
+      "script_urls": [
+        "/pledge"
+      ],
+      "total_links": 0
+    },
+    "https://robertsspaceindustries.com/en/pledge": {
+      "ship_urls": [],
+      "vehicle_urls": [],
+      "paint_urls": [],
+      "category_urls": [],
+      "script_urls": [
+        "/pledge"
+      ],
+      "total_links": 1
+    },
+    "https://robertsspaceindustries.com/en/store/pledge/browse": {
+      "ship_urls": [],
+      "vehicle_urls": [],
+      "paint_urls": [],
+      "category_urls": [],
+      "script_urls": [
+        "/pledge"
+      ],
+      "total_links": 0
+    },
+    "https://robertsspaceindustries.com/en/store/pledge/browse/merchandise": {
+      "ship_urls": [],
+      "vehicle_urls": [],
+      "paint_urls": [],
+      "category_urls": [],
+      "script_urls": [
+        "/pledge"
+      ],
+      "total_links": 0
+    }
+  }
+}
