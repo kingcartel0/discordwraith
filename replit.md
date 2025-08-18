@@ -161,3 +161,11 @@ Role-restricted lootbox mechanics with meaningful Discord/Gaming prizes across r
 - **ENHANCED SEARCH**: Updated `/ship-search` command with filtering options to search ships only, vehicles only, or both with type selection
 - **INTERACTIVE SELECTION**: Both `/ship` and `/vehicle` commands now feature manufacturer dropdown selection for organized browsing
 - **COMPREHENSIVE UI**: Added dedicated view classes for ship galleries, vehicle details, and manufacturer selection with proper navigation
+
+### Database and Image System Fixes (August 18, 2025)
+- **MANUFACTURER DATABASE**: Fixed manufacturer-ship mapping with proper short names and full names in manufacturers table
+- **LOGO INTEGRATION**: Added official manufacturer logos from Star Citizen Tools for all 17 manufacturers (Aegis, Origin, etc.)
+- **SHIP IMAGES RESTORED**: Linked missing ship images from rsi_ship_images table, increasing coverage from 50 to 84 ships (90% coverage)
+- **ORIGIN JUMPWORKS**: Fixed "No ships found" error - Origin Jumpworks now shows all 14 ships with proper images
+- **IMAGE DISPLAY**: Ship and vehicle commands now properly display manufacturer thumbnails and ship images from pledge store data
+- **COMPREHENSIVE COVERAGE**: 93 total ships across 17 manufacturers with authentic images and specifications
