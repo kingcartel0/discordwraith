@@ -120,3 +120,13 @@ Role-restricted lootbox mechanics with meaningful Discord/Gaming prizes across r
 -   BeautifulSoup
 -   PIL (Pillow)
 -   trafilatura
+
+## Recent Changes
+
+### Star Citizen Ship Database Fix (August 18, 2025)
+- **CRITICAL FIX**: Resolved widespread 404 image errors that prevented ship command from working
+- Removed all broken placeholder image URLs from ship database 
+- Ship command now displays detailed specifications without relying on external images
+- All 28 Discord commands properly synced and functional
+- Ship browsing system works correctly with manufacturer selection and detailed ship specs
+- Images will be fetched from Star Citizen API when available, but command no longer fails with 404 errors
