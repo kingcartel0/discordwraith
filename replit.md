@@ -151,3 +151,13 @@ Role-restricted lootbox mechanics with meaningful Discord/Gaming prizes across r
 - **PRICE DATA**: Current USD pricing from RSI pledge store for all ships and vehicles
 - **FLIGHT STATUS**: Accurate flight ready vs concept status for each vessel
 - **DATABASE READY**: Fully compatible with `/ship` slash command system for comprehensive ship searches and browsing
+
+### Enhanced Ship & Vehicle System (August 18, 2025)
+- **ACTUAL DESCRIPTIONS**: Replaced all placeholder ship descriptions with authentic RSI descriptions from official database
+- **SEPARATE VEHICLE SYSTEM**: Added dedicated `/vehicle` command for browsing 6 ground vehicles with 24 images independently from ships
+- **MANUFACTURER LOGOS**: Implemented manufacturer logo thumbnails for all ship and vehicle displays using official Star Citizen Tools logos
+- **IMAGE GALLERIES**: Added interactive image viewing with previous/next navigation buttons and image counters for browsing ship/vehicle images
+- **PLEDGE STORE INTEGRATION**: Added "View on Pledge Store" buttons linking directly to official RSI pledge store pages
+- **ENHANCED SEARCH**: Updated `/ship-search` command with filtering options to search ships only, vehicles only, or both with type selection
+- **INTERACTIVE SELECTION**: Both `/ship` and `/vehicle` commands now feature manufacturer dropdown selection for organized browsing
+- **COMPREHENSIVE UI**: Added dedicated view classes for ship galleries, vehicle details, and manufacturer selection with proper navigation
