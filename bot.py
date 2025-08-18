@@ -5537,27 +5537,49 @@ async def get_manufacturers() -> List[Dict]:
                 GROUP BY manufacturer
             """)
             
+            # Map manufacturer names to the codes used in get_ships_by_manufacturer
+            manufacturer_to_code_mapping = {
+                'Aegis Dynamics': 'aegis',
+                'Anvil Aerospace': 'anvil', 
+                'Consolidated Outland': 'consolidated-outland',
+                'Crusader Industries': 'crusader',
+                'Drake Interplanetary': 'drake',
+                'Greycat Industrial': 'greycat',
+                'Kruger Intergalactic': 'kruger',
+                'MISC': 'misc',
+                'Origin Jumpworks': 'origin',
+                'Roberts Space Industries': 'rsi',
+                'Tumbril Land Systems': 'tumbril',
+                'Banu': 'banu',
+                'Esperia': 'esperia',
+                'Aopoa': 'aopoa',
+                'Argo Astronautics': 'argo',
+                'Vanduul': 'vanduul'
+            }
+            
             ship_counts = {}
             for row in ship_counts_result:
-                manufacturer_name = row['manufacturer'].lower().replace(' ', '-')
-                ship_counts[manufacturer_name] = row['ship_count']
+                manufacturer_name = row['manufacturer']
+                manufacturer_code = manufacturer_to_code_mapping.get(manufacturer_name, manufacturer_name.lower().replace(' ', '-'))
+                ship_counts[manufacturer_code] = row['ship_count']
             
             # Get manufacturers from comprehensive ships data
             rows = await conn.fetch("""
-                SELECT DISTINCT manufacturer as name,
-                       LOWER(REPLACE(manufacturer, ' ', '-')) as short_name
+                SELECT DISTINCT manufacturer as name
                 FROM rsi_comprehensive_ships 
                 ORDER BY manufacturer
             """)
             
             manufacturers = []
             for row in rows:
-                ship_count = ship_counts.get(row['short_name'], 0)
+                manufacturer_name = row['name']
+                manufacturer_code = manufacturer_to_code_mapping.get(manufacturer_name, manufacturer_name.lower().replace(' ', '-'))
+                ship_count = ship_counts.get(manufacturer_code, 0)
                 if ship_count > 0:  # Only include manufacturers with ships
                     manufacturers.append({
-                        "name": row['name'],
-                        "code": row['short_name'], 
-                        "logo": f"https://starcitizen.tools/images/thumb/b/bb/{row['name'].replace(' ', '_')}_logo.svg/120px-{row['name'].replace(' ', '_')}_logo.svg.png",
+                        "name": manufacturer_name,
+                        "code": manufacturer_code, 
+                        "logo": f"https://starcitizen.tools/images/thumb/b/bb/{manufacturer_name.replace(' ', '_')}_logo.svg/120px-{manufacturer_name.replace(' ', '_')}_logo.svg.png",
                         "ship_count": ship_count
                     })
             
