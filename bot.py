@@ -5126,6 +5126,29 @@ async def ship_search_command(interaction: discord.Interaction, ship_name: str):
         
         await interaction.followup.send(embed=embed)
 
+@bot.tree.command(name="ship", description="Browse Star Citizen ships by manufacturer with interactive dropdown selection")
+async def ship_command(interaction: discord.Interaction):
+    """Browse ships by manufacturer selection"""
+    await interaction.response.defer()
+    
+    try:
+        await show_manufacturer_selection(interaction)
+    except Exception as e:
+        logger.error(f"❌ Error in ship command: {e}")
+        
+        embed = discord.Embed(
+            title="❌ Ship Browser Error",
+            description="An error occurred while loading the ship browser. Please try again later.",
+            color=0xFF6B6B
+        )
+        embed.add_field(
+            name="Alternative",
+            value="You can still search for specific ships using `/ship-search ship_name:YourShip`",
+            inline=False
+        )
+        embed.set_footer(text="Star Citizen Ship Database")
+        await interaction.followup.send(embed=embed)
+
 async def get_starcitizen_api_data(endpoint: str) -> Optional[Dict]:
     """Get data from starcitizen-api.com using credentials"""
     try:
