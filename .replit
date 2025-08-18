@@ -44,6 +44,14 @@ args = "Price Refresh Workflow"
 task = "workflow.run"
 args = "Star Citizen Update Tracker"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "12 Hour Verification Announcements"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "City Monitor System"
+
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -329,6 +337,28 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 star_citizen_comprehensive_tracker.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "12 Hour Verification Announcements"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 city_announcement_system.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "City Monitor System"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 city_monitor_main_only.py"
 
 [workflows.workflow.metadata]
 outputType = "console"
