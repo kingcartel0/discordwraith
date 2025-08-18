@@ -30,42 +30,28 @@ class RSIPledgeScraper:
         self.scraper_task = None
         self.update_interval = 600  # 10 minutes
         
-        # Categories to scrape
+        # Categories to scrape (updated URLs for new RSI store structure)
         self.categories = {
             'ships': [
-                '/pledge/ships',
-                '/pledge/ships/fighters',
-                '/pledge/ships/multi-crew-fighters', 
-                '/pledge/ships/bombers',
-                '/pledge/ships/interceptors',
-                '/pledge/ships/attack-ships',
-                '/pledge/ships/explorers',
-                '/pledge/ships/pathfinders',
-                '/pledge/ships/expedition',
-                '/pledge/ships/touring',
-                '/pledge/ships/transport',
-                '/pledge/ships/heavy-freight',
-                '/pledge/ships/cargo',
-                '/pledge/ships/hull',
-                '/pledge/ships/mining',
-                '/pledge/ships/salvage',
-                '/pledge/ships/repair',
-                '/pledge/ships/refuel',
-                '/pledge/ships/medical',
-                '/pledge/ships/support',
-                '/pledge/ships/racing',
-                '/pledge/ships/luxury',
-                '/pledge/ships/multi-role',
-                '/pledge/ships/starter-ships'
+                '/store/pledge/browse/extras/standalone-ships',
+                '/store/pledge/browse/game-packages',
+                '/pledge'  # Fallback to main pledge page
             ],
             'vehicles': [
-                '/pledge',  # Main pledge store covers vehicles too
+                '/store/pledge/browse/extras/standalone-ships',
+                '/pledge'
             ],
             'paints': [
-                '/pledge',  # Main pledge store covers paints too  
+                '/store/pledge/browse/extras/add-ons',
+                '/pledge'
             ],
             'extras': [
-                '/pledge',  # Main pledge store covers extras too
+                '/store/pledge/browse/extras/add-ons',
+                '/store/pledge/browse/extras/gear',
+                '/store/pledge/browse/extras/packs',
+                '/store/pledge/browse/extras/united-earth-credits',
+                '/store/pledge/browse/extras/gift-cards',
+                '/pledge'
             ]
         }
         
@@ -322,8 +308,10 @@ class RSIPledgeScraper:
         """Extract all pledge item links from a category page"""
         links = set()
         
-        # Common selectors for pledge store items
+        # Updated selectors for new RSI store structure
         selectors = [
+            # New store structure
+            'a[href*="/store/pledge/browse/"]',
             'a[href*="/pledge/ships/"]',
             'a[href*="/pledge/vehicles/"]', 
             'a[href*="/pledge/paints/"]',
@@ -331,12 +319,19 @@ class RSIPledgeScraper:
             'a[href*="/pledge/add-ons/"]',
             'a[href*="/pledge/upgrades/"]',
             'a[href*="/pledge/packages/"]',
+            # Generic item selectors
             '.pledge-item a',
             '.ship-item a',
             '.vehicle-item a',
             '.product-item a',
             '.item-card a',
-            '.pledge-card a'
+            '.pledge-card a',
+            '.store-item a',
+            '.product-card a',
+            # React-based store selectors
+            '[data-testid*="product"] a',
+            '[data-testid*="item"] a',
+            'a[href*="/skus/"]'
         ]
         
         for selector in selectors:
@@ -854,34 +849,162 @@ class RSIPledgeScraper:
         return None
     
     def _extract_all_images(self, soup: BeautifulSoup, base_url: str) -> List[Dict[str, Any]]:
-        """Extract all images from the page"""
+        """Extract comprehensive image gallery from the page"""
         images = []
+        seen_urls = set()
         
-        # Find all img tags
-        img_elements = soup.find_all('img')
+        # Enhanced selectors for RSI pledge store images
+        image_selectors = [
+            # Hero/primary images
+            '.hero-image img', '.primary-image img', '.main-image img', '.featured-image img',
+            # Gallery images
+            '.gallery img', '.image-gallery img', '.screenshots img', '.media-gallery img',
+            # Ship-specific selectors
+            '.ship-gallery img', '.vehicle-gallery img', '.holoviewer img',
+            # Concept art and technical drawings
+            '.concept-art img', '.technical-overview img', '.blueprint img',
+            # Product images
+            '.product-image img', '.product-gallery img', '.pledge-image img',
+            # General image containers
+            '.media img', '.images img', '.visuals img',
+            # React-based containers
+            '[data-testid*="image"] img', '[data-testid*="gallery"] img',
+            # All img tags with RSI CDN sources
+            'img[src*="robertsspaceindustries.com"]', 'img[src*="media.robertsspaceindustries.com"]'
+        ]
         
-        for idx, img in enumerate(img_elements):
-            src = img.get('src') or img.get('data-src')
-            if src and self._is_valid_image(src):
-                full_url = urljoin(base_url, src)
-                
-                # Determine image type
-                image_type = 'gallery'
-                if 'hero' in str(img.get('class', [])):
-                    image_type = 'hero'
-                elif 'thumbnail' in str(img.get('class', [])):
-                    image_type = 'thumbnail'
-                elif 'logo' in str(img.get('class', [])):
-                    image_type = 'logo'
-                
+        # Extract images from specific selectors first
+        for selector in image_selectors:
+            elements = soup.select(selector)
+            for idx, img in enumerate(elements):
+                src = img.get('src') or img.get('data-src') or img.get('data-lazy-src')
+                if src and self._is_valid_ship_image(src) and src not in seen_urls:
+                    full_url = urljoin(base_url, src)
+                    seen_urls.add(src)
+                    
+                    # Determine image type based on context
+                    image_type = self._classify_image_type(img, selector)
+                    
+                    images.append({
+                        'url': full_url,
+                        'type': image_type,
+                        'description': img.get('alt', '') or img.get('title', ''),
+                        'sort_order': len(images)
+                    })
+        
+        # Also check for images in data attributes and background images
+        for element in soup.find_all(attrs={"data-background": True}):
+            bg_url = element.get('data-background')
+            if bg_url and self._is_valid_ship_image(bg_url) and bg_url not in seen_urls:
+                full_url = urljoin(base_url, bg_url)
+                seen_urls.add(bg_url)
                 images.append({
                     'url': full_url,
-                    'type': image_type,
-                    'description': img.get('alt', ''),
-                    'sort_order': idx
+                    'type': 'background',
+                    'description': 'Background image',
+                    'sort_order': len(images)
                 })
         
+        # Check inline styles for background images
+        for element in soup.find_all(style=True):
+            style = element.get('style', '')
+            bg_match = re.search(r'background-image:\s*url\(["\']?([^"\']+)["\']?\)', style)
+            if bg_match:
+                bg_url = bg_match.group(1)
+                if self._is_valid_ship_image(bg_url) and bg_url not in seen_urls:
+                    full_url = urljoin(base_url, bg_url)
+                    seen_urls.add(bg_url)
+                    images.append({
+                        'url': full_url,
+                        'type': 'background',
+                        'description': 'Inline background image',
+                        'sort_order': len(images)
+                    })
+        
+        # Sort by priority (hero images first, then gallery, then others)
+        priority_order = {'hero': 0, 'primary': 1, 'gallery': 2, 'concept': 3, 'technical': 4, 'thumbnail': 5, 'background': 6}
+        images.sort(key=lambda x: (priority_order.get(x['type'], 10), x['sort_order']))
+        
+        # Update sort order after sorting
+        for idx, img in enumerate(images):
+            img['sort_order'] = idx
+        
         return images
+    
+    def _classify_image_type(self, img_element, selector: str) -> str:
+        """Classify image type based on element context and selector"""
+        classes = ' '.join(img_element.get('class', [])).lower()
+        alt_text = img_element.get('alt', '').lower()
+        selector_lower = selector.lower()
+        
+        # Priority classification based on selectors and classes
+        if 'hero' in selector_lower or 'hero' in classes:
+            return 'hero'
+        elif 'primary' in selector_lower or 'main' in selector_lower:
+            return 'primary'
+        elif 'gallery' in selector_lower or 'screenshot' in selector_lower:
+            return 'gallery'
+        elif 'concept' in selector_lower or 'concept' in classes or 'concept' in alt_text:
+            return 'concept'
+        elif 'technical' in selector_lower or 'blueprint' in selector_lower or 'technical' in classes:
+            return 'technical'
+        elif 'thumbnail' in selector_lower or 'thumb' in classes:
+            return 'thumbnail'
+        elif 'holoviewer' in selector_lower:
+            return 'holoviewer'
+        else:
+            return 'gallery'
+    
+    def _is_valid_ship_image(self, src: str) -> bool:
+        """Enhanced image validation specifically for ship images"""
+        if not src:
+            return False
+        
+        # Must be an image file
+        image_extensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg']
+        if not any(ext in src.lower() for ext in image_extensions):
+            return False
+        
+        # Must be from RSI CDN or related domains
+        valid_domains = [
+            'robertsspaceindustries.com',
+            'media.robertsspaceindustries.com',
+            'cdn.robertsspaceindustries.com',
+            'starcitizen-api.com'
+        ]
+        
+        # Check if from valid domain
+        is_valid_domain = any(domain in src.lower() for domain in valid_domains)
+        
+        # Include certain patterns that are likely ship images
+        ship_keywords = [
+            'ship', 'vehicle', 'concept', 'gallery', 'screenshot', 
+            'holoviewer', 'blueprint', 'technical', 'pledge'
+        ]
+        has_ship_keywords = any(keyword in src.lower() for keyword in ship_keywords)
+        
+        # Exclude UI elements and icons (unless from valid domain)
+        exclude_patterns = [
+            'icon', 'logo', 'badge', 'avatar', 'button', 'ui',
+            'nav', 'menu', 'social', 'favicon', 'sprite'
+        ]
+        
+        # If from RSI domain, be more permissive
+        if is_valid_domain:
+            # Only exclude obvious UI elements from RSI domain
+            for pattern in ['favicon', 'logo', 'icon-', 'ui-', 'nav-']:
+                if pattern in src.lower():
+                    return False
+            return True
+        
+        # For external domains, require ship keywords and no exclude patterns
+        if has_ship_keywords:
+            for pattern in exclude_patterns:
+                if pattern in src.lower():
+                    return False
+            return True
+        
+        return False
     
     def _is_valid_image(self, src: str) -> bool:
         """Check if image URL is valid for storage"""

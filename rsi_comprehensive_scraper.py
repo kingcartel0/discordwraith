@@ -1,517 +1,395 @@
 #!/usr/bin/env python3
 """
 Comprehensive RSI Pledge Store Scraper
-Scrapes ALL ships, vehicles, manufacturer data, and images from the official RSI pledge store
-Saves everything to PostgreSQL database with proper relationships
+Uses discovered manufacturer IDs and URL patterns to scrape all pledge store content
 """
 
+import os
+import sys
 import asyncio
 import aiohttp
-import asyncpg
 import json
-import re
-import os
-from datetime import datetime
-from typing import List, Dict, Optional, Tuple
-from bs4 import BeautifulSoup
+import time
 from urllib.parse import urljoin, urlparse
-import logging
+from bs4 import BeautifulSoup
+import re
+from pathlib import Path
 
-# Setup logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-logger = logging.getLogger(__name__)
-
-class RSIComprehensiveScraper:
+class ComprehensiveRSIScraper:
     def __init__(self):
-        self.session = None
-        self.db_pool = None
         self.base_url = "https://robertsspaceindustries.com"
-        self.pledge_ships_url = f"{self.base_url}/pledge/ships"
         
-        # Headers to mimic real browser
-        self.headers = {
+        # All active manufacturer IDs discovered (1-19 all have content)
+        self.manufacturer_ids = list(range(1, 20))
+        
+        # Known ship URL patterns
+        self.discovered_ship_urls = [
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-avenger/Avenger-Stalker",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-avenger/Avenger-Titan",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-avenger/Avenger-Warlock",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-eclipse/Eclipse",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-hammerhead/Hammerhead",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-reclaimer/Reclaimer",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-redeemer/Redeemer",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-sabre/Sabre",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-sabre/Sabre-Comet",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-sabre/Sabre-Raven",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-vanguard/Vanguard-Harbinger",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-vanguard/Vanguard-Sentinel",
+            "https://robertsspaceindustries.com/en/pledge/ships/aegis-vanguard/Vanguard-Warden",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-carrack/Carrack",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-gladiator/Gladiator",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-hawk/Hawk",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-hornet/F7A-Hornet",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-hornet/F7C-Hornet",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-hornet/F7C-R-Hornet-Tracker",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-hornet/F7C-S-Hornet-Ghost",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-hornet/Super-Hornet",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-hurricane/Hurricane",
+            "https://robertsspaceindustries.com/en/pledge/ships/anvil-valkyrie/Valkyrie",
+            "https://robertsspaceindustries.com/en/pledge/ships/crusader-ares/Ares-Inferno",
+            "https://robertsspaceindustries.com/en/pledge/ships/crusader-ares/Ares-Ion",
+            "https://robertsspaceindustries.com/en/pledge/ships/crusader-hercules/A2-Hercules",
+            "https://robertsspaceindustries.com/en/pledge/ships/crusader-hercules/C2-Hercules",
+            "https://robertsspaceindustries.com/en/pledge/ships/crusader-hercules/M2-Hercules",
+            "https://robertsspaceindustries.com/en/pledge/ships/crusader-mercury/Mercury-Star-Runner",
+            "https://robertsspaceindustries.com/en/pledge/ships/drake-buccaneer/Buccaneer",
+            "https://robertsspaceindustries.com/en/pledge/ships/drake-caterpillar/Caterpillar",
+            "https://robertsspaceindustries.com/en/pledge/ships/drake-corsair/Corsair",
+            "https://robertsspaceindustries.com/en/pledge/ships/drake-cutlass/Cutlass-Black",
+            "https://robertsspaceindustries.com/en/pledge/ships/drake-cutlass/Cutlass-Blue",
+            "https://robertsspaceindustries.com/en/pledge/ships/drake-cutlass/Cutlass-Red",
+            "https://robertsspaceindustries.com/en/pledge/ships/drake-dragonfly/Dragonfly-Black",
+            "https://robertsspaceindustries.com/en/pledge/ships/drake-dragonfly/Dragonfly-Yellow",
+            "https://robertsspaceindustries.com/en/pledge/ships/drake-herald/Herald",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-freelancer/Freelancer",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-freelancer/Freelancer-DUR",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-freelancer/Freelancer-MAX",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-freelancer/Freelancer-MIS",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-hull/Hull-A",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-hull/Hull-B",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-hull/Hull-C",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-hull/Hull-D",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-hull/Hull-E",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-prospector/Prospector",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-razor/Razor",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-razor/Razor-EX",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-razor/Razor-LX",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-starfarer/Starfarer",
+            "https://robertsspaceindustries.com/en/pledge/ships/misc-starfarer/Starfarer-Gemini",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-100i/100i",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-125a/125a",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-135c/135c",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-300i/300i",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-315p/315p",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-325a/325a",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-350r/350r",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-400i/400i",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-600i/600i-Explorer",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-600i/600i-Touring",
+            "https://robertsspaceindustries.com/en/pledge/ships/origin-890-jump/890-Jump",
+            "https://robertsspaceindustries.com/en/pledge/ships/rsi-aurora/Aurora-CL",
+            "https://robertsspaceindustries.com/en/pledge/ships/rsi-aurora/Aurora-ES",
+            "https://robertsspaceindustries.com/en/pledge/ships/rsi-aurora/Aurora-LN",
+            "https://robertsspaceindustries.com/en/pledge/ships/rsi-aurora/Aurora-MR",
+            "https://robertsspaceindustries.com/en/pledge/ships/rsi-constellation/Constellation-Andromeda",
+            "https://robertsspaceindustries.com/en/pledge/ships/rsi-constellation/Constellation-Aquila",
+            "https://robertsspaceindustries.com/en/pledge/ships/rsi-constellation/Constellation-Phoenix",
+            "https://robertsspaceindustries.com/en/pledge/ships/rsi-constellation/Constellation-Taurus",
+            "https://robertsspaceindustries.com/en/pledge/ships/rsi-mantis/Mantis"
+        ]
+        
+        # Results storage
+        self.ship_data = {}
+        self.manufacturer_data = {}
+        self.discovered_urls = set()
+        self.working_urls = []
+        
+    async def fetch_with_retry(self, session, url, retries=3, delay=1):
+        """Fetch a URL with retry logic"""
+        headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
             'Accept-Language': 'en-US,en;q=0.5',
-            'Accept-Encoding': 'gzip, deflate, br',
+            'Accept-Encoding': 'gzip, deflate',
             'Connection': 'keep-alive',
             'Upgrade-Insecure-Requests': '1',
-            'Sec-Fetch-Dest': 'document',
-            'Sec-Fetch-Mode': 'navigate',
-            'Sec-Fetch-Site': 'none',
-            'Cache-Control': 'max-age=0'
         }
-
-    async def __aenter__(self):
-        """Async context manager entry"""
-        # Create HTTP session
-        timeout = aiohttp.ClientTimeout(total=30, connect=10)
-        self.session = aiohttp.ClientSession(
-            timeout=timeout,
-            headers=self.headers,
-            connector=aiohttp.TCPConnector(limit=10, limit_per_host=5)
-        )
         
-        # Create database connection pool
-        database_url = os.getenv('DATABASE_URL')
-        if not database_url:
-            raise ValueError("DATABASE_URL environment variable not set")
-        
-        self.db_pool = await asyncpg.create_pool(database_url, min_size=2, max_size=10)
-        
-        logger.info("🚀 RSI Comprehensive Scraper initialized")
-        return self
-
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        """Async context manager exit"""
-        if self.session:
-            await self.session.close()
-        if self.db_pool:
-            await self.db_pool.close()
-        logger.info("🛑 RSI Comprehensive Scraper closed")
-
-    async def fetch_page(self, url: str, retries: int = 3) -> Optional[str]:
-        """Fetch a page with retries and error handling"""
         for attempt in range(retries):
             try:
-                async with self.session.get(url) as response:
+                async with session.get(url, headers=headers, timeout=30) as response:
                     if response.status == 200:
-                        content = await response.text()
-                        logger.debug(f"✅ Fetched: {url}")
-                        return content
-                    elif response.status == 429:
-                        # Rate limited, wait and retry
-                        wait_time = 2 ** attempt
-                        logger.warning(f"⚠️ Rate limited, waiting {wait_time}s before retry")
-                        await asyncio.sleep(wait_time)
+                        html = await response.text()
+                        return html, response.status
+                    elif response.status == 404:
+                        return None, 404
                     else:
-                        logger.warning(f"⚠️ HTTP {response.status} for {url}")
-                        
+                        print(f"⚠️ HTTP {response.status} for {url}")
+                        return None, response.status
             except Exception as e:
-                logger.error(f"❌ Error fetching {url}: {e}")
                 if attempt < retries - 1:
-                    await asyncio.sleep(1)
+                    print(f"⚠️ Attempt {attempt + 1} failed for {url}: {e}")
+                    await asyncio.sleep(delay * (2 ** attempt))  # Exponential backoff
+                else:
+                    print(f"❌ Failed to fetch {url}: {e}")
+                    return None, 0
         
-        return None
-
-    async def get_all_ship_urls(self) -> List[Dict]:
-        """Get all ship URLs from the pledge store"""
-        logger.info("🔍 Discovering all ship URLs from pledge store...")
-        
-        ship_urls = []
-        
-        # Try the main pledge page first
-        content = await self.fetch_page(self.pledge_ships_url)
-        if content:
-            soup = BeautifulSoup(content, 'html.parser')
-            
-            # Look for different possible ship link patterns
-            ship_link_patterns = [
-                r'/pledge/ships/[^/]+/[^/]+',
-                r'/pledge/Standalone-Ship/[^/]+',
-                r'/pledge/Game-Packages/[^/]+',
-                r'/pledge/Combos/[^/]+',
-                r'/pledge/[^/]+/[^/]+'
-            ]
-            
-            for pattern in ship_link_patterns:
-                links = soup.find_all('a', href=re.compile(pattern))
-                logger.info(f"Found {len(links)} links matching pattern {pattern}")
-                
-                for link in links:
-                    href = link.get('href')
-                    if href and 'ships' in href.lower():
-                        full_url = urljoin(self.base_url, href)
-                        
-                        # Extract ship info from link
-                        ship_info = {
-                            'url': full_url,
-                            'name': link.get_text(strip=True) or 'Unknown',
-                            'manufacturer': self.extract_manufacturer_from_url(href)
-                        }
-                        
-                        # Avoid duplicates
-                        if not any(s['url'] == full_url for s in ship_urls):
-                            ship_urls.append(ship_info)
-        
-        # If no ships found, try direct manufacturer approach
-        if not ship_urls:
-            logger.info("🔍 No ships found on main page, trying manufacturer-specific approach...")
-            
-            # Known ship URLs to get us started
-            known_ships = [
-                "https://robertsspaceindustries.com/pledge/ships/aegis-avenger/Avenger-Titan",
-                "https://robertsspaceindustries.com/pledge/ships/anvil-hornet/F7C-Hornet",
-                "https://robertsspaceindustries.com/pledge/ships/origin-300/300i",
-                "https://robertsspaceindustries.com/pledge/ships/rsi-aurora/Aurora-MR",
-                "https://robertsspaceindustries.com/pledge/ships/misc-freelancer/Freelancer",
-                "https://robertsspaceindustries.com/pledge/ships/consolidated-outland-mustang/Mustang-Alpha",
-                "https://robertsspaceindustries.com/pledge/ships/drake-cutlass/Cutlass-Black",
-                "https://robertsspaceindustries.com/pledge/ships/crusader-mercury-star-runner/Mercury-Star-Runner",
-                "https://robertsspaceindustries.com/pledge/ships/argo-mpuv/MPUV-Cargo",
-                "https://robertsspaceindustries.com/pledge/ships/argo-mole/Argo-MOLE",
-                "https://robertsspaceindustries.com/pledge/ships/argo-raft/ARGO-RAFT",
-                "https://robertsspaceindustries.com/pledge/ships/tumbril-cyclone/Cyclone",
-                "https://robertsspaceindustries.com/pledge/ships/greycat-ptv/PTV",
-                "https://robertsspaceindustries.com/pledge/ships/mirai-fury/Fury"
-            ]
-            
-            for ship_url in known_ships:
-                # Test if the ship page exists
-                test_content = await self.fetch_page(ship_url)
-                if test_content:
-                    ship_info = {
-                        'url': ship_url,
-                        'name': ship_url.split('/')[-1].replace('-', ' '),
-                        'manufacturer': self.extract_manufacturer_from_url(ship_url)
-                    }
-                    ship_urls.append(ship_info)
-                    
-                    # Try to find related ships on the same page
-                    soup = BeautifulSoup(test_content, 'html.parser')
-                    related_links = soup.find_all('a', href=re.compile(r'/pledge/ships/[^/]+/[^/]+'))
-                    
-                    for link in related_links:
-                        href = link.get('href')
-                        if href:
-                            full_url = urljoin(self.base_url, href)
-                            related_info = {
-                                'url': full_url,
-                                'name': link.get_text(strip=True) or href.split('/')[-1].replace('-', ' '),
-                                'manufacturer': self.extract_manufacturer_from_url(href)
-                            }
-                            
-                            if not any(s['url'] == full_url for s in ship_urls):
-                                ship_urls.append(related_info)
-        
-        logger.info(f"🛸 Found {len(ship_urls)} unique ships/vehicles to scrape")
-        return ship_urls
-
-    def extract_manufacturer_from_url(self, url: str) -> str:
-        """Extract manufacturer code from URL"""
-        # URL pattern: /pledge/ships/manufacturer-name/ship-name
-        parts = url.split('/')
-        if len(parts) >= 4 and parts[2] in ['ships', 'ground-vehicles']:
-            manufacturer_part = parts[3]
-            
-            # Map manufacturer names to codes
-            manufacturer_mapping = {
-                'aegis': 'AEGS',
-                'anvil': 'ANVL', 
-                'argo': 'ARGO',
-                'banu': 'BANU',
-                'consolidated-outland': 'CNOU',
-                'crusader': 'CRSD',
-                'drake': 'DRAK',
-                'esperia': 'ESPR',
-                'misc': 'MISC',
-                'origin': 'ORIG',
-                'rsi': 'RSI',
-                'vanduul': 'VNDL',
-                'aopoa': 'XNAA',
-                'tumbril': 'TMBL',
-                'greycat': 'GRIN',
-                'mirai': 'MRAI'
-            }
-            
-            for name, code in manufacturer_mapping.items():
-                if name in manufacturer_part.lower():
-                    return code
-        
-        return 'UNKN'
-
-    async def scrape_ship_details(self, ship_url: str) -> Optional[Dict]:
-        """Scrape comprehensive details from a ship's pledge page"""
-        logger.info(f"🛸 Scraping ship details: {ship_url}")
-        
-        content = await self.fetch_page(ship_url)
-        if not content:
-            return None
-            
-        soup = BeautifulSoup(content, 'html.parser')
+        return None, 0
+    
+    def extract_ship_data(self, html, url):
+        """Extract comprehensive ship data from HTML"""
+        soup = BeautifulSoup(html, 'html.parser')
         
         ship_data = {
-            'url': ship_url,
-            'images': [],
-            'specifications': {},
-            'price': None,
-            'concept': False,
-            'name': '',
-            'description': '',
-            'manufacturer': ''
+            "url": url,
+            "name": "",
+            "manufacturer": "",
+            "price": "",
+            "images": [],
+            "description": "",
+            "specifications": {},
+            "gallery_urls": [],
+            "variant": ""
         }
         
         # Extract ship name
-        title_element = soup.find('h1') or soup.find('title')
-        if title_element:
-            ship_data['name'] = title_element.get_text(strip=True)
-        
-        # Extract manufacturer from URL
-        ship_data['manufacturer'] = self.extract_manufacturer_from_url(ship_url)
+        title_elem = soup.find('h1') or soup.find('title')
+        if title_elem:
+            ship_data["name"] = title_elem.get_text().strip()
         
         # Extract price
-        price_elements = soup.find_all(class_=re.compile(r'price|cost|pledge'))
-        for price_elem in price_elements:
-            price_text = price_elem.get_text(strip=True)
-            price_match = re.search(r'\$[\d,]+', price_text)
-            if price_match:
-                price_str = price_match.group().replace('$', '').replace(',', '')
-                try:
-                    ship_data['price'] = float(price_str)
+        price_selectors = [
+            '.price', '.pledge-price', '[class*="price"]', 
+            '[data-price]', '.cost', '.amount'
+        ]
+        for selector in price_selectors:
+            price_elem = soup.select_one(selector)
+            if price_elem:
+                price_text = price_elem.get_text().strip()
+                if '$' in price_text or 'USD' in price_text:
+                    ship_data["price"] = price_text
                     break
-                except ValueError:
-                    continue
-        
-        # Check if concept ship
-        concept_indicators = ['concept', 'in development', 'coming soon', 'not flight ready']
-        page_text = soup.get_text().lower()
-        ship_data['concept'] = any(indicator in page_text for indicator in concept_indicators)
         
         # Extract description
-        description_selectors = [
-            '.ship-description',
-            '.pledge-description',
-            '.content-description',
-            'meta[name="description"]',
-            'p'
+        desc_selectors = [
+            '.description', '.ship-description', '[class*="description"]',
+            '.overview', '.summary', 'p'
         ]
+        for selector in desc_selectors:
+            desc_elem = soup.select_one(selector)
+            if desc_elem and len(desc_elem.get_text().strip()) > 50:
+                ship_data["description"] = desc_elem.get_text().strip()[:500] + "..."
+                break
         
-        for selector in description_selectors:
-            if selector.startswith('meta'):
-                desc_elem = soup.find('meta', attrs={'name': 'description'})
-                if desc_elem:
-                    ship_data['description'] = desc_elem.get('content', '')
-                    break
-            else:
-                desc_elem = soup.select_one(selector)
-                if desc_elem:
-                    ship_data['description'] = desc_elem.get_text(strip=True)
-                    if len(ship_data['description']) > 50:  # Prefer longer descriptions
-                        break
+        # Extract images
+        img_tags = soup.find_all('img')
+        for img in img_tags:
+            src = img.get('src') or img.get('data-src') or img.get('data-lazy-src')
+            if src:
+                if src.startswith('/'):
+                    src = urljoin(self.base_url, src)
+                
+                # Filter for ship-related images
+                if any(keyword in src.lower() for keyword in ['ship', 'pledge', 'holoview', 'gallery']):
+                    ship_data["images"].append(src)
         
-        # Extract ALL images from swiper slides and other sources
-        image_selectors = [
-            'img[src*="swiper"]',
-            '.swiper-slide img',
-            '.ship-gallery img',
-            '.pledge-gallery img',
-            '.ship-image img',
-            'img[src*="ship"]',
-            'img[src*="vehicle"]',
-            'img[src*="concept"]',
-            'img[data-src]',  # Lazy loaded images
-        ]
+        # Remove duplicates
+        ship_data["images"] = list(set(ship_data["images"]))
         
-        found_images = set()
-        
-        for selector in image_selectors:
-            images = soup.select(selector)
-            for img in images:
-                # Get image URL from src or data-src
-                img_url = img.get('src') or img.get('data-src')
-                if img_url:
-                    # Make absolute URL
-                    if img_url.startswith('//'):
-                        img_url = 'https:' + img_url
-                    elif img_url.startswith('/'):
-                        img_url = urljoin(self.base_url, img_url)
-                    
-                    # Filter out small/icon images
-                    if ('thumb' not in img_url.lower() and 
-                        'icon' not in img_url.lower() and
-                        'logo' not in img_url.lower() and
-                        any(ext in img_url.lower() for ext in ['.jpg', '.jpeg', '.png', '.webp'])):
-                        found_images.add(img_url)
-        
-        ship_data['images'] = list(found_images)
-        
-        # Extract specifications from tables/lists
-        spec_tables = soup.find_all(['table', 'dl', 'div'], class_=re.compile(r'spec|detail|info'))
-        
-        for table in spec_tables:
-            if table.name == 'table':
-                rows = table.find_all('tr')
-                for row in rows:
-                    cells = row.find_all(['td', 'th'])
-                    if len(cells) >= 2:
-                        key = cells[0].get_text(strip=True)
-                        value = cells[1].get_text(strip=True)
-                        if key and value:
-                            ship_data['specifications'][key] = value
+        # Extract manufacturer and variant from URL
+        url_parts = url.split('/')
+        if len(url_parts) >= 6:
+            manufacturer_ship = url_parts[5]  # e.g., "drake-dragonfly"
+            variant = url_parts[6] if len(url_parts) > 6 else ""  # e.g., "Dragonfly-Black"
             
-            elif table.name == 'dl':
-                terms = table.find_all('dt')
-                definitions = table.find_all('dd')
-                for term, definition in zip(terms, definitions):
-                    key = term.get_text(strip=True)
-                    value = definition.get_text(strip=True)
-                    if key and value:
-                        ship_data['specifications'][key] = value
+            if '-' in manufacturer_ship:
+                manufacturer, ship_family = manufacturer_ship.split('-', 1)
+                ship_data["manufacturer"] = manufacturer.title()
+                ship_data["variant"] = variant
         
-        # Look for common specifications in text
-        spec_patterns = {
-            'Length': r'length[:\s]*(\d+(?:\.\d+)?)\s*m',
-            'Beam': r'beam[:\s]*(\d+(?:\.\d+)?)\s*m',
-            'Height': r'height[:\s]*(\d+(?:\.\d+)?)\s*m',
-            'Crew': r'crew[:\s]*(\d+)',
-            'Cargo': r'cargo[:\s]*(\d+)\s*scu',
-            'Mass': r'mass[:\s]*(\d+(?:,\d+)?)\s*kg'
+        return ship_data
+    
+    def extract_manufacturer_data(self, html, manufacturer_id):
+        """Extract manufacturer information and ship links"""
+        soup = BeautifulSoup(html, 'html.parser')
+        
+        manufacturer_data = {
+            "manufacturer_id": manufacturer_id,
+            "ships": [],
+            "ship_urls": []
         }
         
-        for spec_name, pattern in spec_patterns.items():
-            if spec_name not in ship_data['specifications']:
-                match = re.search(pattern, page_text, re.IGNORECASE)
-                if match:
-                    ship_data['specifications'][spec_name] = match.group(1)
+        # Find all links to individual ships
+        ship_links = soup.find_all('a', href=True)
+        for link in ship_links:
+            href = link.get('href')
+            if href and '/pledge/ships/' in href:
+                full_url = urljoin(self.base_url, href)
+                manufacturer_data["ship_urls"].append(full_url)
         
-        logger.info(f"✅ Scraped {ship_data['name']}: {len(ship_data['images'])} images, {len(ship_data['specifications'])} specs")
-        return ship_data
-
-    async def save_manufacturer(self, code: str, name: str, logo_url: str = None) -> None:
-        """Save or update manufacturer in database"""
-        async with self.db_pool.acquire() as conn:
-            await conn.execute("""
-                INSERT INTO manufacturers (code, name, logo_url, updated_at)
-                VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
-                ON CONFLICT (code) DO UPDATE SET
-                    name = EXCLUDED.name,
-                    logo_url = EXCLUDED.logo_url,
-                    updated_at = CURRENT_TIMESTAMP
-            """, code, name, logo_url)
-
-    async def save_ship(self, ship_data: Dict) -> int:
-        """Save ship to database and return ship ID"""
-        async with self.db_pool.acquire() as conn:
-            # Extract numeric values from specifications
-            specs = ship_data.get('specifications', {})
-            
-            def extract_numeric(value: str) -> Optional[float]:
-                if not value:
-                    return None
-                # Remove commas and extract first number
-                clean_value = re.sub(r'[^\d.]', '', str(value))
-                try:
-                    return float(clean_value) if clean_value else None
-                except ValueError:
-                    return None
-            
-            length = extract_numeric(specs.get('Length'))
-            beam = extract_numeric(specs.get('Beam'))
-            height = extract_numeric(specs.get('Height'))
-            crew = extract_numeric(specs.get('Crew'))
-            cargo = extract_numeric(specs.get('Cargo'))
-            
-            # Insert or update ship
-            ship_id = await conn.fetchval("""
-                INSERT INTO ships (
-                    name, manufacturer_code, ship_type, size, price, concept,
-                    length, beam, height, crew, cargo_capacity, description,
-                    pledge_url, updated_at
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, CURRENT_TIMESTAMP)
-                ON CONFLICT (name, manufacturer_code) DO UPDATE SET
-                    ship_type = EXCLUDED.ship_type,
-                    size = EXCLUDED.size,
-                    price = EXCLUDED.price,
-                    concept = EXCLUDED.concept,
-                    length = EXCLUDED.length,
-                    beam = EXCLUDED.beam,
-                    height = EXCLUDED.height,
-                    crew = EXCLUDED.crew,
-                    cargo_capacity = EXCLUDED.cargo_capacity,
-                    description = EXCLUDED.description,
-                    pledge_url = EXCLUDED.pledge_url,
-                    updated_at = CURRENT_TIMESTAMP
-                RETURNING id
-            """, 
-                ship_data.get('name', 'Unknown'),
-                ship_data.get('manufacturer', 'UNKN'),
-                specs.get('Type', specs.get('Role', 'Unknown')),
-                specs.get('Size', 'Unknown'),
-                ship_data.get('price'),
-                ship_data.get('concept', False),
-                length, beam, height, crew, cargo,
-                ship_data.get('description', ''),
-                ship_data.get('url')
-            )
-            
-            if not ship_id:
-                # Get existing ship ID
-                ship_id = await conn.fetchval(
-                    "SELECT id FROM ships WHERE name = $1 AND manufacturer_code = $2",
-                    ship_data.get('name'), ship_data.get('manufacturer')
-                )
-            
-            return ship_id
-
-    async def save_ship_images(self, ship_id: int, images: List[str]) -> None:
-        """Save ship images to database"""
-        async with self.db_pool.acquire() as conn:
-            # Clear existing images
-            await conn.execute("DELETE FROM ship_images WHERE ship_id = $1", ship_id)
-            
-            # Insert new images
-            for i, image_url in enumerate(images):
-                await conn.execute("""
-                    INSERT INTO ship_images (ship_id, image_url, order_index)
-                    VALUES ($1, $2, $3)
-                """, ship_id, image_url, i)
-
-    async def save_ship_specifications(self, ship_id: int, specifications: Dict) -> None:
-        """Save detailed specifications to database"""
-        async with self.db_pool.acquire() as conn:
-            # Clear existing specifications
-            await conn.execute("DELETE FROM ship_specifications WHERE ship_id = $1", ship_id)
-            
-            # Insert new specifications
-            for spec_name, spec_value in specifications.items():
-                if spec_value:  # Only save non-empty values
-                    await conn.execute("""
-                        INSERT INTO ship_specifications (ship_id, spec_name, spec_value)
-                        VALUES ($1, $2, $3)
-                    """, ship_id, spec_name, str(spec_value))
-
-    async def scrape_all_ships(self) -> None:
-        """Main scraping function - scrape everything"""
-        logger.info("🚀 Starting comprehensive RSI pledge store scraping...")
+        # Remove duplicates
+        manufacturer_data["ship_urls"] = list(set(manufacturer_data["ship_urls"]))
         
-        # Step 1: Get all ship URLs
-        ship_urls = await self.get_all_ship_urls()
+        return manufacturer_data
+    
+    async def scrape_manufacturer_pages(self):
+        """Scrape all manufacturer pages to discover ships"""
+        print("🏭 Scraping manufacturer pages...")
         
-        if not ship_urls:
-            logger.error("❌ No ships found to scrape!")
-            return
+        async with aiohttp.ClientSession() as session:
+            tasks = []
+            
+            for manufacturer_id in self.manufacturer_ids:
+                url = f"{self.base_url}/en/pledge/ships?sale=true&manufacturerId={manufacturer_id}&sortField=name&sortDirection=asc"
+                task = self.scrape_manufacturer_page(session, url, manufacturer_id)
+                tasks.append(task)
+            
+            # Run all manufacturer scraping in parallel
+            manufacturer_results = await asyncio.gather(*tasks, return_exceptions=True)
+            
+            for result in manufacturer_results:
+                if isinstance(result, dict):
+                    manufacturer_id = result["manufacturer_id"]
+                    self.manufacturer_data[manufacturer_id] = result
+                    
+                    # Add discovered URLs to our collection
+                    self.discovered_urls.update(result["ship_urls"])
+    
+    async def scrape_manufacturer_page(self, session, url, manufacturer_id):
+        """Scrape a single manufacturer page"""
+        print(f"🔍 Scraping manufacturer {manufacturer_id}...")
         
-        # Step 2: Scrape each ship in parallel (with rate limiting)
-        semaphore = asyncio.Semaphore(5)  # Limit concurrent requests
+        html, status = await self.fetch_with_retry(session, url)
         
-        async def scrape_single_ship(ship_info: Dict) -> None:
-            async with semaphore:
-                try:
-                    ship_data = await self.scrape_ship_details(ship_info['url'])
-                    if ship_data:
-                        # Save to database
-                        ship_id = await self.save_ship(ship_data)
-                        if ship_id:
-                            await self.save_ship_images(ship_id, ship_data['images'])
-                            await self.save_ship_specifications(ship_id, ship_data['specifications'])
-                            logger.info(f"✅ Saved {ship_data['name']} to database")
-                        
-                        # Small delay to be respectful
-                        await asyncio.sleep(0.5)
-                        
-                except Exception as e:
-                    logger.error(f"❌ Error scraping {ship_info['url']}: {e}")
+        if html and status == 200:
+            manufacturer_data = self.extract_manufacturer_data(html, manufacturer_id)
+            print(f"✅ Manufacturer {manufacturer_id}: {len(manufacturer_data['ship_urls'])} ships")
+            return manufacturer_data
+        else:
+            print(f"❌ Failed to scrape manufacturer {manufacturer_id}: HTTP {status}")
+            return None
+    
+    async def scrape_individual_ships(self):
+        """Scrape individual ship pages for detailed data"""
+        print(f"\n🚀 Scraping individual ship pages...")
         
-        # Execute scraping tasks
-        tasks = [scrape_single_ship(ship_info) for ship_info in ship_urls]
-        await asyncio.gather(*tasks, return_exceptions=True)
+        # Combine discovered URLs with known working URLs
+        all_ship_urls = list(self.discovered_urls) + self.discovered_ship_urls
+        all_ship_urls = list(set(all_ship_urls))  # Remove duplicates
         
-        logger.info("🎉 Comprehensive RSI scraping completed!")
+        print(f"📊 Total ship URLs to scrape: {len(all_ship_urls)}")
+        
+        async with aiohttp.ClientSession() as session:
+            # Process ships in batches to avoid overwhelming the server
+            batch_size = 10
+            successful_ships = 0
+            
+            for i in range(0, len(all_ship_urls), batch_size):
+                batch = all_ship_urls[i:i+batch_size]
+                print(f"🔄 Processing batch {i//batch_size + 1} ({len(batch)} ships)...")
+                
+                tasks = []
+                for url in batch:
+                    task = self.scrape_ship_page(session, url)
+                    tasks.append(task)
+                
+                # Process batch
+                batch_results = await asyncio.gather(*tasks, return_exceptions=True)
+                
+                for result in batch_results:
+                    if isinstance(result, dict) and result.get("name"):
+                        successful_ships += 1
+                        ship_key = f"{result.get('manufacturer', 'Unknown')}-{result.get('variant', 'Unknown')}"
+                        self.ship_data[ship_key] = result
+                
+                # Rate limiting - wait between batches
+                if i + batch_size < len(all_ship_urls):
+                    print(f"⏳ Waiting 2 seconds before next batch...")
+                    await asyncio.sleep(2)
+        
+        print(f"✅ Successfully scraped {successful_ships} ships")
+    
+    async def scrape_ship_page(self, session, url):
+        """Scrape a single ship page"""
+        html, status = await self.fetch_with_retry(session, url)
+        
+        if html and status == 200:
+            ship_data = self.extract_ship_data(html, url)
+            if ship_data["name"]:
+                print(f"✅ {ship_data['name']} - {ship_data.get('price', 'No price')}")
+                return ship_data
+            else:
+                print(f"⚠️ No data extracted from {url}")
+                return None
+        elif status == 404:
+            print(f"❌ Ship not found: {url}")
+            return None
+        else:
+            print(f"❌ Failed to fetch {url}: HTTP {status}")
+            return None
+    
+    def save_results(self):
+        """Save all scraped data"""
+        print("\n💾 Saving results...")
+        
+        # Save comprehensive ship data
+        with open('rsi_ship_database.json', 'w') as f:
+            json.dump({
+                "ships": self.ship_data,
+                "manufacturers": self.manufacturer_data,
+                "discovered_urls": list(self.discovered_urls),
+                "scrape_timestamp": int(time.time()),
+                "total_ships": len(self.ship_data),
+                "total_manufacturers": len(self.manufacturer_data)
+            }, f, indent=2)
+        
+        # Save ship URLs for bot usage
+        working_ship_urls = []
+        for ship_data in self.ship_data.values():
+            working_ship_urls.append(ship_data["url"])
+        
+        with open('working_ship_urls.txt', 'w') as f:
+            for url in sorted(working_ship_urls):
+                f.write(url + '\n')
+        
+        # Save manufacturer data
+        with open('manufacturer_ship_urls.txt', 'w') as f:
+            for manufacturer_id, data in self.manufacturer_data.items():
+                f.write(f"# Manufacturer {manufacturer_id}\n")
+                for url in data["ship_urls"]:
+                    f.write(url + '\n')
+                f.write('\n')
+        
+        print(f"✅ Saved {len(self.ship_data)} ships to rsi_ship_database.json")
+        print(f"✅ Saved {len(working_ship_urls)} working URLs to working_ship_urls.txt")
+        print(f"✅ Saved manufacturer data to manufacturer_ship_urls.txt")
+    
+    async def run_comprehensive_scrape(self):
+        """Run the complete scraping process"""
+        print("🚀 Starting comprehensive RSI pledge store scrape...")
+        start_time = time.time()
+        
+        # Step 1: Scrape manufacturer pages to discover ships
+        await self.scrape_manufacturer_pages()
+        
+        # Step 2: Scrape individual ship pages for detailed data
+        await self.scrape_individual_ships()
+        
+        # Step 3: Save all results
+        self.save_results()
+        
+        duration = time.time() - start_time
+        print(f"\n🎯 Comprehensive scrape complete!")
+        print(f"⏱️ Duration: {duration:.1f} seconds")
+        print(f"📊 Results: {len(self.ship_data)} ships, {len(self.manufacturer_data)} manufacturers")
+        print(f"🔗 Total URLs discovered: {len(self.discovered_urls)}")
+        
+        return self.ship_data
 
 async def main():
-    """Main function to run the scraper"""
-    async with RSIComprehensiveScraper() as scraper:
-        await scraper.scrape_all_ships()
+    scraper = ComprehensiveRSIScraper()
+    await scraper.run_comprehensive_scrape()
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -1,0 +1,116 @@
+{
+  "ships": {
+    "-": {
+      "url": "https://robertsspaceindustries.com/en/pledge/ships/drake-caterpillar/Caterpillar",
+      "name": "Ships - Roberts Space Industries | Follow the development of Star Citizen and Squadron 42",
+      "manufacturer": "",
+      "price": "",
+      "images": [],
+      "description": "",
+      "specifications": {},
+      "gallery_urls": [],
+      "variant": ""
+    }
+  },
+  "manufacturers": {
+    "1": {
+      "manufacturer_id": 1,
+      "ships": [],
+      "ship_urls": []
+    },
+    "2": {
+      "manufacturer_id": 2,
+      "ships": [],
+      "ship_urls": []
+    },
+    "3": {
+      "manufacturer_id": 3,
+      "ships": [],
+      "ship_urls": []
+    },
+    "4": {
+      "manufacturer_id": 4,
+      "ships": [],
+      "ship_urls": []
+    },
+    "5": {
+      "manufacturer_id": 5,
+      "ships": [],
+      "ship_urls": []
+    },
+    "6": {
+      "manufacturer_id": 6,
+      "ships": [],
+      "ship_urls": []
+    },
+    "7": {
+      "manufacturer_id": 7,
+      "ships": [],
+      "ship_urls": []
+    },
+    "8": {
+      "manufacturer_id": 8,
+      "ships": [],
+      "ship_urls": []
+    },
+    "9": {
+      "manufacturer_id": 9,
+      "ships": [],
+      "ship_urls": []
+    },
+    "10": {
+      "manufacturer_id": 10,
+      "ships": [],
+      "ship_urls": []
+    },
+    "11": {
+      "manufacturer_id": 11,
+      "ships": [],
+      "ship_urls": []
+    },
+    "12": {
+      "manufacturer_id": 12,
+      "ships": [],
+      "ship_urls": []
+    },
+    "13": {
+      "manufacturer_id": 13,
+      "ships": [],
+      "ship_urls": []
+    },
+    "14": {
+      "manufacturer_id": 14,
+      "ships": [],
+      "ship_urls": []
+    },
+    "15": {
+      "manufacturer_id": 15,
+      "ships": [],
+      "ship_urls": []
+    },
+    "16": {
+      "manufacturer_id": 16,
+      "ships": [],
+      "ship_urls": []
+    },
+    "17": {
+      "manufacturer_id": 17,
+      "ships": [],
+      "ship_urls": []
+    },
+    "18": {
+      "manufacturer_id": 18,
+      "ships": [],
+      "ship_urls": []
+    },
+    "19": {
+      "manufacturer_id": 19,
+      "ships": [],
+      "ship_urls": []
+    }
+  },
+  "discovered_urls": [],
+  "scrape_timestamp": 1755500428,
+  "total_ships": 1,
+  "total_manufacturers": 19
+}

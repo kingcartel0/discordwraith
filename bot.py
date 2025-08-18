@@ -5129,13 +5129,13 @@ async def ship_search_command(interaction: discord.Interaction, ship_name: str):
 @bot.tree.command(name="ship", description="Browse Star Citizen ships by manufacturer with interactive dropdown selection")
 async def ship_command(interaction: discord.Interaction):
     """Browse ships by manufacturer selection"""
-    await interaction.response.defer()
-    
     try:
+        # Don't defer, respond immediately to avoid timeout
         await show_manufacturer_selection(interaction)
     except Exception as e:
         logger.error(f"❌ Error in ship command: {e}")
         
+        # Try to respond if we haven't already
         embed = discord.Embed(
             title="❌ Ship Browser Error",
             description="An error occurred while loading the ship browser. Please try again later.",
@@ -5147,7 +5147,14 @@ async def ship_command(interaction: discord.Interaction):
             inline=False
         )
         embed.set_footer(text="Star Citizen Ship Database")
-        await interaction.followup.send(embed=embed)
+        
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+            else:
+                await interaction.followup.send(embed=embed, ephemeral=True)
+        except:
+            pass  # If we can't respond, just log the error
 
 async def get_starcitizen_api_data(endpoint: str) -> Optional[Dict]:
     """Get data from starcitizen-api.com using credentials"""
@@ -5604,7 +5611,12 @@ async def show_manufacturer_selection(interaction):
     
     # Create manufacturer selection view
     view = ManufacturerSelectionView(manufacturers)
-    await interaction.followup.send(embed=embed, view=view)
+    
+    # Respond to the interaction
+    if not interaction.response.is_done():
+        await interaction.response.send_message(embed=embed, view=view)
+    else:
+        await interaction.followup.send(embed=embed, view=view)
 
 async def display_ship_details(interaction, ship_data: Dict):
     """Display detailed ship information with enhanced image gallery and specifications"""
