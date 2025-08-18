@@ -30,6 +30,14 @@ class RSIPledgeScraper:
         self.scraper_task = None
         self.update_interval = 600  # 10 minutes
         
+        # Authentication setup
+        import os
+        self.auth_token = os.getenv('RSI_AUTH_TOKEN')
+        if self.auth_token:
+            logger.info("🔑 RSI authentication token loaded")
+        else:
+            logger.warning("⚠️ No RSI authentication token found")
+        
         # Categories to scrape (updated URLs for new RSI store structure)
         self.categories = {
             'ships': [
@@ -219,11 +227,33 @@ class RSIPledgeScraper:
         errors = 0
         
         try:
+            # Setup headers with authentication
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+                'Accept-Language': 'en-US,en;q=0.5',
+                'Accept-Encoding': 'gzip, deflate',
+                'Connection': 'keep-alive',
+                'Upgrade-Insecure-Requests': '1',
+                'Referer': 'https://robertsspaceindustries.com/',
+                'Cache-Control': 'no-cache',
+                'Pragma': 'no-cache'
+            }
+            
+            # Parse cookies from auth token
+            cookies = {}
+            if self.auth_token:
+                cookie_pairs = self.auth_token.split(';')
+                for pair in cookie_pairs:
+                    if '=' in pair:
+                        key, value = pair.strip().split('=', 1)
+                        cookies[key] = value
+                logger.info(f"🍪 Using {len(cookies)} authentication cookies")
+            
             async with aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(total=30),
-                headers={
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-                }
+                headers=headers,
+                cookies=cookies
             ) as session:
                 self.session = session
                 
