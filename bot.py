@@ -2230,15 +2230,26 @@ async def on_ready():
     print("✅ Added persistent SCBot verification view")
     print("✅ Added persistent giveaway view")
 
-    # Sync commands - Enable ONE TIME to fix connect button
+    # Sync commands - FORCE SYNC to fix all command registration issues
     try:
+        print("🔄 Starting command synchronization...")
         synced = await bot.tree.sync()
-        print(f"✅ Synced {len(synced)} commands")
+        print(f"✅ Successfully synced {len(synced)} commands globally:")
         for cmd in synced:
-            print(f"  📋 Synced command: {cmd.name}")
+            print(f"  📋 {cmd.name}: {cmd.description}")
+        
+        # Also sync to the main guild for immediate availability
+        guild_id = 872042429472178208  # CARTEL guild
+        guild = bot.get_guild(guild_id)
+        if guild:
+            guild_synced = await bot.tree.sync(guild=guild)
+            print(f"✅ Also synced {len(guild_synced)} commands to main guild")
+            
     except Exception as e:
         print(f"❌ Failed to sync commands: {e}")
-    print("✅ Command syncing completed for connect button fix")
+        import traceback
+        traceback.print_exc()
+    print("✅ Command synchronization completed")
 
     # Initialize and start splash rotator
     try:
