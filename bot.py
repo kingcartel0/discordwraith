@@ -2226,12 +2226,14 @@ async def on_ready():
     print("✅ Added persistent SCBot verification view")
     print("✅ Added persistent giveaway view")
 
-    # Sync commands
-    try:
-        synced = await bot.tree.sync()
-        print(f"✅ Synced {len(synced)} commands")
-    except Exception as e:
-        print(f"❌ Failed to sync commands: {e}")
+    # Sync commands - DISABLED to prevent Discord rate limits
+    # Use /sync_commands manually when needed
+    # try:
+    #     synced = await bot.tree.sync()
+    #     print(f"✅ Synced {len(synced)} commands")
+    # except Exception as e:
+    #     print(f"❌ Failed to sync commands: {e}")
+    print("⚠️ Automatic command syncing disabled - use /sync_commands manually")
 
     # Initialize and start splash rotator
     try:
@@ -4714,46 +4716,77 @@ async def get_pledge_store_ship_images(ship_name: str) -> List[str]:
         return []
 
 async def scrape_pledge_store_images(pledge_url: str) -> List[str]:
-    """Scrape images from RSI pledge store page"""
+    """Enhanced scraping of images from RSI pledge store page"""
     images = []
     
     try:
-        timeout = aiohttp.ClientTimeout(total=30)
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.5',
-            'Accept-Encoding': 'gzip, deflate, br',
-            'Cache-Control': 'no-cache',
-            'Pragma': 'no-cache'
-        }
+        # Import the enhanced crawler
+        from rsi_pledge_store_crawler import RSIPledgeStoreCrawler
         
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(pledge_url, headers=headers) as resp:
-                if resp.status == 200:
-                    from bs4 import BeautifulSoup
-                    html = await resp.text()
-                    soup = BeautifulSoup(html, 'html.parser')
-                    
-                    # Look for gallery images
-                    gallery_images = soup.find_all('img', class_=['js-gallery-image', 'gallery-image', 'pledge-image'])
-                    for img in gallery_images:
-                        src = img.get('src') or img.get('data-src')
-                        if src and isinstance(src, str) and 'robertsspaceindustries.com' in src:
-                            if not src.startswith('http'):
-                                src = f"https://robertsspaceindustries.com{src}"
-                            images.append(src)
-                    
-                    # Look for hero images
-                    hero_images = soup.find_all('img', class_=['hero-image', 'concept-image', 'ship-image'])
-                    for img in hero_images:
-                        src = img.get('src') or img.get('data-src')
-                        if src and isinstance(src, str) and 'robertsspaceindustries.com' in src:
-                            if not src.startswith('http'):
-                                src = f"https://robertsspaceindustries.com{src}"
-                            images.append(src)
-                    
-                    logger.info(f"✅ Scraped {len(images)} images from pledge store")
+        crawler = RSIPledgeStoreCrawler()
+        try:
+            ship_data = await crawler.crawl_ship_page(pledge_url)
+            if ship_data and ship_data.get('images'):
+                images.extend(ship_data['images'])
+        finally:
+            await crawler.close()
+            
+        # Fallback to basic scraping if crawler fails
+        if not images:
+            timeout = aiohttp.ClientTimeout(total=30)
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+                'Accept-Language': 'en-US,en;q=0.9',
+                'Accept-Encoding': 'gzip, deflate, br',
+                'Cache-Control': 'no-cache',
+                'Pragma': 'no-cache'
+            }
+            
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.get(pledge_url, headers=headers) as resp:
+                    if resp.status == 200:
+                        from bs4 import BeautifulSoup
+                        html = await resp.text()
+                        soup = BeautifulSoup(html, 'html.parser')
+                        
+                        # Enhanced image selectors matching RSI structure
+                        image_selectors = [
+                            '.swiper-slide img',  # Swiper carousel images
+                            '.orion-c-slideShow_slide img',  # Slideshow images
+                            '.a-image__img',  # Image component images
+                            'img[src*="media"]',
+                            'img[src*="/i/"]',  # RSI image service paths
+                            'img[data-src*="media"]',
+                            '.gallery img',
+                            '.hero-image img',
+                            '.ship-image img',
+                            '.concept-image img',
+                            '.js-gallery-image',
+                            '.pledge-image',
+                            'img[class*="ship"]',
+                            'img[class*="gallery"]',
+                            'img[loading="lazy"]'  # Lazy loaded images
+                        ]
+                        
+                        found_images = set()
+                        for selector in image_selectors:
+                            imgs = soup.select(selector)
+                            for img in imgs:
+                                src = img.get('src') or img.get('data-src') or img.get('data-original')
+                                if src:
+                                    if src.startswith('/'):
+                                        src = f"https://robertsspaceindustries.com{src}"
+                                    
+                                                    # Enhanced filtering for ship-related images
+                                    if (any(keyword in src.lower() for keyword in ['media', 'ship', 'concept', 'gallery', '/i/', 'pledge', 'resize(']) 
+                                        and not any(exclude in src.lower() for exclude in ['thumb', 'icon', 'logo', 'favicon'])
+                                        and any(ext in src.lower() for ext in ['.jpg', '.jpeg', '.png', '.webp'])
+                                        and src not in found_images):
+                                        found_images.add(src)
+                                        images.append(src)
+                        
+                        logger.info(f"✅ Scraped {len(images)} images from pledge store")
                     
     except Exception as e:
         logger.warning(f"⚠️ Error scraping pledge store images: {e}")
@@ -5402,25 +5435,67 @@ class ShipGalleryView(discord.ui.View):
     
     async def previous_image(self, interaction: discord.Interaction):
         """Navigate to previous image"""
-        if self.current_index > 0:
-            self.current_index -= 1
-            await self.update_embed(interaction)
+        try:
+            if self.current_index > 0:
+                self.current_index -= 1
+                await self.update_embed(interaction)
+            else:
+                await interaction.response.defer()
+        except Exception as e:
+            logger.error(f"❌ Error in previous_image: {e}")
+            await interaction.response.defer()
     
     async def next_image(self, interaction: discord.Interaction):
         """Navigate to next image"""
-        if self.current_index < len(self.images) - 1:
-            self.current_index += 1
-            await self.update_embed(interaction)
+        try:
+            if self.current_index < len(self.images) - 1:
+                self.current_index += 1
+                await self.update_embed(interaction)
+            else:
+                await interaction.response.defer()
+        except Exception as e:
+            logger.error(f"❌ Error in next_image: {e}")
+            await interaction.response.defer()
     
     async def update_embed(self, interaction: discord.Interaction):
         """Update embed with current image"""
-        embed = interaction.message.embeds[0].copy()
-        embed.set_image(url=self.images[self.current_index])
-        
-        # Update button states
-        self.update_buttons()
-        
-        await interaction.response.edit_message(embed=embed, view=self)
+        try:
+            # Get the current embed and update the image
+            original_embed = interaction.message.embeds[0] if interaction.message.embeds else None
+            if not original_embed:
+                await interaction.response.defer()
+                return
+            
+            # Create new embed with same content but new image
+            embed = discord.Embed(
+                title=original_embed.title,
+                description=original_embed.description,
+                color=original_embed.color,
+                timestamp=original_embed.timestamp
+            )
+            
+            # Copy all fields
+            for field in original_embed.fields:
+                embed.add_field(name=field.name, value=field.value, inline=field.inline)
+            
+            # Set the new image
+            if self.current_index < len(self.images):
+                embed.set_image(url=self.images[self.current_index])
+            
+            # Keep original thumbnail and footer
+            if original_embed.thumbnail:
+                embed.set_thumbnail(url=original_embed.thumbnail.url)
+            if original_embed.footer:
+                embed.set_footer(text=original_embed.footer.text, icon_url=original_embed.footer.icon_url)
+            
+            # Update button states
+            self.update_buttons()
+            
+            await interaction.response.edit_message(embed=embed, view=self)
+            
+        except Exception as e:
+            logger.error(f"❌ Error updating embed: {e}")
+            await interaction.response.defer()
 
 @bot.tree.command(name="universe", description="🌌 Get Star Citizen universe information")
 @app_commands.describe(
@@ -6007,20 +6082,22 @@ async def on_ready():
     activity = discord.Activity(type=discord.ActivityType.watching, name="Star Citizen Universe")
     await bot.change_presence(status=discord.Status.online, activity=activity)
     
-    # Auto-sync commands on startup (only for main guild to avoid rate limits)
-    try:
-        main_guild_id = 872042429472178208  # CARTEL guild
-        main_guild = bot.get_guild(main_guild_id)
-        if main_guild:
-            synced = await bot.tree.sync(guild=main_guild)
-            print(f'✅ Synced {len(synced)} commands to {main_guild.name}')
-        
-        # Also sync globally but less frequently
-        synced_global = await bot.tree.sync()
-        print(f'✅ Synced {len(synced_global)} commands globally')
-        
-    except Exception as e:
-        print(f'❌ Failed to sync commands: {e}')
+    # Auto-sync commands on startup - DISABLED to prevent Discord rate limits
+    # Use /sync_commands manually when needed
+    # try:
+    #     main_guild_id = 872042429472178208  # CARTEL guild
+    #     main_guild = bot.get_guild(main_guild_id)
+    #     if main_guild:
+    #         synced = await bot.tree.sync(guild=main_guild)
+    #         print(f'✅ Synced {len(synced)} commands to {main_guild.name}')
+    #     
+    #     # Also sync globally but less frequently
+    #     synced_global = await bot.tree.sync()
+    #     print(f'✅ Synced {len(synced_global)} commands globally')
+    #     
+    # except Exception as e:
+    #     print(f'❌ Failed to sync commands: {e}')
+    print("⚠️ Automatic command syncing disabled - use /sync_commands manually")
     
     # Initialize error logger
     setup_error_logger(bot)

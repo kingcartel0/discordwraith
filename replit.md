@@ -5,6 +5,7 @@ The CARTEL Discord bot is a comprehensive ecosystem for Star Citizen organizatio
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
+Technical preferences: Automatic slash command syncing disabled to prevent Discord rate limits - use /sync_commands manually when needed.
 
 ## System Architecture
 
