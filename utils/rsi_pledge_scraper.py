@@ -59,29 +59,13 @@ class RSIPledgeScraper:
                 '/pledge/ships/starter-ships'
             ],
             'vehicles': [
-                '/pledge/vehicles',
-                '/pledge/vehicles/ground',
-                '/pledge/vehicles/wheeled',
-                '/pledge/vehicles/tracked',
-                '/pledge/vehicles/hover',
-                '/pledge/vehicles/mining',
-                '/pledge/vehicles/utility',
-                '/pledge/vehicles/racing',
-                '/pledge/vehicles/military'
+                '/pledge',  # Main pledge store covers vehicles too
             ],
             'paints': [
-                '/pledge/paints',
-                '/pledge/ship-paints',
-                '/pledge/vehicle-paints'
+                '/pledge',  # Main pledge store covers paints too  
             ],
             'extras': [
-                '/pledge/extras',
-                '/pledge/add-ons',
-                '/pledge/upgrades',
-                '/pledge/merchandise',
-                '/pledge/game-packages',
-                '/pledge/squadron-42-packages',
-                '/pledge/combo-packages'
+                '/pledge',  # Main pledge store covers extras too
             ]
         }
         

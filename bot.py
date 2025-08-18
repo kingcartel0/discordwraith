@@ -6617,50 +6617,7 @@ async def sync_commands(interaction: discord.Interaction):
     except Exception as e:
         await interaction.followup.send(f"❌ Error syncing commands: {str(e)}")
 
-@bot.event
-async def on_ready():
-    """Called when the bot is ready"""
-    print(f'✅ {bot.user} has connected to Discord!')
-    print(f'📊 Connected to {len(bot.guilds)} guilds')
-    
-    # Set bot status
-    activity = discord.Activity(type=discord.ActivityType.watching, name="Star Citizen Universe")
-    await bot.change_presence(status=discord.Status.online, activity=activity)
-    
-    # Auto-sync commands on startup - DISABLED to prevent Discord rate limits
-    # Commands already synced successfully - use /sync_commands manually when needed
-    # try:
-    #     synced_global = await bot.tree.sync()
-    #     print(f'✅ Synced {len(synced_global)} commands globally')
-    # except Exception as e:
-    #     print(f'❌ Failed to sync commands: {e}')
-    print("⚠️ Automatic command syncing disabled - use /sync_commands manually")
-    
-    # Initialize error logger
-    setup_error_logger(bot)
-    
-    # Log workflow start
-    await log_workflow_start("Main Discord Bot", "Main Discord Bot connected successfully")
-    
-    # Start SC events monitoring
-    try:
-        global enhanced_sc_updates, wow_updates_tracker, channel_reposter
-        
-        # Initialize Enhanced SC Updates
-        enhanced_sc_updates = EnhancedSCUpdates(bot)
-        await enhanced_sc_updates.start_monitoring()
-        
-        # Initialize WoW Updates Tracker
-        wow_updates_tracker = WoWUpdatesTracker(bot)
-        
-        # Initialize Channel Follower Reposter
-        channel_reposter = ChannelFollowerReposter(bot)
-        
-        print("✅ All trackers initialized successfully")
-        
-    except Exception as e:
-        print(f"❌ Error initializing trackers: {e}")
-        await log_error("tracker_init_error", e, {"component": "tracker_initialization"})
+
 
 # Run the bot
 if __name__ == "__main__":
