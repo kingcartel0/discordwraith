@@ -21,6 +21,10 @@ async def force_sync():
         print(f'Bot logged in as {bot.user}')
         
         try:
+            # Get main guild
+            guild_id = 872042429472178208
+            guild = bot.get_guild(guild_id)
+            
             # Clear all commands first (both guild and global)
             bot.tree.clear_commands(guild=None)  # Clear global commands
             if guild:
@@ -32,8 +36,6 @@ async def force_sync():
             print(f'✅ Synced {len(synced_global)} commands globally')
             
             # Sync to main guild
-            guild_id = 872042429472178208
-            guild = bot.get_guild(guild_id)
             if guild:
                 synced_guild = await bot.tree.sync(guild=guild)
                 print(f'✅ Synced {len(synced_guild)} commands to guild')

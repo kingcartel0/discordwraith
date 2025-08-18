@@ -90,21 +90,21 @@ class RSIShipDatabase:
         """Search ships in database"""
         try:
             search_query = '''
-                SELECT ship_name, manufacturer, size, focus, role, 
-                       price_pledge, price_auec, length, beam, height,
-                       crew_min, crew_max, max_speed, cargo_capacity,
-                       description, image_url, wiki_url, store_url
-                FROM rsi_ships 
-                WHERE ship_name ILIKE %s 
+                SELECT name, manufacturer, size, focus, role, 
+                       price_usd, cargo_capacity, length, beam, height,
+                       crew_min, crew_max, max_speed, 
+                       description, primary_image_url, store_url, type
+                FROM rsi_comprehensive_ships 
+                WHERE name ILIKE %s 
                    OR manufacturer ILIKE %s
-                   OR to_tsvector('english', ship_name) @@ plainto_tsquery('english', %s)
+                   OR to_tsvector('english', name) @@ plainto_tsquery('english', %s)
                 ORDER BY 
                     CASE 
-                        WHEN ship_name ILIKE %s THEN 1
-                        WHEN ship_name ILIKE %s THEN 2
+                        WHEN name ILIKE %s THEN 1
+                        WHEN name ILIKE %s THEN 2
                         ELSE 3
                     END,
-                    ship_name
+                    name
                 LIMIT %s
             '''
             
@@ -126,18 +126,19 @@ class RSIShipDatabase:
                     'focus': row[3],
                     'role': row[4],
                     'price_pledge': float(row[5]) if row[5] else None,
-                    'price_auec': int(row[6]) if row[6] else None,
+                    'price_usd': float(row[5]) if row[5] else None,
+                    'cargo_capacity': row[6],
                     'length': float(row[7]) if row[7] else None,
                     'beam': float(row[8]) if row[8] else None,
                     'height': float(row[9]) if row[9] else None,
                     'crew_min': row[10],
                     'crew_max': row[11],
                     'max_speed': row[12],
-                    'cargo_capacity': row[13],
-                    'description': row[14],
-                    'image_url': row[15],
-                    'wiki_url': row[16],
-                    'store_url': row[17]
+                    'description': row[13],
+                    'image_url': row[14],
+                    'primary_image_url': row[14],
+                    'store_url': row[15],
+                    'type': row[16]
                 })
             
             return ships

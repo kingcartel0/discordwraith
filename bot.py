@@ -55,6 +55,7 @@ from utils.channel_follower_reposter import ChannelFollowerReposter
 
 # Import RSI Ship Database and Pledge Scraper
 from utils.rsi_ship_database import rsi_ship_db
+from utils.enhanced_ship_embed_system import enhanced_ship_embed_system
 from utils.rsi_pledge_scraper import rsi_pledge_scraper
 
 # Initialize Enhanced Star Citizen Updates (will be set when bot is ready)
@@ -5047,8 +5048,8 @@ async def ship_search_command(interaction: discord.Interaction, ship_name: str):
     await interaction.response.defer()
     
     try:
-        # Search for ships using both the database and scraper
-        ships = await rsi_pledge_scraper.search_items(ship_name, limit=10)
+        # Search for ships using the comprehensive ship database
+        ships = await rsi_ship_db.search_ships(ship_name, limit=10)
         
         if not ships:
             # No ships found
@@ -5061,52 +5062,40 @@ async def ship_search_command(interaction: discord.Interaction, ship_name: str):
             await interaction.followup.send(embed=embed)
             return
         
-        # Single ship result
-        if len(ships) == 1:
-            ship = ships[0]
-            embed = create_comprehensive_ship_embed(ship)
-            view = create_comprehensive_ship_view(ships, ship_name)
-            await interaction.followup.send(embed=embed, view=view)
-            return
+        # Use enhanced navigation system for all results
+        from utils.ship_navigation_view import ShipNavigationView
         
-        # Multiple ships found
-        embed = discord.Embed(
-            title="🔍 Ship Search Results",
-            description=f"Found **{len(ships)}** ships matching **{ship_name}**.\nSelect a ship below to view detailed specifications.",
-            color=0x00D4FF
+        # Create navigation view for ships
+        ship_view = ShipNavigationView(ships, 0, interaction.user.id)
+        current_ship = ships[0]
+        
+        # Get images for first ship
+        ship_view.ship_images = await ship_view.get_ship_images(current_ship)
+        
+        # Create enhanced embed
+        embed, _ = await enhanced_ship_embed_system.create_detailed_ship_embed(
+            current_ship, 
+            interaction.user
         )
         
-        # Add a preview of found ships
-        ship_list = []
-        for i, ship in enumerate(ships[:5]):  # Show first 5
-            name = ship.get('name', 'Unknown Ship')
-            manufacturer = ship.get('manufacturer', 'Unknown')
-            role = ship.get('role', ship.get('focus', ''))
-            
-            ship_preview = f"**{name}**"
-            if manufacturer != 'Unknown':
-                ship_preview += f" ({manufacturer})"
-            if role:
-                ship_preview += f" - {role}"
-            
-            ship_list.append(ship_preview)
+        # Update embed with navigation info
+        embed.title = f"🚀 {current_ship.get('name', 'Unknown Ship')} (1/{len(ships)})"
         
-        if len(ships) > 5:
-            ship_list.append(f"*...and {len(ships) - 5} more*")
+        # Set first image if available
+        if ship_view.ship_images:
+            embed.set_image(url=ship_view.ship_images[0])
+            if len(ship_view.ship_images) > 1:
+                embed.add_field(
+                    name="📸 Images",
+                    value=f"Image 1/{len(ship_view.ship_images)}",
+                    inline=True
+                )
         
-        embed.add_field(
-            name="📋 Found Ships",
-            value="\n".join(ship_list),
-            inline=False
-        )
+        # Update button states
+        ship_view.update_button_states()
         
-        embed.set_footer(text="Use the dropdown below to select a ship")
-        
-        # Show first ship's embed initially
-        first_ship_embed = create_comprehensive_ship_embed(ships[0])
-        view = create_comprehensive_ship_view(ships, ship_name)
-        
-        await interaction.followup.send(embed=first_ship_embed, view=view)
+        message = await interaction.followup.send(embed=embed, view=ship_view)
+        ship_view.message = message
         
     except Exception as e:
         logger.error(f"❌ Error in ship search command: {e}")
@@ -5541,21 +5530,25 @@ async def get_manufacturers() -> List[Dict]:
         }
         
         async with get_db_connection() as conn:
-            # Get ship counts by manufacturer code from ships table
-            ship_counts = {}
-            for ship_code, mfr_name in manufacturer_code_mapping.items():
-                count_result = await conn.fetchval("""
-                    SELECT COUNT(*) FROM ships WHERE manufacturer_code = $1
-                """, ship_code)
-                ship_counts[mfr_name] = count_result or 0
+            # Get ship counts by manufacturer from comprehensive ships table
+            ship_counts_result = await conn.fetch("""
+                SELECT manufacturer, COUNT(*) as ship_count 
+                FROM rsi_comprehensive_ships 
+                GROUP BY manufacturer
+            """)
             
-            # Get manufacturers with proper mapping
+            ship_counts = {}
+            for row in ship_counts_result:
+                manufacturer_name = row['manufacturer'].lower().replace(' ', '-')
+                ship_counts[manufacturer_name] = row['ship_count']
+            
+            # Get manufacturers from comprehensive ships data
             rows = await conn.fetch("""
-                SELECT short_name, name, logo_url 
-                FROM manufacturers 
-                WHERE short_name = ANY($1)
-                ORDER BY name
-            """, list(manufacturer_code_mapping.values()))
+                SELECT DISTINCT manufacturer as name,
+                       LOWER(REPLACE(manufacturer, ' ', '-')) as short_name
+                FROM rsi_comprehensive_ships 
+                ORDER BY manufacturer
+            """)
             
             manufacturers = []
             for row in rows:
@@ -5564,7 +5557,7 @@ async def get_manufacturers() -> List[Dict]:
                     manufacturers.append({
                         "name": row['name'],
                         "code": row['short_name'], 
-                        "logo": row['logo_url'],
+                        "logo": f"https://starcitizen.tools/images/thumb/b/bb/{row['name'].replace(' ', '_')}_logo.svg/120px-{row['name'].replace(' ', '_')}_logo.svg.png",
                         "ship_count": ship_count
                     })
             
@@ -5608,31 +5601,35 @@ async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
         async with get_db_connection() as conn:
             rows = await conn.fetch("""
                 SELECT s.*, 
-                       ARRAY_AGG(si.image_url ORDER BY si.order_index) as images
-                FROM ships s 
-                LEFT JOIN ship_images si ON s.id = si.ship_id
-                WHERE s.manufacturer_code = $1 
-                GROUP BY s.id, s.name, s.ship_type, s.size, s.price, s.concept, 
-                         s.length, s.beam, s.height, s.crew, s.cargo_capacity, 
-                         s.description, s.pledge_url
-                ORDER BY s.concept ASC, s.price ASC
-            """, ship_manufacturer_code)
+                       ARRAY_AGG(si.image_url ORDER BY si.sort_order) as images
+                FROM rsi_comprehensive_ships s 
+                LEFT JOIN rsi_ship_images si ON s.ship_id = si.ship_id
+                WHERE s.manufacturer ILIKE $1 
+                GROUP BY s.id, s.name, s.type, s.size, s.price_usd, s.concept, 
+                         s.length, s.beam, s.height, s.crew_min, s.crew_max, s.cargo_capacity, 
+                         s.description, s.store_url, s.flight_ready
+                ORDER BY s.concept ASC, s.price_usd ASC
+            """, f"%{manufacturer_code}%")
             
             ships = []
             for row in rows:
                 ship_data = {
                     "name": row['name'],
-                    "type": row['ship_type'],
+                    "type": row['type'],
                     "size": row['size'],
-                    "price": float(row['price']) if row['price'] else None,
+                    "price": float(row['price_usd']) if row['price_usd'] else None,
+                    "price_usd": float(row['price_usd']) if row['price_usd'] else None,
                     "concept": row['concept'],
+                    "flight_ready": row['flight_ready'],
                     "length": float(row['length']) if row['length'] else None,
                     "beam": float(row['beam']) if row['beam'] else None,
                     "height": float(row['height']) if row['height'] else None,
-                    "crew": row['crew'],
+                    "crew_min": row['crew_min'],
+                    "crew_max": row['crew_max'],
                     "cargo_capacity": row['cargo_capacity'],
                     "description": row['description'],
-                    "pledge_url": row['pledge_url'],
+                    "pledge_url": row['store_url'],
+                    "store_url": row['store_url'],
                     "images": [img for img in row['images'] if img] if row['images'] else []
                 }
                 ships.append(ship_data)
@@ -6040,43 +6037,41 @@ class ManufacturerSelect(discord.ui.Select):
             await interaction.followup.send(f"❌ No ships found for {manufacturer['name']}.", ephemeral=True)
             return
         
-        # Create ship list embed
-        embed = discord.Embed(
-            title=f"🏭 {manufacturer['name']} Ships",
-            description=f"Browse {len(ships)} ships from {manufacturer['name']}",
-            color=0x00B4D8,
-            timestamp=datetime.now(timezone.utc)
+        # Use enhanced navigation system for manufacturer ships
+        from utils.ship_navigation_view import ShipNavigationView
+        
+        # Create navigation view for manufacturer ships
+        ship_view = ShipNavigationView(ships, 0, interaction.user.id)
+        current_ship = ships[0]
+        
+        # Get images for first ship
+        ship_view.ship_images = await ship_view.get_ship_images(current_ship)
+        
+        # Create enhanced embed
+        embed, _ = await enhanced_ship_embed_system.create_detailed_ship_embed(
+            current_ship, 
+            interaction.user
         )
         
-        # Add manufacturer logo if available
-        if manufacturer.get('logo'):
-            embed.set_thumbnail(url=manufacturer['logo'])
+        # Update embed with manufacturer context
+        embed.title = f"🏭 {current_ship.get('name', 'Unknown Ship')} (1/{len(ships)})"
+        embed.description = f"**{manufacturer['name']} Ships**\n" + (embed.description or "")
         
-        # List ships (max 25 fields)
-        for i, ship in enumerate(ships[:25]):
-            ship_name = ship.get('name', 'Unknown')
-            ship_type = ship.get('type', 'Unknown Type')
-            ship_price = f"${ship.get('price', 'TBD')}" if ship.get('price') else "Price TBD"
-            concept_status = "🎨" if ship.get('concept', False) else "✅"
-            
-            embed.add_field(
-                name=f"{concept_status} {ship_name}",
-                value=f"{ship_type} • {ship_price}",
-                inline=True
-            )
+        # Set first image if available
+        if ship_view.ship_images:
+            embed.set_image(url=ship_view.ship_images[0])
+            if len(ship_view.ship_images) > 1:
+                embed.add_field(
+                    name="📸 Images",
+                    value=f"Image 1/{len(ship_view.ship_images)}",
+                    inline=True
+                )
         
-        if len(ships) > 25:
-            embed.add_field(
-                name="📝 Note",
-                value=f"Showing first 25 of {len(ships)} ships",
-                inline=False
-            )
+        # Update button states
+        ship_view.update_button_states()
         
-        embed.set_footer(text=f"{manufacturer['name']} • CARTEL Ship Database", icon_url="https://robertsspaceindustries.com/favicon.ico")
-        
-        # Create ship selection view
-        view = ShipSelectionView(ships[:25], manufacturer)
-        await interaction.followup.send(embed=embed, view=view)
+        message = await interaction.followup.send(embed=embed, view=ship_view)
+        ship_view.message = message
 
 
 class ShipSelectionView(discord.ui.View):
