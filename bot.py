@@ -2226,14 +2226,14 @@ async def on_ready():
     print("✅ Added persistent SCBot verification view")
     print("✅ Added persistent giveaway view")
 
-    # Sync commands - ONE-TIME SYNC to register /sync_commands command
-    # After this, use /sync_commands manually to avoid rate limits
-    try:
-        synced = await bot.tree.sync()
-        print(f"✅ One-time sync: {len(synced)} commands registered (including /sync_commands)")
-        print("📝 Use /sync_commands for future updates to avoid rate limits")
-    except Exception as e:
-        print(f"❌ Failed to register commands: {e}")
+    # Sync commands - DISABLED to prevent Discord rate limits
+    # Commands already synced successfully - use /sync_commands manually when needed
+    # try:
+    #     synced = await bot.tree.sync()
+    #     print(f"✅ Synced {len(synced)} commands")
+    # except Exception as e:
+    #     print(f"❌ Failed to sync commands: {e}")
+    print("⚠️ Automatic command syncing disabled - use /sync_commands manually")
 
     # Initialize and start splash rotator
     try:
@@ -4581,9 +4581,9 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
         await interaction.response.send_message("❌ Error searching for verification.", ephemeral=True)
 
 # Comprehensive Star Citizen Ship Commands with StarCitizen API Integration
-@bot.tree.command(name="ship", description="Browse Star Citizen ships from the pledge store with manufacturer logos and galleries")
-@app_commands.describe(ship_name="Optional: Search for a specific ship by name")
-async def ship_command(interaction: discord.Interaction, ship_name: str = None):
+@bot.tree.command(name="ship-search", description="Search Star Citizen ships and vehicles from the complete RSI pledge store database")
+@app_commands.describe(ship_name="Optional: Search for a specific ship/vehicle by name")
+async def ship_search_command(interaction: discord.Interaction, ship_name: str = None):
     """Comprehensive ship browser with manufacturer selection and image galleries"""
     await interaction.response.defer()
     
@@ -4889,117 +4889,132 @@ async def get_wiki_image_url(image_title: str) -> Optional[str]:
     return None
 
 async def get_manufacturers() -> List[Dict]:
-    """Get all ship manufacturers with high-quality logos"""
-    # Enhanced manufacturers with high-quality logos from multiple sources
-    manufacturers = [
-        {"name": "Aegis Dynamics", "code": "AEGS", "logo": "https://starcitizen.tools/images/thumb/1/10/Aegis_logo.svg/200px-Aegis_logo.svg.png"},
-        {"name": "Anvil Aerospace", "code": "ANVL", "logo": "https://starcitizen.tools/images/thumb/f/f4/Anvil_logo.svg/200px-Anvil_logo.svg.png"},
-        {"name": "ARGO Astronautics", "code": "ARGO", "logo": "https://starcitizen.tools/images/thumb/8/80/ARGO_logo.svg/200px-ARGO_logo.svg.png"},
-        {"name": "Banu", "code": "BANU", "logo": "https://starcitizen.tools/images/thumb/a/a6/Banu_logo.svg/200px-Banu_logo.svg.png"},
-        {"name": "Consolidated Outland", "code": "CNOU", "logo": "https://starcitizen.tools/images/thumb/f/f8/Consolidated_Outland_logo.svg/200px-Consolidated_Outland_logo.svg.png"},
-        {"name": "Crusader Industries", "code": "CRSD", "logo": "https://starcitizen.tools/images/thumb/3/3d/Crusader_logo.svg/200px-Crusader_logo.svg.png"},
-        {"name": "Drake Interplanetary", "code": "DRAK", "logo": "https://starcitizen.tools/images/thumb/6/69/Drake_logo.svg/200px-Drake_logo.svg.png"},
-        {"name": "Esperia", "code": "ESPR", "logo": "https://starcitizen.tools/images/thumb/e/ea/Esperia_logo.svg/200px-Esperia_logo.svg.png"},
-        {"name": "MISC", "code": "MISC", "logo": "https://starcitizen.tools/images/thumb/e/e3/MISC_logo.svg/200px-MISC_logo.svg.png"},
-        {"name": "Origin Jumpworks", "code": "ORIG", "logo": "https://starcitizen.tools/images/thumb/b/bd/Origin_logo.svg/200px-Origin_logo.svg.png"},
-        {"name": "Roberts Space Industries", "code": "RSI", "logo": "https://starcitizen.tools/images/thumb/c/c7/RSI_logo.svg/200px-RSI_logo.svg.png"},
-        {"name": "Vanduul", "code": "VNDL", "logo": "https://starcitizen.tools/images/thumb/c/ca/Vanduul_logo.svg/200px-Vanduul_logo.svg.png"},
-        {"name": "Xi'an", "code": "XIAN", "logo": "https://starcitizen.tools/images/thumb/6/6a/Xi%27an_logo.svg/200px-Xi%27an_logo.svg.png"},
-        {"name": "Tumbril", "code": "TMBL", "logo": "https://starcitizen.tools/images/thumb/d/d7/Tumbril_logo.svg/200px-Tumbril_logo.svg.png"},
-        {"name": "Mirai", "code": "MRAI", "logo": "https://starcitizen.tools/images/thumb/8/8d/Mirai_logo.svg/200px-Mirai_logo.svg.png"},
-        {"name": "Greycat Industrial", "code": "GRIN", "logo": "https://starcitizen.tools/images/thumb/7/71/Greycat_logo.svg/200px-Greycat_logo.svg.png"},
-        {"name": "Aopoa", "code": "XNAA", "logo": "https://starcitizen.tools/images/thumb/1/19/Aopoa_logo.svg/200px-Aopoa_logo.svg.png"}
-    ]
+    """Get all ship manufacturers from database"""
+    try:
+        from utils.database_connection import get_db_connection
+        
+        async with get_db_connection() as conn:
+            rows = await conn.fetch("""
+                SELECT code, name, logo_url, 
+                       COUNT(s.id) as ship_count
+                FROM manufacturers m 
+                LEFT JOIN ships s ON m.code = s.manufacturer_code 
+                GROUP BY m.code, m.name, m.logo_url 
+                ORDER BY ship_count DESC, m.name
+            """)
+            
+            manufacturers = []
+            for row in rows:
+                manufacturers.append({
+                    "name": row['name'],
+                    "code": row['code'], 
+                    "logo": row['logo_url'],
+                    "ship_count": row['ship_count']
+                })
+            
+            if manufacturers:
+                logger.info(f"✅ Loaded {len(manufacturers)} manufacturers from database")
+                return manufacturers
+                
+    except Exception as e:
+        logger.warning(f"⚠️ Error loading manufacturers from database: {e}")
     
-    # Try to get fresh data from API
-    api_data = await get_starcitizen_api_data("manufacturers")
-    if api_data and api_data.get('success') and api_data.get('data'):
-        try:
-            # Update manufacturers with API data if available
-            api_manufacturers = api_data['data']
-            for manufacturer in manufacturers:
-                for api_mfr in api_manufacturers:
-                    if api_mfr.get('code') == manufacturer['code']:
-                        manufacturer.update(api_mfr)
-                        break
-        except Exception as e:
-            logger.warning(f"⚠️ Error processing manufacturer API data: {e}")
-    
-    return manufacturers
+    # If database fails, return empty list - scraper will populate it
+    logger.warning("⚠️ No manufacturers found in database - run RSI scraper to populate data")
+    return []
 
 async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
-    """Get ships for a specific manufacturer"""
-    # Try API first
-    api_data = await get_starcitizen_api_data(f"ships/manufacturer/{manufacturer_code}")
-    if api_data and api_data.get('success') and api_data.get('data'):
-        return api_data['data']
+    """Get ships for a specific manufacturer from database"""
+    try:
+        from utils.database_connection import get_db_connection
+        
+        async with get_db_connection() as conn:
+            rows = await conn.fetch("""
+                SELECT s.*, 
+                       ARRAY_AGG(si.image_url ORDER BY si.order_index) as images
+                FROM ships s 
+                LEFT JOIN ship_images si ON s.id = si.ship_id
+                WHERE s.manufacturer_code = $1 
+                GROUP BY s.id, s.name, s.ship_type, s.size, s.price, s.concept, 
+                         s.length, s.beam, s.height, s.crew, s.cargo_capacity, 
+                         s.description, s.pledge_url
+                ORDER BY s.concept ASC, s.price ASC
+            """, manufacturer_code)
+            
+            ships = []
+            for row in rows:
+                ship_data = {
+                    "name": row['name'],
+                    "type": row['ship_type'],
+                    "size": row['size'],
+                    "price": float(row['price']) if row['price'] else None,
+                    "concept": row['concept'],
+                    "length": float(row['length']) if row['length'] else None,
+                    "beam": float(row['beam']) if row['beam'] else None,
+                    "height": float(row['height']) if row['height'] else None,
+                    "crew": row['crew'],
+                    "cargo_capacity": row['cargo_capacity'],
+                    "description": row['description'],
+                    "pledge_url": row['pledge_url'],
+                    "images": [img for img in row['images'] if img] if row['images'] else []
+                }
+                ships.append(ship_data)
+            
+            if ships:
+                logger.info(f"✅ Loaded {len(ships)} ships for {manufacturer_code} from database")
+                return ships
+                
+    except Exception as e:
+        logger.warning(f"⚠️ Error loading ships from database: {e}")
     
-    # Comprehensive fallback ship data - Note: Images will be fetched from Star Citizen API when available
-    fallback_ships = {
-        "AEGS": [
-            {"name": "Avenger Titan", "size": "Small", "type": "Multi-role", "price": 70, "concept": False, "length": 22.5, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/aegis-avenger/Avenger-Titan"},
-            {"name": "Gladius", "size": "Small", "type": "Fighter", "price": 90, "concept": False, "length": 22, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/gladius/Gladius"},
-            {"name": "Sabre", "size": "Medium", "type": "Stealth Fighter", "price": 170, "concept": False, "length": 24, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/sabre/Sabre"},
-            {"name": "Vanguard Warden", "size": "Heavy", "type": "Heavy Fighter", "price": 260, "concept": False, "length": 38, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/vanguard/Vanguard-Warden"},
-            {"name": "Redeemer", "size": "Medium", "type": "Gunship", "price": 330, "concept": False, "length": 46, "crew": "6", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/redeemer/Redeemer"},
-            {"name": "Idris-P", "size": "Capital", "type": "Frigate", "price": 1500, "concept": True, "length": 239, "crew": "28", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/idris/Idris-P"},
-            {"name": "Javelin", "size": "Capital", "type": "Destroyer", "price": 3000, "concept": True, "length": 470, "crew": "80", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/javelin/Javelin"},
-        ],
-        "ANVL": [
-            {"name": "Hornet F7C", "size": "Medium", "type": "Fighter", "price": 110, "concept": False, "length": 22.5, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/hornet/F7C-Hornet"},
-            {"name": "Hurricane", "size": "Medium", "type": "Heavy Fighter", "price": 195, "concept": False, "length": 22, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/hurricane/Hurricane"},
-            {"name": "Hawk", "size": "Small", "type": "Bounty Hunter", "price": 100, "concept": False, "length": 16, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/hawk/Hawk"},
-            {"name": "Terrapin", "size": "Medium", "type": "Reconnaissance", "price": 220, "concept": False, "length": 24, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/terrapin/Terrapin"},
-            {"name": "Crucible", "size": "Large", "type": "Repair", "price": 440, "concept": True, "length": 90, "crew": "4", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crucible/Crucible"},
-        ],
-        "ORIG": [
-            {"name": "300i", "size": "Small", "type": "Touring", "price": 65, "concept": False, "length": 27, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/300-series/300i"},
-            {"name": "325a", "size": "Small", "type": "Interdiction", "price": 75, "concept": False, "length": 27, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/300-series/325a"},
-            {"name": "890 Jump", "size": "Capital", "type": "Luxury Yacht", "price": 950, "concept": False, "length": 210, "crew": "12", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/890-jump/890-Jump"},
-            {"name": "600i", "size": "Large", "type": "Multi-role", "price": 475, "concept": False, "length": 91, "crew": "5", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/600-series/600i-Explorer"},
-            {"name": "Pioneer", "size": "Capital", "type": "Base Building", "price": 850, "concept": True, "length": 170, "crew": "6", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/pioneer/Pioneer"},
-        ],
-        "RSI": [
-            {"name": "Aurora MR", "size": "Small", "type": "Starter", "price": 30, "concept": False, "length": 18, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/rsi-aurora/Aurora-MR"},
-            {"name": "Constellation Andromeda", "size": "Large", "type": "Multi-crew", "price": 240, "concept": False, "length": 61, "crew": "4", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/rsi-constellation/Constellation-Andromeda"},
-            {"name": "Mantis", "size": "Small", "type": "Interdiction", "price": 150, "concept": False, "length": 60, "crew": "3", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/mantis/Mantis"},
-            {"name": "Perseus", "size": "Large", "type": "Gunship", "price": 675, "concept": True, "length": 100, "crew": "6", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/perseus/Perseus"},
-            {"name": "Polaris", "size": "Capital", "type": "Corvette", "price": 750, "concept": True, "length": 155, "crew": "14", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/polaris/Polaris"},
-        ],
-        "MISC": [
-            {"name": "Freelancer", "size": "Medium", "type": "Cargo", "price": 125, "concept": False, "length": 38, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/misc-freelancer/Freelancer"},
-            {"name": "Starfarer", "size": "Large", "type": "Refueling", "price": 300, "concept": False, "length": 100, "crew": "7", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/misc-starfarer/Starfarer"},
-            {"name": "Hull C", "size": "Large", "type": "Cargo", "price": 250, "concept": True, "length": 115, "crew": "3", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/hull-c/Hull-C"},
-            {"name": "Odyssey", "size": "Capital", "type": "Exploration", "price": 700, "concept": True, "length": 170, "crew": "8", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/misc-odyssey/MISC-Odyssey"},
-        ],
-        "CNOU": [
-            {"name": "Mustang Alpha", "size": "Small", "type": "Starter", "price": 30, "concept": False, "length": 27, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/mustang/Mustang-Alpha"},
-            {"name": "Nomad", "size": "Medium", "type": "Light Freight", "price": 80, "concept": False, "length": 26, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/nomad/Nomad"},
-            {"name": "San'tok.yāi", "size": "Medium", "type": "Light Fighter", "price": 220, "concept": True, "length": 35, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/santokyai/Santokyai"},
-        ],
-        "DRAK": [
-            {"name": "Cutlass Black", "size": "Medium", "type": "Fighter", "price": 120, "concept": False, "length": 29, "crew": "3", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/drake-cutlass/Cutlass-Black"},
-            {"name": "Buccaneer", "size": "Small", "type": "Fighter", "price": 110, "concept": False, "length": 25, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/drake-buccaneer/Drake-Buccaneer"},
-            {"name": "Caterpillar", "size": "Large", "type": "Cargo", "price": 295, "concept": False, "length": 66, "crew": "4", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/drake-caterpillar/Caterpillar"},
-            {"name": "Kraken", "size": "Capital", "type": "Carrier", "price": 1650, "concept": True, "length": 270, "crew": "10", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/drake-kraken/Drake-Kraken"},
-        ],
-        "CRSD": [
-            {"name": "Mercury Star Runner", "size": "Medium", "type": "Data Runner", "price": 260, "concept": False, "length": 40, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crusader-mercury-star-runner/Mercury-Star-Runner"},
-            {"name": "A2 Hercules", "size": "Large", "type": "Bomber", "price": 700, "concept": False, "length": 94, "crew": "7", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crusader-hercules/A2-Hercules"},
-            {"name": "Spirit", "size": "Medium", "type": "Stealth Bomber", "price": 275, "concept": True, "length": 45, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crusader-spirit/Spirit"},
-            {"name": "Galaxy", "size": "Large", "type": "Modular Transport", "price": 380, "concept": True, "length": 140, "crew": "4", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crusader-galaxy/Galaxy"},
-        ]
-    }
-    
-    return fallback_ships.get(manufacturer_code, [])
+    # If database fails, return empty list - scraper will populate it
+    logger.warning(f"⚠️ No ships found for {manufacturer_code} - run RSI scraper to populate data")
+    return []
 
 async def get_ship_details(ship_name: str) -> Optional[Dict]:
-    """Get detailed information for a specific ship"""
-    # Try API first
-    api_data = await get_starcitizen_api_data(f"ships/name/{ship_name.replace(' ', '%20')}")
-    if api_data and api_data.get('success') and api_data.get('data'):
-        return api_data['data']
+    """Get detailed information for a specific ship from database"""
+    try:
+        from utils.database_connection import get_db_connection
+        
+        async with get_db_connection() as conn:
+            # Search by exact name or partial match
+            row = await conn.fetchrow("""
+                SELECT s.*, 
+                       ARRAY_AGG(si.image_url ORDER BY si.order_index) as images,
+                       ARRAY_AGG(ss.spec_name || ': ' || ss.spec_value) as specifications
+                FROM ships s 
+                LEFT JOIN ship_images si ON s.id = si.ship_id
+                LEFT JOIN ship_specifications ss ON s.id = ss.ship_id
+                WHERE LOWER(s.name) = LOWER($1) OR LOWER(s.name) LIKE LOWER($2)
+                GROUP BY s.id
+                LIMIT 1
+            """, ship_name, f"%{ship_name}%")
+            
+            if row:
+                ship_data = {
+                    "name": row['name'],
+                    "manufacturer": row['manufacturer_code'],
+                    "type": row['ship_type'],
+                    "size": row['size'],
+                    "price": float(row['price']) if row['price'] else None,
+                    "concept": row['concept'],
+                    "length": float(row['length']) if row['length'] else None,
+                    "beam": float(row['beam']) if row['beam'] else None,
+                    "height": float(row['height']) if row['height'] else None,
+                    "crew": row['crew'],
+                    "cargo_capacity": row['cargo_capacity'],
+                    "description": row['description'],
+                    "pledge_url": row['pledge_url'],
+                    "images": [img for img in row['images'] if img] if row['images'] else [],
+                    "specifications": [spec for spec in row['specifications'] if spec and spec != ': '] if row['specifications'] else []
+                }
+                logger.info(f"✅ Found ship details for {ship_name} from database")
+                return ship_data
+                
+    except Exception as e:
+        logger.warning(f"⚠️ Error loading ship details from database: {e}")
     
+    logger.warning(f"⚠️ Ship '{ship_name}' not found in database")
     return None
 
 async def show_manufacturer_selection(interaction):
@@ -5008,16 +5023,23 @@ async def show_manufacturer_selection(interaction):
     
     embed = discord.Embed(
         title="🚀 Star Citizen Ship Pledge Store",
-        description="Select a manufacturer to browse their ships, or search for a specific ship using `/ship ship_name:YourShip`",
+        description="Select a manufacturer to browse their ships, or search for a specific ship using `/ship-search ship_name:YourShip`",
         color=0x00B4D8,
         timestamp=datetime.now(timezone.utc)
     )
     
-    embed.add_field(
-        name="🏭 Available Manufacturers",
-        value=f"Browse ships from {len(manufacturers)} different manufacturers including concept ships, variants, and limited editions.",
-        inline=False
-    )
+    if manufacturers:
+        embed.add_field(
+            name="🏭 Available Manufacturers",
+            value=f"Browse ships from {len(manufacturers)} different manufacturers including concept ships, variants, and limited editions.",
+            inline=False
+        )
+    else:
+        embed.add_field(
+            name="⚠️ Database Loading",
+            value="Ship database is being populated from RSI pledge store. Please wait a few minutes and try again.",
+            inline=False
+        )
     
     embed.add_field(
         name="💰 Features",
@@ -6083,18 +6105,10 @@ async def on_ready():
     await bot.change_presence(status=discord.Status.online, activity=activity)
     
     # Auto-sync commands on startup - DISABLED to prevent Discord rate limits
-    # Use /sync_commands manually when needed
+    # Commands already synced successfully - use /sync_commands manually when needed
     # try:
-    #     main_guild_id = 872042429472178208  # CARTEL guild
-    #     main_guild = bot.get_guild(main_guild_id)
-    #     if main_guild:
-    #         synced = await bot.tree.sync(guild=main_guild)
-    #         print(f'✅ Synced {len(synced)} commands to {main_guild.name}')
-    #     
-    #     # Also sync globally but less frequently
     #     synced_global = await bot.tree.sync()
     #     print(f'✅ Synced {len(synced_global)} commands globally')
-    #     
     # except Exception as e:
     #     print(f'❌ Failed to sync commands: {e}')
     print("⚠️ Automatic command syncing disabled - use /sync_commands manually")
