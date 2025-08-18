@@ -1686,8 +1686,8 @@ class SCBotVerifyView(EnhancedView):
                 embed.set_image(url=f"attachment://verification_{interaction.user.id}.png")
                 await interaction.followup.send(embed=embed, file=file, ephemeral=True)
             else:
-                # Fallback to default thumbnail
-                embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+                # Fallback to new verification complete image
+                embed.set_image(url="https://33e3e064-4992-4213-98a8-d6aebd96e858-00-jiddl6zxwpea.worf.replit.dev/images/verification_complete.png")
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 
             print(f"✅ Enhanced verification completion sent for {self.rsi_handle} ({interaction.user})")
@@ -2645,8 +2645,8 @@ class WorkingVerificationView(EnhancedView):
                     embed.set_image(url=f"attachment://verification_{interaction.user.id}.png")
                     await interaction.followup.send(embed=embed, file=file)
                 else:
-                    # Fallback to default thumbnail
-                    embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+                    # Fallback to new verification complete image
+                    embed.set_image(url="https://33e3e064-4992-4213-98a8-d6aebd96e858-00-jiddl6zxwpea.worf.replit.dev/images/verification_complete.png")
                     await interaction.followup.send(embed=embed)
                 
                 await interaction.edit_original_response(view=self)
@@ -2869,8 +2869,8 @@ class ProfileConfirmationView(EnhancedView):
                     embed.set_image(url=f"attachment://verification_{interaction.user.id}.png")
                     await interaction.followup.send(embed=embed, file=file, ephemeral=True)
                 else:
-                    # Fallback to default thumbnail
-                    embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+                    # Fallback to new verification complete image
+                    embed.set_image(url="https://33e3e064-4992-4213-98a8-d6aebd96e858-00-jiddl6zxwpea.worf.replit.dev/images/verification_complete.png")
                     await interaction.followup.send(embed=embed, ephemeral=True)
                 
                 await verifier.close()
