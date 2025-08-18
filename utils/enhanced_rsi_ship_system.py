@@ -313,6 +313,111 @@ class EnhancedRSIShipSystem:
         except Exception as e:
             logger.error(f"❌ Error initializing enhanced ship database: {e}")
     
+    async def search_comprehensive_database(self, query: str, manufacturer: str = None) -> List[Dict[str, Any]]:
+        """Search ships in the comprehensive rsi_comprehensive_ships database"""
+        try:
+            if not db_manager.use_postgresql:
+                return []
+            
+            # Build the query based on parameters
+            if manufacturer and manufacturer.lower() != "all":
+                if query.strip():
+                    # Search by both name and manufacturer
+                    search_query = '''
+                        SELECT s.*, m.logo_url, s.primary_image_url as image_url
+                        FROM rsi_comprehensive_ships s
+                        LEFT JOIN manufacturers m ON LOWER(s.manufacturer) = LOWER(m.name)
+                        WHERE (s.name ILIKE %s OR s.description ILIKE %s) 
+                        AND LOWER(s.manufacturer) = LOWER(%s)
+                        ORDER BY 
+                            CASE 
+                                WHEN LOWER(s.name) LIKE LOWER(%s) THEN 1
+                                WHEN LOWER(s.name) LIKE LOWER(%s) THEN 2
+                                ELSE 3
+                            END,
+                            s.name
+                        LIMIT 20
+                    '''
+                    search_term = f"%{query}%"
+                    exact_start = f"{query}%"
+                    
+                    results = db_manager.execute_query(
+                        search_query, 
+                        (search_term, search_term, manufacturer, exact_start, search_term, ),
+                        fetch_all=True
+                    )
+                else:
+                    # Show all ships for manufacturer
+                    search_query = '''
+                        SELECT s.*, m.logo_url, s.primary_image_url as image_url
+                        FROM rsi_comprehensive_ships s
+                        LEFT JOIN manufacturers m ON LOWER(s.manufacturer) = LOWER(m.name)
+                        WHERE LOWER(s.manufacturer) = LOWER(%s)
+                        ORDER BY s.name
+                        LIMIT 20
+                    '''
+                    
+                    results = db_manager.execute_query(
+                        search_query, 
+                        (manufacturer,),
+                        fetch_all=True
+                    )
+            else:
+                # Search all ships
+                search_query = '''
+                    SELECT s.*, m.logo_url, s.primary_image_url as image_url
+                    FROM rsi_comprehensive_ships s
+                    LEFT JOIN manufacturers m ON LOWER(s.manufacturer) = LOWER(m.name)
+                    WHERE s.name ILIKE %s OR s.manufacturer ILIKE %s OR s.description ILIKE %s
+                    ORDER BY 
+                        CASE 
+                            WHEN LOWER(s.name) LIKE LOWER(%s) THEN 1
+                            WHEN LOWER(s.manufacturer) LIKE LOWER(%s) THEN 2
+                            ELSE 3
+                        END,
+                        s.name
+                    LIMIT 20
+                '''
+                
+                search_term = f"%{query}%"
+                exact_start = f"{query}%"
+                
+                results = db_manager.execute_query(
+                    search_query, 
+                    (search_term, search_term, search_term, exact_start, exact_start),
+                    fetch_all=True
+                )
+            
+            # Convert to the expected format
+            formatted_results = []
+            for row in results or []:
+                ship_data = {
+                    'name': row.get('name', ''),
+                    'manufacturer': row.get('manufacturer', ''),
+                    'family': row.get('type', ''),
+                    'variant': row.get('name', ''),
+                    'description': row.get('description', ''),
+                    'price': f"${row.get('price', 0):,}" if row.get('price') else "Price TBA",
+                    'images': [row.get('image_url')] if row.get('image_url') else [],
+                    'logo_url': row.get('logo_url', ''),
+                    'pledge_url': row.get('store_url', ''),
+                    'role': row.get('focus', ''),
+                    'size': row.get('size', ''),
+                    'crew_min': row.get('crew_min', 0),
+                    'crew_max': row.get('crew_max', 0),
+                    'cargo': row.get('cargo', 0),
+                    'length': row.get('length', 0),
+                    'beam': row.get('beam', 0),
+                    'height': row.get('height', 0)
+                }
+                formatted_results.append(ship_data)
+            
+            return formatted_results
+            
+        except Exception as e:
+            logger.error(f"❌ Error searching comprehensive database: {e}")
+            return []
+    
     async def search_ships(self, query: str, manufacturer: str = None) -> List[Dict[str, Any]]:
         """Enhanced ship search with manufacturer filtering"""
         try:
@@ -321,8 +426,12 @@ class EnhancedRSIShipSystem:
             if cache_key in self.ship_cache:
                 return self.ship_cache[cache_key]
             
-            # Search in known ships database
-            results = self.search_known_ships(query, manufacturer)
+            # Search in comprehensive database first
+            results = await self.search_comprehensive_database(query, manufacturer)
+            
+            # If no results, fall back to known ships
+            if not results:
+                results = self.search_known_ships(query, manufacturer)
             
             # Cache results
             self.ship_cache[cache_key] = results
