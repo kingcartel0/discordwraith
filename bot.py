@@ -53,6 +53,10 @@ from utils.wow_updates import WoWUpdatesTracker
 # Import Channel Follower Reposter
 from utils.channel_follower_reposter import ChannelFollowerReposter
 
+# Import RSI Ship Database and Pledge Scraper
+from utils.rsi_ship_database import rsi_ship_db
+from utils.rsi_pledge_scraper import rsi_pledge_scraper
+
 # Initialize Enhanced Star Citizen Updates (will be set when bot is ready)
 enhanced_sc_updates = None
 
@@ -2251,6 +2255,13 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Failed to start cache cleanup: {e}")
 
+    # Start RSI Pledge Store scraper
+    try:
+        asyncio.create_task(rsi_pledge_scraper.start_continuous_scraping())
+        print("🚀 Started RSI Pledge Store scraper")
+    except Exception as e:
+        print(f"❌ Failed to start pledge scraper: {e}")
+
     # Connect Enhanced Star Citizen Tracker to main bot
     try:
         # Initialize Enhanced Star Citizen Updates
@@ -3747,18 +3758,452 @@ async def send_scbot_panel(interaction: discord.Interaction, channel: discord.Te
         # Create the verification view
         view = SCBotVerificationView()
         
-        # Send the panel
+        # Send the panel with YouTube video
         youtube_url = "https://www.youtube.com/watch?v=VppjX4to9s4"
-        new_message = await channel.send()
+        new_message = await channel.send(youtube_url)
         await asyncio.sleep(3)  # Wait for Discord to generate rich embed
         
         # Edit to add the embed and view
-        await new_message.edit(content=None, embed=embed, view=view)
+        await new_message.edit(content=youtube_url, embed=embed, view=view)
         
         await interaction.followup.send(f"✅ SCBot verification panel sent to {channel.mention}!", ephemeral=True)
         
     except Exception as e:
         await interaction.followup.send(f"❌ Error sending panel: {str(e)}", ephemeral=True)
+
+def create_comprehensive_ship_embed(ship: dict) -> discord.Embed:
+    """Create a comprehensive embed for ship data from the pledge store"""
+    
+    # Basic info
+    name = ship.get('name', 'Unknown Ship')
+    manufacturer = ship.get('manufacturer', 'Unknown')
+    price = ship.get('price_usd')
+    original_price = ship.get('original_price_usd')
+    warbond_price = ship.get('warbond_price_usd')
+    
+    # Create embed
+    embed = discord.Embed(
+        title=f"🚀 {name}",
+        color=0x00D4FF,
+        url=ship.get('store_url', '')
+    )
+    
+    # Add manufacturer and type
+    type_info = ship.get('type', 'Ship')
+    if manufacturer:
+        type_info = f"{manufacturer} {type_info}"
+    
+    embed.add_field(
+        name="📋 Basic Info",
+        value=f"**Type:** {type_info}\n**Category:** {ship.get('category', 'N/A').title()}\n**Role:** {ship.get('role', ship.get('focus', 'Multi-Role'))}",
+        inline=True
+    )
+    
+    # Pricing information
+    price_text = ""
+    if price:
+        price_text = f"**Current:** ${price:,.0f} USD"
+    if warbond_price and warbond_price != price:
+        price_text += f"\n**Warbond:** ${warbond_price:,.0f} USD"
+    if original_price and original_price != price:
+        price_text += f"\n**Original:** ${original_price:,.0f} USD"
+    
+    if price_text:
+        embed.add_field(
+            name="💰 Pricing",
+            value=price_text,
+            inline=True
+        )
+    
+    # Status information
+    status_items = []
+    if ship.get('flight_ready'):
+        status_items.append("✅ Flight Ready")
+    elif ship.get('concept'):
+        status_items.append("🔧 Concept")
+    
+    if ship.get('lti_included'):
+        status_items.append("🛡️ LTI Included")
+    elif ship.get('insurance_months'):
+        status_items.append(f"🛡️ {ship.get('insurance_months')} Month Insurance")
+    
+    if ship.get('limited'):
+        status_items.append("⭐ Limited")
+    
+    availability = ship.get('availability', 'Available')
+    status_items.append(f"📦 {availability}")
+    
+    if status_items:
+        embed.add_field(
+            name="📊 Status",
+            value="\n".join(status_items),
+            inline=True
+        )
+    
+    # Technical specifications
+    specs = []
+    if ship.get('size'):
+        specs.append(f"**Size:** {ship.get('size')}")
+    if ship.get('length'):
+        specs.append(f"**Length:** {ship.get('length'):.1f}m")
+    if ship.get('beam'):
+        specs.append(f"**Beam:** {ship.get('beam'):.1f}m")
+    if ship.get('height'):
+        specs.append(f"**Height:** {ship.get('height'):.1f}m")
+    if ship.get('mass'):
+        specs.append(f"**Mass:** {ship.get('mass'):,.0f} kg")
+    
+    if specs:
+        embed.add_field(
+            name="📐 Dimensions",
+            value="\n".join(specs),
+            inline=True
+        )
+    
+    # Performance specs
+    performance = []
+    if ship.get('cargo_capacity'):
+        performance.append(f"**Cargo:** {ship.get('cargo_capacity')} SCU")
+    if ship.get('crew_min') or ship.get('crew_max'):
+        crew_min = ship.get('crew_min', 1)
+        crew_max = ship.get('crew_max', crew_min)
+        if crew_min == crew_max:
+            performance.append(f"**Crew:** {crew_min}")
+        else:
+            performance.append(f"**Crew:** {crew_min}-{crew_max}")
+    
+    if ship.get('max_speed'):
+        performance.append(f"**Max Speed:** {ship.get('max_speed')} m/s")
+    if ship.get('scm_speed'):
+        performance.append(f"**SCM Speed:** {ship.get('scm_speed')} m/s")
+    
+    if performance:
+        embed.add_field(
+            name="⚡ Performance",
+            value="\n".join(performance),
+            inline=True
+        )
+    
+    # Description
+    description = ship.get('short_description') or ship.get('description')
+    if description:
+        # Truncate if too long
+        if len(description) > 300:
+            description = description[:297] + "..."
+        embed.add_field(
+            name="📝 Description",
+            value=description,
+            inline=False
+        )
+    
+    # Set image if available
+    primary_image = ship.get('primary_image_url')
+    if primary_image:
+        embed.set_image(url=primary_image)
+    
+    # Set thumbnail
+    thumbnail = ship.get('thumbnail_url') or primary_image
+    if thumbnail:
+        embed.set_thumbnail(url=thumbnail)
+    
+    # Footer with last updated
+    if ship.get('last_updated'):
+        embed.set_footer(text=f"Last Updated: {ship.get('last_updated').strftime('%Y-%m-%d %H:%M UTC')}")
+    else:
+        embed.set_footer(text="Star Citizen Pledge Store")
+    
+    return embed
+
+class ComprehensiveShipView(discord.ui.View):
+    """Comprehensive view for ship search results"""
+    
+    def __init__(self, ships: list, query: str):
+        super().__init__(timeout=300)
+        self.ships = ships
+        self.query = query
+        self.current_ship_index = 0
+        
+        # Add dropdown if multiple ships
+        if len(ships) > 1:
+            self.add_item(ShipSelectDropdown(ships, query))
+        
+        # Add navigation buttons if multiple ships
+        if len(ships) > 1:
+            self.add_item(PreviousShipButton())
+            self.add_item(NextShipButton())
+        
+        # Add view store button
+        self.add_item(ViewStoreButton())
+        
+        # Add images button if ship has images
+        if ships[0].get('images'):
+            self.add_item(ViewImagesButton())
+
+class ShipSelectDropdown(discord.ui.Select):
+    """Dropdown for selecting ships"""
+    
+    def __init__(self, ships: list, query: str):
+        self.ships = ships
+        self.query = query
+        
+        options = []
+        for i, ship in enumerate(ships[:25]):  # Discord limit is 25
+            name = ship.get('name', 'Unknown')
+            manufacturer = ship.get('manufacturer', '')
+            price = ship.get('price_usd')
+            
+            label = name[:100]  # Discord limit
+            description = ""
+            if manufacturer:
+                description += f"{manufacturer}"
+            if price:
+                description += f" • ${price:,.0f}"
+            
+            # Truncate description if too long
+            if len(description) > 100:
+                description = description[:97] + "..."
+            
+            options.append(discord.SelectOption(
+                label=label,
+                description=description,
+                value=str(i)
+            ))
+        
+        super().__init__(
+            placeholder=f"Select a ship ({len(ships)} found)...",
+            options=options,
+            row=0
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        """Handle ship selection"""
+        try:
+            ship_index = int(self.values[0])
+            ship = self.ships[ship_index]
+            
+            # Update the view's current ship
+            self.view.current_ship_index = ship_index
+            
+            # Create new embed
+            embed = create_comprehensive_ship_embed(ship)
+            
+            await interaction.response.edit_message(embed=embed, view=self.view)
+            
+        except Exception as e:
+            logger.error(f"Error in ship selection: {e}")
+            await interaction.response.send_message("❌ Error selecting ship", ephemeral=True)
+
+class PreviousShipButton(discord.ui.Button):
+    """Previous ship button"""
+    
+    def __init__(self):
+        super().__init__(
+            label="◀ Previous",
+            style=discord.ButtonStyle.secondary,
+            row=1
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        """Go to previous ship"""
+        try:
+            current_index = self.view.current_ship_index
+            new_index = (current_index - 1) % len(self.view.ships)
+            
+            self.view.current_ship_index = new_index
+            ship = self.view.ships[new_index]
+            
+            embed = create_comprehensive_ship_embed(ship)
+            await interaction.response.edit_message(embed=embed, view=self.view)
+            
+        except Exception as e:
+            logger.error(f"Error in previous ship: {e}")
+            await interaction.response.send_message("❌ Error navigating", ephemeral=True)
+
+class NextShipButton(discord.ui.Button):
+    """Next ship button"""
+    
+    def __init__(self):
+        super().__init__(
+            label="Next ▶",
+            style=discord.ButtonStyle.secondary,
+            row=1
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        """Go to next ship"""
+        try:
+            current_index = self.view.current_ship_index
+            new_index = (current_index + 1) % len(self.view.ships)
+            
+            self.view.current_ship_index = new_index
+            ship = self.view.ships[new_index]
+            
+            embed = create_comprehensive_ship_embed(ship)
+            await interaction.response.edit_message(embed=embed, view=self.view)
+            
+        except Exception as e:
+            logger.error(f"Error in next ship: {e}")
+            await interaction.response.send_message("❌ Error navigating", ephemeral=True)
+
+class ViewStoreButton(discord.ui.Button):
+    """View on store button"""
+    
+    def __init__(self):
+        super().__init__(
+            label="🛒 View on Store",
+            style=discord.ButtonStyle.link,
+            row=2
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        """This won't be called for link buttons"""
+        pass
+
+class ViewImagesButton(discord.ui.Button):
+    """View images button"""
+    
+    def __init__(self):
+        super().__init__(
+            label="🖼️ View Images",
+            style=discord.ButtonStyle.primary,
+            row=2
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        """Show ship images"""
+        try:
+            current_ship = self.view.ships[self.view.current_ship_index]
+            images = current_ship.get('images', [])
+            
+            if not images:
+                await interaction.response.send_message("❌ No additional images available", ephemeral=True)
+                return
+            
+            # Create image gallery embed
+            embed = discord.Embed(
+                title=f"🖼️ {current_ship.get('name', 'Ship')} - Image Gallery",
+                color=0x00D4FF
+            )
+            
+            # Show first image
+            if images:
+                embed.set_image(url=images[0]['url'])
+                if images[0].get('description'):
+                    embed.add_field(
+                        name="Image Description",
+                        value=images[0]['description'],
+                        inline=False
+                    )
+            
+            embed.set_footer(text=f"Image 1 of {len(images)}")
+            
+            # Create image navigation view
+            image_view = ShipImageView(images, current_ship.get('name', 'Ship'))
+            
+            await interaction.response.send_message(embed=embed, view=image_view, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error showing images: {e}")
+            await interaction.response.send_message("❌ Error loading images", ephemeral=True)
+
+class ShipImageView(discord.ui.View):
+    """View for navigating ship images"""
+    
+    def __init__(self, images: list, ship_name: str):
+        super().__init__(timeout=300)
+        self.images = images
+        self.ship_name = ship_name
+        self.current_index = 0
+        
+        # Only add navigation if multiple images
+        if len(images) > 1:
+            self.add_item(PreviousImageButton())
+            self.add_item(NextImageButton())
+
+class PreviousImageButton(discord.ui.Button):
+    """Previous image button"""
+    
+    def __init__(self):
+        super().__init__(
+            label="◀ Previous",
+            style=discord.ButtonStyle.secondary
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        """Go to previous image"""
+        try:
+            self.view.current_index = (self.view.current_index - 1) % len(self.view.images)
+            
+            image = self.view.images[self.view.current_index]
+            
+            embed = discord.Embed(
+                title=f"🖼️ {self.view.ship_name} - Image Gallery",
+                color=0x00D4FF
+            )
+            embed.set_image(url=image['url'])
+            
+            if image.get('description'):
+                embed.add_field(
+                    name="Image Description",
+                    value=image['description'],
+                    inline=False
+                )
+            
+            embed.set_footer(text=f"Image {self.view.current_index + 1} of {len(self.view.images)}")
+            
+            await interaction.response.edit_message(embed=embed, view=self.view)
+            
+        except Exception as e:
+            logger.error(f"Error in previous image: {e}")
+
+class NextImageButton(discord.ui.Button):
+    """Next image button"""
+    
+    def __init__(self):
+        super().__init__(
+            label="Next ▶",
+            style=discord.ButtonStyle.secondary
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        """Go to next image"""
+        try:
+            self.view.current_index = (self.view.current_index + 1) % len(self.view.images)
+            
+            image = self.view.images[self.view.current_index]
+            
+            embed = discord.Embed(
+                title=f"🖼️ {self.view.ship_name} - Image Gallery",
+                color=0x00D4FF
+            )
+            embed.set_image(url=image['url'])
+            
+            if image.get('description'):
+                embed.add_field(
+                    name="Image Description",
+                    value=image['description'],
+                    inline=False
+                )
+            
+            embed.set_footer(text=f"Image {self.view.current_index + 1} of {len(self.view.images)}")
+            
+            await interaction.response.edit_message(embed=embed, view=self.view)
+            
+        except Exception as e:
+            logger.error(f"Error in next image: {e}")
+
+def create_comprehensive_ship_view(ships: list, query: str) -> ComprehensiveShipView:
+    """Create comprehensive ship view"""
+    view = ComprehensiveShipView(ships, query)
+    
+    # Set the store URL for the view store button
+    if ships and ships[0].get('store_url'):
+        for item in view.children:
+            if isinstance(item, ViewStoreButton):
+                item.url = ships[0]['store_url']
+                break
+    
+    return view
 
 async def auto_update_scbot_panel():
     """Automatically update the SCBot panel with YouTube video on startup"""
@@ -4582,26 +5027,92 @@ async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: st
 
 # Comprehensive Star Citizen Ship Commands with StarCitizen API Integration
 @bot.tree.command(name="ship-search", description="Search Star Citizen ships and vehicles from the complete RSI pledge store database")
-@app_commands.describe(ship_name="Optional: Search for a specific ship/vehicle by name")
-async def ship_search_command(interaction: discord.Interaction, ship_name: str = None):
-    """Comprehensive ship browser with manufacturer selection and image galleries"""
+@app_commands.describe(ship_name="Name of the ship to search for (e.g., 'Carrack', 'Aurora', 'Cutlass')")
+async def ship_search_command(interaction: discord.Interaction, ship_name: str):
+    """Search for Star Citizen ships and display their information"""
+    
+    # Defer the response since ship search might take time
     await interaction.response.defer()
     
     try:
-        if ship_name:
-            # Search for specific ship
-            ship_data = await get_ship_details(ship_name)
-            if ship_data:
-                await display_ship_details(interaction, ship_data)
-            else:
-                await interaction.followup.send(f"❌ Ship '{ship_name}' not found in the database.")
-        else:
-            # Show manufacturer selection
-            await show_manufacturer_selection(interaction)
+        # Search for ships using both the database and scraper
+        ships = await rsi_pledge_scraper.search_items(ship_name, limit=10)
+        
+        if not ships:
+            # No ships found
+            embed = discord.Embed(
+                title="🔍 Ship Search Results",
+                description=f"No ships found matching **{ship_name}**.\n\nTry searching with:\n• Ship name (e.g., 'Carrack', 'Aurora')\n• Manufacturer (e.g., 'Anvil', 'Origin')\n• Partial names (e.g., 'Cut' for Cutlass)",
+                color=0xFF6B6B
+            )
+            embed.set_footer(text="Star Citizen Ship Database")
+            await interaction.followup.send(embed=embed)
+            return
+        
+        # Single ship result
+        if len(ships) == 1:
+            ship = ships[0]
+            embed = create_comprehensive_ship_embed(ship)
+            view = create_comprehensive_ship_view(ships, ship_name)
+            await interaction.followup.send(embed=embed, view=view)
+            return
+        
+        # Multiple ships found
+        embed = discord.Embed(
+            title="🔍 Ship Search Results",
+            description=f"Found **{len(ships)}** ships matching **{ship_name}**.\nSelect a ship below to view detailed specifications.",
+            color=0x00D4FF
+        )
+        
+        # Add a preview of found ships
+        ship_list = []
+        for i, ship in enumerate(ships[:5]):  # Show first 5
+            name = ship.get('name', 'Unknown Ship')
+            manufacturer = ship.get('manufacturer', 'Unknown')
+            role = ship.get('role', ship.get('focus', ''))
             
+            ship_preview = f"**{name}**"
+            if manufacturer != 'Unknown':
+                ship_preview += f" ({manufacturer})"
+            if role:
+                ship_preview += f" - {role}"
+            
+            ship_list.append(ship_preview)
+        
+        if len(ships) > 5:
+            ship_list.append(f"*...and {len(ships) - 5} more*")
+        
+        embed.add_field(
+            name="📋 Found Ships",
+            value="\n".join(ship_list),
+            inline=False
+        )
+        
+        embed.set_footer(text="Use the dropdown below to select a ship")
+        
+        # Show first ship's embed initially
+        first_ship_embed = create_comprehensive_ship_embed(ships[0])
+        view = create_comprehensive_ship_view(ships, ship_name)
+        
+        await interaction.followup.send(embed=first_ship_embed, view=view)
+        
     except Exception as e:
-        logger.error(f"❌ Error in ship command: {e}")
-        await interaction.followup.send(f"❌ Error accessing ship data: {str(e)}")
+        logger.error(f"❌ Error in ship search command: {e}")
+        
+        # Error embed
+        embed = discord.Embed(
+            title="❌ Ship Search Error",
+            description="An error occurred while searching for ships. Please try again later.",
+            color=0xFF6B6B
+        )
+        embed.add_field(
+            name="Troubleshooting",
+            value="• Check your spelling\n• Try a shorter search term\n• Use ship manufacturer names",
+            inline=False
+        )
+        embed.set_footer(text="Star Citizen Ship Database")
+        
+        await interaction.followup.send(embed=embed)
 
 async def get_starcitizen_api_data(endpoint: str) -> Optional[Dict]:
     """Get data from starcitizen-api.com using credentials"""
