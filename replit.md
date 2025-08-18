@@ -131,3 +131,10 @@ Role-restricted lootbox mechanics with meaningful Discord/Gaming prizes across r
 - All 28 Discord commands properly synced and functional
 - Ship browsing system works correctly with manufacturer selection and detailed ship specs
 - Images will be fetched from Star Citizen API when available, but command no longer fails with 404 errors
+
+### Ship Command Restoration (August 18, 2025)
+- **RESTORED**: Added missing `/ship` command that provides manufacturer dropdown selection
+- Users can now use `/ship` to browse ships by manufacturer (as originally intended)
+- Users can also use `/ship-search ship_name:YourShip` to search for specific ships
+- Both commands work together: `/ship` for browsing, `/ship-search` for targeted searches
+- All 10 workflows are now running successfully with proper Discord token authentication
