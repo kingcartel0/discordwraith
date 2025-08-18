@@ -6211,10 +6211,12 @@ class ShipSelect(discord.ui.Select):
         if logo_url:
             embed.set_thumbnail(url=logo_url)
         
-        # Set main ship image
-        ship_images = ship_data.get('images', [])
+        # Get ship images from database
+        ship_images = await get_ship_images_from_db(ship_data.get('id', ship_name))
         if ship_images:
             embed.set_image(url=ship_images[0])
+        elif ship_data.get('images', []):
+            embed.set_image(url=ship_data['images'][0])
         
         embed.set_footer(text=f"Manufactured by {manufacturer} • CARTEL Ship Database", icon_url="https://robertsspaceindustries.com/favicon.ico")
         
