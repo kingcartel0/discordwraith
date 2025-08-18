@@ -152,10 +152,11 @@ class PriceRefreshWorkflow:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
             
-            # Get the currently active template from server_names table (set by Server Name Rotator)
+            # Get the currently active template from server_name_config table
             cur.execute("""
-                SELECT name_text, id, usage_count FROM server_names 
-                WHERE guild_id = %s AND is_active = true AND enabled = true
+                SELECT names, current_name_index, id 
+                FROM server_name_config 
+                WHERE guild_id = %s AND enabled = true
                 LIMIT 1
             """, (guild_id,))
             
@@ -165,8 +166,17 @@ class PriceRefreshWorkflow:
                 conn.close()
                 return
             
-            template, template_id, current_usage = result
-            logger.info(f"💰 Using active template: '{template}' (ID: {template_id}, Usage: {current_usage})")
+            names_json, current_index, config_id = result
+            import json
+            names_list = json.loads(names_json) if isinstance(names_json, str) else names_json
+            
+            if not names_list or current_index >= len(names_list):
+                logger.warning(f"💰 Invalid current_name_index {current_index} for guild {guild_id}")
+                conn.close()
+                return
+                
+            template = names_list[current_index]
+            logger.info(f"💰 Using active template: '{template}' (Index: {current_index}, Config ID: {config_id})")
             
             conn.close()
             

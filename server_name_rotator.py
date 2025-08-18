@@ -177,7 +177,7 @@ class ServerNameRotator:
                 cur = conn.cursor()
                 
                 cur.execute("""
-                    SELECT guild_id, rotation_interval_hours, current_name_index, last_rotation
+                    SELECT guild_id, rotation_interval_hours, current_name_index, updated_at
                     FROM server_name_config
                     WHERE rotation_enabled = true
                 """)
@@ -185,17 +185,17 @@ class ServerNameRotator:
                 guilds = cur.fetchall()
                 logger.info(f"📊 Found {len(guilds)} guilds with rotation enabled")
                 
-                for guild_id, interval_hours, current_index, last_rotation in guilds:
+                for guild_id, interval_hours, current_index, last_update in guilds:
                     # Check if rotation is due
                     time_since = 0
-                    if last_rotation:
-                        if last_rotation.tzinfo is None:
-                            last_rotation = last_rotation.replace(tzinfo=timezone.utc)
-                        time_since = (datetime.now(timezone.utc) - last_rotation).total_seconds()
+                    if last_update:
+                        if last_update.tzinfo is None:
+                            last_update = last_update.replace(tzinfo=timezone.utc)
+                        time_since = (datetime.now(timezone.utc) - last_update).total_seconds()
                     
                     interval_seconds = interval_hours * 3600
                     
-                    if not last_rotation or time_since >= interval_seconds:
+                    if not last_update or time_since >= interval_seconds:
                         logger.info(f"🎯 Rotating server name for guild {guild_id} (due: {time_since:.0f}s >= {interval_seconds}s)")
                         success = await self.rotate_guild_name(client, guild_id, current_index)
                         
@@ -232,32 +232,41 @@ class ServerNameRotator:
             cur = conn.cursor()
             
             cur.execute("""
-                SELECT name_text, id
-                FROM server_names
+                SELECT names, current_name_index
+                FROM server_name_config
                 WHERE guild_id = %s AND enabled = true
-                ORDER BY id
+                LIMIT 1
             """, (guild_id,))
             
-            names = cur.fetchall()
+            result = cur.fetchone()
             
-            if not names:
-                logger.warning(f"❌ No server names found for guild {guild_id}")
+            if not result:
+                logger.warning(f"❌ No server name config found for guild {guild_id}")
                 conn.close()
                 return False
             
-            logger.info(f"📋 Found {len(names)} available server names")
+            names_json, current_index = result
+            import json
+            names_list = json.loads(names_json) if isinstance(names_json, str) else names_json
+            
+            if not names_list:
+                logger.warning(f"❌ No server names found in config for guild {guild_id}")
+                conn.close()
+                return False
+            
+            logger.info(f"📋 Found {len(names_list)} available server names")
             
             # CRITICAL FIX: Ensure we always select a DIFFERENT name
-            if len(names) > 1:
+            if len(names_list) > 1:
                 # Get all indices except current one
-                available_indices = [i for i in range(len(names)) if i != current_index]
+                available_indices = [i for i in range(len(names_list)) if i != current_index]
                 next_index = random.choice(available_indices)
                 logger.info(f"🎲 Randomly selected DIFFERENT name (index {next_index}, avoiding current {current_index})")
             else:
                 next_index = 0
                 logger.info(f"⚠️ Only one name available, using index {next_index}")
             
-            next_name_template = names[next_index][0]
+            next_name_template = names_list[next_index]
             logger.info(f"📝 Selected template: '{next_name_template}'")
             
             # Extract crypto symbols and fetch prices
@@ -297,22 +306,11 @@ class ServerNameRotator:
             cur.execute("""
                 UPDATE server_name_config
                 SET current_name_index = %s,
-                    last_rotation = %s,
                     updated_at = %s
                 WHERE guild_id = %s
-            """, (next_index, datetime.now(timezone.utc), datetime.now(timezone.utc), guild_id))
+            """, (next_index, datetime.now(timezone.utc), guild_id))
             
-            # CRITICAL: Set the new template as active and deactivate all others for Price Refresh coordination
-            cur.execute("UPDATE server_names SET is_active = false WHERE guild_id = %s", (guild_id,))
-            cur.execute("UPDATE server_names SET is_active = true WHERE guild_id = %s AND id = %s", (guild_id, names[next_index][1]))
-            
-            # Update usage tracking
-            cur.execute("""
-                UPDATE server_names
-                SET usage_count = COALESCE(usage_count, 0) + 1,
-                    last_used = %s
-                WHERE guild_id = %s AND id = %s
-            """, (datetime.now(timezone.utc), guild_id, names[next_index][1]))
+            # No need for separate server_names table updates - everything is now in server_name_config
             
             conn.commit()
             conn.close()
