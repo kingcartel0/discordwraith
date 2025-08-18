@@ -2226,14 +2226,14 @@ async def on_ready():
     print("✅ Added persistent SCBot verification view")
     print("✅ Added persistent giveaway view")
 
-    # Sync commands - DISABLED to prevent Discord rate limits
-    # Use /sync_commands manually when needed
-    # try:
-    #     synced = await bot.tree.sync()
-    #     print(f"✅ Synced {len(synced)} commands")
-    # except Exception as e:
-    #     print(f"❌ Failed to sync commands: {e}")
-    print("⚠️ Automatic command syncing disabled - use /sync_commands manually")
+    # Sync commands - ONE-TIME SYNC to register /sync_commands command
+    # After this, use /sync_commands manually to avoid rate limits
+    try:
+        synced = await bot.tree.sync()
+        print(f"✅ One-time sync: {len(synced)} commands registered (including /sync_commands)")
+        print("📝 Use /sync_commands for future updates to avoid rate limits")
+    except Exception as e:
+        print(f"❌ Failed to register commands: {e}")
 
     # Initialize and start splash rotator
     try:
