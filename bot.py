@@ -4605,35 +4605,46 @@ async def get_starcitizen_api_data(endpoint: str) -> Optional[Dict]:
     """Get data from starcitizen-api.com using credentials"""
     try:
         api_key = os.getenv('STARCITIZEN_API_KEY')
-        if not api_key:
-            logger.warning("⚠️ STARCITIZEN_API_KEY not found")
+        backup_key = os.getenv('BACKUPSTARKEY')
+        
+        if not api_key and not backup_key:
+            logger.warning("⚠️ STARCITIZEN_API_KEY and BACKUPSTARKEY not found")
             return None
+        
+        # Use primary key first, then backup
+        keys_to_try = [api_key, backup_key] if api_key else [backup_key]
         
         timeout = aiohttp.ClientTimeout(total=30)
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            # Try the correct API format based on documentation
-            base_urls = [
-                f"https://api.starcitizen-api.com/{api_key}/v1/auto/{endpoint}",
-                f"https://api.starcitizen-api.com/{api_key}/v1/cache/{endpoint}",
-                f"https://api.starcitizen-api.com/{api_key}/v1/live/{endpoint}"
-            ]
             
-            headers = {
-                'User-Agent': 'CARTEL-Discord-Bot/1.0',
-                'Accept': 'application/json'
-            }
-            
-            for url in base_urls:
-                try:
-                    async with session.get(url, headers=headers) as resp:
-                        if resp.status == 200:
-                            data = await resp.json()
-                            if data and data.get('success'):
-                                return data
-                        elif resp.status != 404:
-                            logger.warning(f"⚠️ StarCitizen API returned status {resp.status} for {url}")
-                except Exception as e:
+            for key in keys_to_try:
+                if not key:
                     continue
+                    
+                # Try the correct API format based on documentation
+                base_urls = [
+                    f"https://api.starcitizen-api.com/{key}/v1/auto/{endpoint}",
+                    f"https://api.starcitizen-api.com/{key}/v1/cache/{endpoint}",
+                    f"https://api.starcitizen-api.com/{key}/v1/live/{endpoint}"
+                ]
+                
+                headers = {
+                    'User-Agent': 'CARTEL-Discord-Bot/1.0',
+                    'Accept': 'application/json'
+                }
+                
+                for url in base_urls:
+                    try:
+                        async with session.get(url, headers=headers) as resp:
+                            if resp.status == 200:
+                                data = await resp.json()
+                                if data and data.get('success'):
+                                    logger.info(f"✅ StarCitizen API success with {key[:8]}... for {endpoint}")
+                                    return data
+                            elif resp.status != 404:
+                                logger.warning(f"⚠️ StarCitizen API returned status {resp.status} for {url}")
+                    except Exception as e:
+                        continue
             
             logger.warning(f"⚠️ All StarCitizen API endpoints failed for {endpoint}")
             return None
@@ -4642,23 +4653,229 @@ async def get_starcitizen_api_data(endpoint: str) -> Optional[Dict]:
         logger.error(f"❌ Error fetching from StarCitizen API: {e}")
         return None
 
+async def get_pledge_store_ship_images(ship_name: str) -> List[str]:
+    """Get ship images from RSI pledge store and various sources"""
+    images = []
+    
+    try:
+        # First try to get images from StarCitizen API
+        api_data = await get_starcitizen_api_data(f"ships")
+        if api_data and api_data.get('success') and api_data.get('data'):
+            # Search for the ship in the API data
+            for ship in api_data['data']:
+                if ship.get('name', '').lower() == ship_name.lower():
+                    ship_data = ship
+                    
+                    # Add media images from API
+                    if ship_data.get('media'):
+                        for media in ship_data['media']:
+                            # Try different URL formats from RSI
+                            if media.get('source_url'):
+                                images.append(media['source_url'])
+                            elif media.get('urls'):
+                                for url_type, url in media['urls'].items():
+                                    if url and url.startswith('/media/'):
+                                        full_url = f"https://robertsspaceindustries.com{url}"
+                                        images.append(full_url)
+                    
+                    # Add gallery images
+                    if ship_data.get('images'):
+                        for img in ship_data['images']:
+                            if isinstance(img, str) and img.startswith('/media/'):
+                                full_url = f"https://robertsspaceindustries.com{img}"
+                                images.append(full_url)
+                            elif isinstance(img, str):
+                                images.append(img)
+                    break
+                
+            # Add pledge store specific images
+            if ship_data.get('pledge_url'):
+                # Try to scrape pledge store page for additional images
+                pledge_images = await scrape_pledge_store_images(ship_data['pledge_url'])
+                images.extend(pledge_images)
+        
+        # Fallback to Star Citizen Tools Wiki
+        wiki_images = await get_ship_images_from_wiki(ship_name)
+        images.extend(wiki_images)
+        
+        # Remove duplicates while preserving order
+        seen = set()
+        unique_images = []
+        for img in images:
+            if img not in seen:
+                seen.add(img)
+                unique_images.append(img)
+        
+        logger.info(f"✅ Found {len(unique_images)} images for {ship_name}")
+        return unique_images[:10]  # Limit to 10 images max
+        
+    except Exception as e:
+        logger.error(f"❌ Error getting ship images for {ship_name}: {e}")
+        return []
+
+async def scrape_pledge_store_images(pledge_url: str) -> List[str]:
+    """Scrape images from RSI pledge store page"""
+    images = []
+    
+    try:
+        timeout = aiohttp.ClientTimeout(total=30)
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+            'Accept-Encoding': 'gzip, deflate, br',
+            'Cache-Control': 'no-cache',
+            'Pragma': 'no-cache'
+        }
+        
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(pledge_url, headers=headers) as resp:
+                if resp.status == 200:
+                    from bs4 import BeautifulSoup
+                    html = await resp.text()
+                    soup = BeautifulSoup(html, 'html.parser')
+                    
+                    # Look for gallery images
+                    gallery_images = soup.find_all('img', class_=['js-gallery-image', 'gallery-image', 'pledge-image'])
+                    for img in gallery_images:
+                        src = img.get('src') or img.get('data-src')
+                        if src and isinstance(src, str) and 'robertsspaceindustries.com' in src:
+                            if not src.startswith('http'):
+                                src = f"https://robertsspaceindustries.com{src}"
+                            images.append(src)
+                    
+                    # Look for hero images
+                    hero_images = soup.find_all('img', class_=['hero-image', 'concept-image', 'ship-image'])
+                    for img in hero_images:
+                        src = img.get('src') or img.get('data-src')
+                        if src and isinstance(src, str) and 'robertsspaceindustries.com' in src:
+                            if not src.startswith('http'):
+                                src = f"https://robertsspaceindustries.com{src}"
+                            images.append(src)
+                    
+                    logger.info(f"✅ Scraped {len(images)} images from pledge store")
+                    
+    except Exception as e:
+        logger.warning(f"⚠️ Error scraping pledge store images: {e}")
+    
+    return images
+
+async def get_ship_images_from_wiki(ship_name: str) -> List[str]:
+    """Get ship images from Star Citizen Tools wiki"""
+    images = []
+    
+    try:
+        # Search for ship on Star Citizen Tools wiki
+        search_url = f"https://starcitizen.tools/api.php"
+        params = {
+            'action': 'query',
+            'format': 'json',
+            'list': 'search',
+            'srsearch': ship_name,
+            'srlimit': 5
+        }
+        
+        timeout = aiohttp.ClientTimeout(total=30)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(search_url, params=params) as resp:
+                if resp.status == 200:
+                    data = await resp.json()
+                    if data.get('query', {}).get('search'):
+                        for result in data['query']['search'][:3]:  # Check top 3 results
+                            page_images = await get_wiki_page_images(result['title'])
+                            images.extend(page_images)
+        
+        logger.info(f"✅ Found {len(images)} wiki images for {ship_name}")
+        
+    except Exception as e:
+        logger.warning(f"⚠️ Error getting wiki images: {e}")
+    
+    return images
+
+async def get_wiki_page_images(page_title: str) -> List[str]:
+    """Get images from a specific wiki page"""
+    images = []
+    
+    try:
+        # Get page images
+        images_url = f"https://starcitizen.tools/api.php"
+        params = {
+            'action': 'query',
+            'format': 'json',
+            'titles': page_title,
+            'prop': 'images',
+            'imlimit': 20
+        }
+        
+        timeout = aiohttp.ClientTimeout(total=30)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(images_url, params=params) as resp:
+                if resp.status == 200:
+                    data = await resp.json()
+                    pages = data.get('query', {}).get('pages', {})
+                    for page_data in pages.values():
+                        if page_data.get('images'):
+                            for img in page_data['images'][:10]:  # Limit to 10 images per page
+                                img_title = img['title']
+                                if any(ext in img_title.lower() for ext in ['.jpg', '.jpeg', '.png', '.webp']):
+                                    # Get the actual image URL
+                                    img_url = await get_wiki_image_url(img_title)
+                                    if img_url:
+                                        images.append(img_url)
+        
+    except Exception as e:
+        logger.warning(f"⚠️ Error getting page images: {e}")
+    
+    return images
+
+async def get_wiki_image_url(image_title: str) -> Optional[str]:
+    """Get the actual URL for a wiki image"""
+    try:
+        url = f"https://starcitizen.tools/api.php"
+        params = {
+            'action': 'query',
+            'format': 'json',
+            'titles': image_title,
+            'prop': 'imageinfo',
+            'iiprop': 'url'
+        }
+        
+        timeout = aiohttp.ClientTimeout(total=15)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url, params=params) as resp:
+                if resp.status == 200:
+                    data = await resp.json()
+                    pages = data.get('query', {}).get('pages', {})
+                    for page_data in pages.values():
+                        if page_data.get('imageinfo'):
+                            return page_data['imageinfo'][0]['url']
+        
+    except Exception as e:
+        logger.warning(f"⚠️ Error getting image URL: {e}")
+    
+    return None
+
 async def get_manufacturers() -> List[Dict]:
-    """Get all ship manufacturers with logos"""
-    # Default manufacturers with logos - fallback if API unavailable
+    """Get all ship manufacturers with high-quality logos"""
+    # Enhanced manufacturers with high-quality logos from multiple sources
     manufacturers = [
-        {"name": "Aegis Dynamics", "code": "AEGS", "logo": "https://starcitizen.tools/images/thumb/1/10/Aegis_logo.svg/100px-Aegis_logo.svg.png"},
-        {"name": "Anvil Aerospace", "code": "ANVL", "logo": "https://starcitizen.tools/images/thumb/f/f4/Anvil_logo.svg/100px-Anvil_logo.svg.png"},
-        {"name": "ARGO Astronautics", "code": "ARGO", "logo": "https://starcitizen.tools/images/thumb/8/80/ARGO_logo.svg/100px-ARGO_logo.svg.png"},
-        {"name": "Banu", "code": "BANU", "logo": "https://starcitizen.tools/images/thumb/a/a6/Banu_logo.svg/100px-Banu_logo.svg.png"},
-        {"name": "Consolidated Outland", "code": "CNOU", "logo": "https://starcitizen.tools/images/thumb/f/f8/Consolidated_Outland_logo.svg/100px-Consolidated_Outland_logo.svg.png"},
-        {"name": "Crusader Industries", "code": "CRSD", "logo": "https://starcitizen.tools/images/thumb/3/3d/Crusader_logo.svg/100px-Crusader_logo.svg.png"},
-        {"name": "Drake Interplanetary", "code": "DRAK", "logo": "https://starcitizen.tools/images/thumb/6/69/Drake_logo.svg/100px-Drake_logo.svg.png"},
-        {"name": "Esperia", "code": "ESPR", "logo": "https://starcitizen.tools/images/thumb/e/ea/Esperia_logo.svg/100px-Esperia_logo.svg.png"},
-        {"name": "MISC", "code": "MISC", "logo": "https://starcitizen.tools/images/thumb/e/e3/MISC_logo.svg/100px-MISC_logo.svg.png"},
-        {"name": "Origin Jumpworks", "code": "ORIG", "logo": "https://starcitizen.tools/images/thumb/b/bd/Origin_logo.svg/100px-Origin_logo.svg.png"},
-        {"name": "Roberts Space Industries", "code": "RSI", "logo": "https://starcitizen.tools/images/thumb/c/c7/RSI_logo.svg/100px-RSI_logo.svg.png"},
-        {"name": "Vanduul", "code": "VNDL", "logo": "https://starcitizen.tools/images/thumb/c/ca/Vanduul_logo.svg/100px-Vanduul_logo.svg.png"},
-        {"name": "Xi'an", "code": "XIAN", "logo": "https://starcitizen.tools/images/thumb/6/6a/Xi%27an_logo.svg/100px-Xi%27an_logo.svg.png"}
+        {"name": "Aegis Dynamics", "code": "AEGS", "logo": "https://starcitizen.tools/images/thumb/1/10/Aegis_logo.svg/200px-Aegis_logo.svg.png"},
+        {"name": "Anvil Aerospace", "code": "ANVL", "logo": "https://starcitizen.tools/images/thumb/f/f4/Anvil_logo.svg/200px-Anvil_logo.svg.png"},
+        {"name": "ARGO Astronautics", "code": "ARGO", "logo": "https://starcitizen.tools/images/thumb/8/80/ARGO_logo.svg/200px-ARGO_logo.svg.png"},
+        {"name": "Banu", "code": "BANU", "logo": "https://starcitizen.tools/images/thumb/a/a6/Banu_logo.svg/200px-Banu_logo.svg.png"},
+        {"name": "Consolidated Outland", "code": "CNOU", "logo": "https://starcitizen.tools/images/thumb/f/f8/Consolidated_Outland_logo.svg/200px-Consolidated_Outland_logo.svg.png"},
+        {"name": "Crusader Industries", "code": "CRSD", "logo": "https://starcitizen.tools/images/thumb/3/3d/Crusader_logo.svg/200px-Crusader_logo.svg.png"},
+        {"name": "Drake Interplanetary", "code": "DRAK", "logo": "https://starcitizen.tools/images/thumb/6/69/Drake_logo.svg/200px-Drake_logo.svg.png"},
+        {"name": "Esperia", "code": "ESPR", "logo": "https://starcitizen.tools/images/thumb/e/ea/Esperia_logo.svg/200px-Esperia_logo.svg.png"},
+        {"name": "MISC", "code": "MISC", "logo": "https://starcitizen.tools/images/thumb/e/e3/MISC_logo.svg/200px-MISC_logo.svg.png"},
+        {"name": "Origin Jumpworks", "code": "ORIG", "logo": "https://starcitizen.tools/images/thumb/b/bd/Origin_logo.svg/200px-Origin_logo.svg.png"},
+        {"name": "Roberts Space Industries", "code": "RSI", "logo": "https://starcitizen.tools/images/thumb/c/c7/RSI_logo.svg/200px-RSI_logo.svg.png"},
+        {"name": "Vanduul", "code": "VNDL", "logo": "https://starcitizen.tools/images/thumb/c/ca/Vanduul_logo.svg/200px-Vanduul_logo.svg.png"},
+        {"name": "Xi'an", "code": "XIAN", "logo": "https://starcitizen.tools/images/thumb/6/6a/Xi%27an_logo.svg/200px-Xi%27an_logo.svg.png"},
+        {"name": "Tumbril", "code": "TMBL", "logo": "https://starcitizen.tools/images/thumb/d/d7/Tumbril_logo.svg/200px-Tumbril_logo.svg.png"},
+        {"name": "Mirai", "code": "MRAI", "logo": "https://starcitizen.tools/images/thumb/8/8d/Mirai_logo.svg/200px-Mirai_logo.svg.png"},
+        {"name": "Greycat Industrial", "code": "GRIN", "logo": "https://starcitizen.tools/images/thumb/7/71/Greycat_logo.svg/200px-Greycat_logo.svg.png"},
+        {"name": "Aopoa", "code": "XNAA", "logo": "https://starcitizen.tools/images/thumb/1/19/Aopoa_logo.svg/200px-Aopoa_logo.svg.png"}
     ]
     
     # Try to get fresh data from API
@@ -4684,59 +4901,60 @@ async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
     if api_data and api_data.get('success') and api_data.get('data'):
         return api_data['data']
     
-    # Comprehensive fallback ship data including concept ships
+    # Comprehensive fallback ship data - Note: Images will be fetched from Star Citizen API when available
     fallback_ships = {
         "AEGS": [
-            {"name": "Avenger Titan", "size": "Small", "type": "Multi-role", "price": 70, "concept": False, "length": 22.5, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/1/1e/Avenger_Titan_in_space.jpg/800px-Avenger_Titan_in_space.jpg"]},
-            {"name": "Gladius", "size": "Small", "type": "Fighter", "price": 90, "concept": False, "length": 22, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/6/67/Gladius_in_space.jpg/800px-Gladius_in_space.jpg"]},
-            {"name": "Sabre", "size": "Medium", "type": "Stealth Fighter", "price": 170, "concept": False, "length": 24, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/a/a8/Sabre_in_space.jpg/800px-Sabre_in_space.jpg"]},
-            {"name": "Vanguard Warden", "size": "Heavy", "type": "Heavy Fighter", "price": 260, "concept": False, "length": 38, "crew": "2", "images": ["https://starcitizen.tools/images/thumb/2/2f/Vanguard_Warden.jpg/800px-Vanguard_Warden.jpg"]},
-            {"name": "Idris-P", "size": "Capital", "type": "Frigate", "price": 1500, "concept": True, "length": 239, "crew": "28", "images": ["https://starcitizen.tools/images/thumb/f/f5/Idris-P.jpg/800px-Idris-P.jpg"]},
-            {"name": "Javelin", "size": "Capital", "type": "Destroyer", "price": 3000, "concept": True, "length": 470, "crew": "80", "images": ["https://starcitizen.tools/images/thumb/1/1a/Javelin.jpg/800px-Javelin.jpg"]},
+            {"name": "Avenger Titan", "size": "Small", "type": "Multi-role", "price": 70, "concept": False, "length": 22.5, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/aegis-avenger/Avenger-Titan"},
+            {"name": "Gladius", "size": "Small", "type": "Fighter", "price": 90, "concept": False, "length": 22, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/gladius/Gladius"},
+            {"name": "Sabre", "size": "Medium", "type": "Stealth Fighter", "price": 170, "concept": False, "length": 24, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/sabre/Sabre"},
+            {"name": "Vanguard Warden", "size": "Heavy", "type": "Heavy Fighter", "price": 260, "concept": False, "length": 38, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/vanguard/Vanguard-Warden"},
+            {"name": "Redeemer", "size": "Medium", "type": "Gunship", "price": 330, "concept": False, "length": 46, "crew": "6", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/redeemer/Redeemer"},
+            {"name": "Idris-P", "size": "Capital", "type": "Frigate", "price": 1500, "concept": True, "length": 239, "crew": "28", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/idris/Idris-P"},
+            {"name": "Javelin", "size": "Capital", "type": "Destroyer", "price": 3000, "concept": True, "length": 470, "crew": "80", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/javelin/Javelin"},
         ],
         "ANVL": [
-            {"name": "Hornet F7C", "size": "Medium", "type": "Fighter", "price": 110, "concept": False, "length": 22.5, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/8/84/Hornet_F7C.jpg/800px-Hornet_F7C.jpg"]},
-            {"name": "Hurricane", "size": "Medium", "type": "Heavy Fighter", "price": 195, "concept": False, "length": 22, "crew": "2", "images": ["https://starcitizen.tools/images/thumb/5/58/Hurricane.jpg/800px-Hurricane.jpg"]},
-            {"name": "Hawk", "size": "Small", "type": "Bounty Hunter", "price": 100, "concept": False, "length": 16, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/9/9a/Hawk.jpg/800px-Hawk.jpg"]},
-            {"name": "Terrapin", "size": "Medium", "type": "Reconnaissance", "price": 220, "concept": False, "length": 24, "crew": "2", "images": ["https://starcitizen.tools/images/thumb/7/71/Terrapin.jpg/800px-Terrapin.jpg"]},
-            {"name": "Crucible", "size": "Large", "type": "Repair", "price": 440, "concept": True, "length": 90, "crew": "4", "images": ["https://starcitizen.tools/images/thumb/c/c2/Crucible.jpg/800px-Crucible.jpg"]},
+            {"name": "Hornet F7C", "size": "Medium", "type": "Fighter", "price": 110, "concept": False, "length": 22.5, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/hornet/F7C-Hornet"},
+            {"name": "Hurricane", "size": "Medium", "type": "Heavy Fighter", "price": 195, "concept": False, "length": 22, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/hurricane/Hurricane"},
+            {"name": "Hawk", "size": "Small", "type": "Bounty Hunter", "price": 100, "concept": False, "length": 16, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/hawk/Hawk"},
+            {"name": "Terrapin", "size": "Medium", "type": "Reconnaissance", "price": 220, "concept": False, "length": 24, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/terrapin/Terrapin"},
+            {"name": "Crucible", "size": "Large", "type": "Repair", "price": 440, "concept": True, "length": 90, "crew": "4", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crucible/Crucible"},
         ],
         "ORIG": [
-            {"name": "300i", "size": "Small", "type": "Touring", "price": 65, "concept": False, "length": 27, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/4/42/300i.jpg/800px-300i.jpg"]},
-            {"name": "325a", "size": "Small", "type": "Interdiction", "price": 75, "concept": False, "length": 27, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/5/5f/325a.jpg/800px-325a.jpg"]},
-            {"name": "890 Jump", "size": "Capital", "type": "Luxury Yacht", "price": 950, "concept": False, "length": 210, "crew": "12", "images": ["https://starcitizen.tools/images/thumb/1/1c/890_Jump.jpg/800px-890_Jump.jpg"]},
-            {"name": "600i", "size": "Large", "type": "Multi-role", "price": 475, "concept": False, "length": 91, "crew": "5", "images": ["https://starcitizen.tools/images/thumb/2/2f/600i.jpg/800px-600i.jpg"]},
-            {"name": "Pioneer", "size": "Capital", "type": "Base Building", "price": 850, "concept": True, "length": 170, "crew": "6", "images": ["https://starcitizen.tools/images/thumb/3/3a/Pioneer.jpg/800px-Pioneer.jpg"]},
+            {"name": "300i", "size": "Small", "type": "Touring", "price": 65, "concept": False, "length": 27, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/300-series/300i"},
+            {"name": "325a", "size": "Small", "type": "Interdiction", "price": 75, "concept": False, "length": 27, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/300-series/325a"},
+            {"name": "890 Jump", "size": "Capital", "type": "Luxury Yacht", "price": 950, "concept": False, "length": 210, "crew": "12", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/890-jump/890-Jump"},
+            {"name": "600i", "size": "Large", "type": "Multi-role", "price": 475, "concept": False, "length": 91, "crew": "5", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/600-series/600i-Explorer"},
+            {"name": "Pioneer", "size": "Capital", "type": "Base Building", "price": 850, "concept": True, "length": 170, "crew": "6", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/pioneer/Pioneer"},
         ],
         "RSI": [
-            {"name": "Aurora MR", "size": "Small", "type": "Starter", "price": 30, "concept": False, "length": 18, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/2/2a/Aurora_MR.jpg/800px-Aurora_MR.jpg"]},
-            {"name": "Constellation Andromeda", "size": "Large", "type": "Multi-crew", "price": 240, "concept": False, "length": 61, "crew": "4", "images": ["https://starcitizen.tools/images/thumb/6/6c/Constellation_Andromeda.jpg/800px-Constellation_Andromeda.jpg"]},
-            {"name": "Mantis", "size": "Small", "type": "Interdiction", "price": 150, "concept": False, "length": 60, "crew": "3", "images": ["https://starcitizen.tools/images/thumb/b/b5/Mantis.jpg/800px-Mantis.jpg"]},
-            {"name": "Perseus", "size": "Large", "type": "Gunship", "price": 675, "concept": True, "length": 100, "crew": "6", "images": ["https://starcitizen.tools/images/thumb/4/43/Perseus.jpg/800px-Perseus.jpg"]},
-            {"name": "Polaris", "size": "Capital", "type": "Corvette", "price": 750, "concept": True, "length": 155, "crew": "14", "images": ["https://starcitizen.tools/images/thumb/8/89/Polaris.jpg/800px-Polaris.jpg"]},
+            {"name": "Aurora MR", "size": "Small", "type": "Starter", "price": 30, "concept": False, "length": 18, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/rsi-aurora/Aurora-MR"},
+            {"name": "Constellation Andromeda", "size": "Large", "type": "Multi-crew", "price": 240, "concept": False, "length": 61, "crew": "4", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/rsi-constellation/Constellation-Andromeda"},
+            {"name": "Mantis", "size": "Small", "type": "Interdiction", "price": 150, "concept": False, "length": 60, "crew": "3", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/mantis/Mantis"},
+            {"name": "Perseus", "size": "Large", "type": "Gunship", "price": 675, "concept": True, "length": 100, "crew": "6", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/perseus/Perseus"},
+            {"name": "Polaris", "size": "Capital", "type": "Corvette", "price": 750, "concept": True, "length": 155, "crew": "14", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/polaris/Polaris"},
         ],
         "MISC": [
-            {"name": "Freelancer", "size": "Medium", "type": "Cargo", "price": 125, "concept": False, "length": 38, "crew": "2", "images": ["https://starcitizen.tools/images/thumb/f/f7/Freelancer.jpg/800px-Freelancer.jpg"]},
-            {"name": "Starfarer", "size": "Large", "type": "Refueling", "price": 300, "concept": False, "length": 100, "crew": "7", "images": ["https://starcitizen.tools/images/thumb/d/d1/Starfarer.jpg/800px-Starfarer.jpg"]},
-            {"name": "Hull C", "size": "Large", "type": "Cargo", "price": 250, "concept": True, "length": 115, "crew": "3", "images": ["https://starcitizen.tools/images/thumb/a/a7/Hull_C.jpg/800px-Hull_C.jpg"]},
-            {"name": "Odyssey", "size": "Capital", "type": "Exploration", "price": 700, "concept": True, "length": 170, "crew": "8", "images": ["https://starcitizen.tools/images/thumb/5/54/Odyssey.jpg/800px-Odyssey.jpg"]},
+            {"name": "Freelancer", "size": "Medium", "type": "Cargo", "price": 125, "concept": False, "length": 38, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/misc-freelancer/Freelancer"},
+            {"name": "Starfarer", "size": "Large", "type": "Refueling", "price": 300, "concept": False, "length": 100, "crew": "7", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/misc-starfarer/Starfarer"},
+            {"name": "Hull C", "size": "Large", "type": "Cargo", "price": 250, "concept": True, "length": 115, "crew": "3", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/hull-c/Hull-C"},
+            {"name": "Odyssey", "size": "Capital", "type": "Exploration", "price": 700, "concept": True, "length": 170, "crew": "8", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/misc-odyssey/MISC-Odyssey"},
         ],
         "CNOU": [
-            {"name": "Mustang Alpha", "size": "Small", "type": "Starter", "price": 30, "concept": False, "length": 27, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/3/35/Mustang_Alpha.jpg/800px-Mustang_Alpha.jpg"]},
-            {"name": "Nomad", "size": "Medium", "type": "Light Freight", "price": 80, "concept": False, "length": 26, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/2/2a/Nomad.jpg/800px-Nomad.jpg"]},
-            {"name": "Pioneer", "size": "Capital", "type": "Base Building", "price": 850, "concept": True, "length": 170, "crew": "6", "images": ["https://starcitizen.tools/images/thumb/3/3a/Pioneer.jpg/800px-Pioneer.jpg"]},
+            {"name": "Mustang Alpha", "size": "Small", "type": "Starter", "price": 30, "concept": False, "length": 27, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/mustang/Mustang-Alpha"},
+            {"name": "Nomad", "size": "Medium", "type": "Light Freight", "price": 80, "concept": False, "length": 26, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/nomad/Nomad"},
+            {"name": "San'tok.yāi", "size": "Medium", "type": "Light Fighter", "price": 220, "concept": True, "length": 35, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/santokyai/Santokyai"},
         ],
         "DRAK": [
-            {"name": "Cutlass Black", "size": "Medium", "type": "Fighter", "price": 120, "concept": False, "length": 29, "crew": "3", "images": ["https://starcitizen.tools/images/thumb/5/59/Cutlass_Black.jpg/800px-Cutlass_Black.jpg"]},
-            {"name": "Buccaneer", "size": "Small", "type": "Fighter", "price": 110, "concept": False, "length": 25, "crew": "1", "images": ["https://starcitizen.tools/images/thumb/8/8c/Buccaneer.jpg/800px-Buccaneer.jpg"]},
-            {"name": "Caterpillar", "size": "Large", "type": "Cargo", "price": 295, "concept": False, "length": 66, "crew": "4", "images": ["https://starcitizen.tools/images/thumb/b/b2/Caterpillar.jpg/800px-Caterpillar.jpg"]},
-            {"name": "Kraken", "size": "Capital", "type": "Carrier", "price": 1650, "concept": True, "length": 270, "crew": "10", "images": ["https://starcitizen.tools/images/thumb/7/79/Kraken.jpg/800px-Kraken.jpg"]},
+            {"name": "Cutlass Black", "size": "Medium", "type": "Fighter", "price": 120, "concept": False, "length": 29, "crew": "3", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/drake-cutlass/Cutlass-Black"},
+            {"name": "Buccaneer", "size": "Small", "type": "Fighter", "price": 110, "concept": False, "length": 25, "crew": "1", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/drake-buccaneer/Drake-Buccaneer"},
+            {"name": "Caterpillar", "size": "Large", "type": "Cargo", "price": 295, "concept": False, "length": 66, "crew": "4", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/drake-caterpillar/Caterpillar"},
+            {"name": "Kraken", "size": "Capital", "type": "Carrier", "price": 1650, "concept": True, "length": 270, "crew": "10", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/drake-kraken/Drake-Kraken"},
         ],
         "CRSD": [
-            {"name": "Mercury Star Runner", "size": "Medium", "type": "Data Runner", "price": 260, "concept": False, "length": 40, "crew": "2", "images": ["https://starcitizen.tools/images/thumb/6/6f/Mercury_Star_Runner.jpg/800px-Mercury_Star_Runner.jpg"]},
-            {"name": "A2 Hercules", "size": "Large", "type": "Bomber", "price": 700, "concept": False, "length": 94, "crew": "7", "images": ["https://starcitizen.tools/images/thumb/8/8f/A2_Hercules.jpg/800px-A2_Hercules.jpg"]},
-            {"name": "Spirit", "size": "Medium", "type": "Stealth Bomber", "price": 275, "concept": True, "length": 45, "crew": "2", "images": ["https://starcitizen.tools/images/thumb/4/46/Spirit.jpg/800px-Spirit.jpg"]},
-            {"name": "Odyssey", "size": "Capital", "type": "Exploration", "price": 700, "concept": True, "length": 170, "crew": "8", "images": ["https://starcitizen.tools/images/thumb/5/54/Odyssey.jpg/800px-Odyssey.jpg"]},
+            {"name": "Mercury Star Runner", "size": "Medium", "type": "Data Runner", "price": 260, "concept": False, "length": 40, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crusader-mercury-star-runner/Mercury-Star-Runner"},
+            {"name": "A2 Hercules", "size": "Large", "type": "Bomber", "price": 700, "concept": False, "length": 94, "crew": "7", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crusader-hercules/A2-Hercules"},
+            {"name": "Spirit", "size": "Medium", "type": "Stealth Bomber", "price": 275, "concept": True, "length": 45, "crew": "2", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crusader-spirit/Spirit"},
+            {"name": "Galaxy", "size": "Large", "type": "Modular Transport", "price": 380, "concept": True, "length": 140, "crew": "4", "pledge_url": "https://robertsspaceindustries.com/pledge/ships/crusader-galaxy/Galaxy"},
         ]
     }
     
@@ -4792,6 +5010,9 @@ async def display_ship_details(interaction, ship_data: Dict):
     ship_name = ship_data.get('name', 'Unknown Ship')
     manufacturer = ship_data.get('manufacturer', 'Unknown')
     
+    # Get comprehensive images from all sources
+    comprehensive_images = await get_pledge_store_ship_images(ship_name)
+    
     # Use orange color for concept ships, blue for flight ready
     color = 0xFF6B35 if ship_data.get('concept', False) else 0x00B4D8
     
@@ -4839,39 +5060,63 @@ async def display_ship_details(interaction, ship_data: Dict):
     if ship_data.get('cargo_capacity'):
         embed.add_field(name="📦 Cargo", value=f"{ship_data['cargo_capacity']} SCU", inline=True)
     
-    # Enhanced concept status
-    if ship_data.get('concept', False):
-        embed.add_field(
-            name="🛠️ Development Status", 
-            value="⚠️ **Concept Ship** - In Development\nNot yet available in-game", 
-            inline=False
-        )
+    # Enhanced concept status with pledge store link
+    concept_status = ship_data.get('concept', False)
+    if concept_status:
+        status_text = "⚠️ **Concept Ship** - In Development\nNot yet available in-game"
+        if ship_data.get('pledge_url'):
+            status_text += f"\n[📺 View in Pledge Store]({ship_data['pledge_url']})"
+        embed.add_field(name="🛠️ Development Status", value=status_text, inline=False)
     else:
+        status_text = "**Flight Ready** - Available in Alpha PU"
+        if ship_data.get('pledge_url'):
+            status_text += f"\n[🛒 Purchase from Pledge Store]({ship_data['pledge_url']})"
+        embed.add_field(name="✅ Development Status", value=status_text, inline=False)
+    
+    # Add gallery information
+    if comprehensive_images:
         embed.add_field(
-            name="✅ Development Status", 
-            value="**Flight Ready** - Available in Alpha PU", 
+            name="🖼️ Image Gallery", 
+            value=f"**{len(comprehensive_images)} images available**\nConcept art, in-game screenshots, and official renders\nUse the navigation buttons below to browse", 
             inline=False
         )
     
-    # Set main image
-    if ship_data.get('images') and len(ship_data['images']) > 0:
+    # Set main image from comprehensive collection
+    if comprehensive_images:
+        embed.set_image(url=comprehensive_images[0])
+    elif ship_data.get('images') and len(ship_data['images']) > 0:
         embed.set_image(url=ship_data['images'][0])
     elif ship_data.get('media') and len(ship_data['media']) > 0:
         embed.set_image(url=ship_data['media'][0]['source_url'])
     
+    # Get manufacturer logo for thumbnail
+    manufacturers = await get_manufacturers()
+    manufacturer_logo = None
+    for mfr in manufacturers:
+        if mfr['name'].lower() == manufacturer.lower() or mfr['code'].lower() == manufacturer.lower():
+            manufacturer_logo = mfr.get('logo')
+            break
+    
+    if manufacturer_logo:
+        embed.set_thumbnail(url=manufacturer_logo)
+    
     # Enhanced footer with manufacturer info
     embed.set_footer(
-        text=f"Manufactured by {manufacturer} • CARTEL Ship Database • starcitizen-api.com", 
+        text=f"Manufactured by {manufacturer} • CARTEL Ship Database • Images from RSI & Community", 
         icon_url="https://robertsspaceindustries.com/favicon.ico"
     )
     
-    # Create enhanced image gallery view
-    images = ship_data.get('images', [])
-    if ship_data.get('media'):
-        # Add media URLs to images list
-        for media in ship_data['media']:
-            if media.get('source_url'):
-                images.append(media['source_url'])
+    # Use comprehensive images for gallery
+    images = comprehensive_images if comprehensive_images else []
+    
+    # Fallback to ship_data images if no comprehensive images found
+    if not images:
+        images = ship_data.get('images', [])
+        if ship_data.get('media'):
+            # Add media URLs to images list
+            for media in ship_data['media']:
+                if media.get('source_url'):
+                    images.append(media['source_url'])
     
     if len(images) > 1:
         view = ShipGalleryView(ship_data, images)
