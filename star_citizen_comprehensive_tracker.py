@@ -23,7 +23,9 @@ from utils.comprehensive_sc_monitor import ComprehensiveSCMonitor
 import traceback
 import aiohttp
 from bs4 import BeautifulSoup
-from typing import Optional, Dict
+from typing import Optional, Dict, List
+import json
+import base64
 
 load_dotenv()
 
@@ -478,6 +480,515 @@ class SCCommands(commands.Cog):
         except Exception as e:
             logger.error(f"❌ Error checking status: {e}")
             await ctx.followup.send(f"❌ Error checking status: {str(e)}")
+    
+    @discord.app_commands.command(name="ship", description="Browse Star Citizen ships from the pledge store with manufacturer logos and galleries")
+    @discord.app_commands.describe(ship_name="Optional: Search for a specific ship by name")
+    async def ship_command(self, ctx, ship_name: str = None):
+        """Comprehensive ship browser with manufacturer selection and image galleries"""
+        await ctx.response.defer()
+        
+        try:
+            if ship_name:
+                # Search for specific ship
+                ship_data = await self.get_ship_details(ship_name)
+                if ship_data:
+                    await self.display_ship_details(ctx, ship_data)
+                else:
+                    await ctx.followup.send(f"❌ Ship '{ship_name}' not found in the database.")
+            else:
+                # Show manufacturer selection
+                await self.show_manufacturer_selection(ctx)
+                
+        except Exception as e:
+            logger.error(f"❌ Error in ship command: {e}")
+            await ctx.followup.send(f"❌ Error accessing ship data: {str(e)}")
+    
+    async def get_starcitizen_api_data(self, endpoint: str) -> Optional[Dict]:
+        """Get data from starcitizen-api.com using credentials"""
+        try:
+            api_key = os.getenv('STARCITIZEN_API_KEY')
+            if not api_key:
+                logger.warning("⚠️ STARCITIZEN_API_KEY not found")
+                return None
+            
+            session = await self.bot.get_session()
+            url = f"https://api.starcitizen-api.com/{api_key}/v1/{endpoint}"
+            
+            headers = {
+                'User-Agent': 'CARTEL-Discord-Bot/1.0',
+                'Accept': 'application/json'
+            }
+            
+            async with session.get(url, headers=headers) as resp:
+                if resp.status == 200:
+                    return await resp.json()
+                else:
+                    logger.warning(f"⚠️ StarCitizen API returned status {resp.status} for {endpoint}")
+                    return None
+                    
+        except Exception as e:
+            logger.error(f"❌ Error fetching from StarCitizen API: {e}")
+            return None
+    
+    async def get_manufacturers(self) -> List[Dict]:
+        """Get all ship manufacturers with logos"""
+        # Default manufacturers with logos - fallback if API unavailable
+        manufacturers = [
+            {"name": "Aegis Dynamics", "code": "AEGS", "logo": "https://starcitizen.tools/images/thumb/1/10/Aegis_logo.svg/100px-Aegis_logo.svg.png"},
+            {"name": "Anvil Aerospace", "code": "ANVL", "logo": "https://starcitizen.tools/images/thumb/f/f4/Anvil_logo.svg/100px-Anvil_logo.svg.png"},
+            {"name": "ARGO Astronautics", "code": "ARGO", "logo": "https://starcitizen.tools/images/thumb/8/80/ARGO_logo.svg/100px-ARGO_logo.svg.png"},
+            {"name": "Banu", "code": "BANU", "logo": "https://starcitizen.tools/images/thumb/a/a6/Banu_logo.svg/100px-Banu_logo.svg.png"},
+            {"name": "Consolidated Outland", "code": "CNOU", "logo": "https://starcitizen.tools/images/thumb/f/f8/Consolidated_Outland_logo.svg/100px-Consolidated_Outland_logo.svg.png"},
+            {"name": "Crusader Industries", "code": "CRSD", "logo": "https://starcitizen.tools/images/thumb/3/3d/Crusader_logo.svg/100px-Crusader_logo.svg.png"},
+            {"name": "Drake Interplanetary", "code": "DRAK", "logo": "https://starcitizen.tools/images/thumb/6/69/Drake_logo.svg/100px-Drake_logo.svg.png"},
+            {"name": "Esperia", "code": "ESPR", "logo": "https://starcitizen.tools/images/thumb/e/ea/Esperia_logo.svg/100px-Esperia_logo.svg.png"},
+            {"name": "MISC", "code": "MISC", "logo": "https://starcitizen.tools/images/thumb/e/e3/MISC_logo.svg/100px-MISC_logo.svg.png"},
+            {"name": "Origin Jumpworks", "code": "ORIG", "logo": "https://starcitizen.tools/images/thumb/b/bd/Origin_logo.svg/100px-Origin_logo.svg.png"},
+            {"name": "Roberts Space Industries", "code": "RSI", "logo": "https://starcitizen.tools/images/thumb/c/c7/RSI_logo.svg/100px-RSI_logo.svg.png"},
+            {"name": "Vanduul", "code": "VNDL", "logo": "https://starcitizen.tools/images/thumb/c/ca/Vanduul_logo.svg/100px-Vanduul_logo.svg.png"},
+            {"name": "Xi'an", "code": "XIAN", "logo": "https://starcitizen.tools/images/thumb/6/6a/Xi%27an_logo.svg/100px-Xi%27an_logo.svg.png"}
+        ]
+        
+        # Try to get fresh data from API
+        api_data = await self.get_starcitizen_api_data("manufacturers")
+        if api_data and api_data.get('success') and api_data.get('data'):
+            try:
+                # Update manufacturers with API data if available
+                api_manufacturers = api_data['data']
+                for manufacturer in manufacturers:
+                    for api_mfr in api_manufacturers:
+                        if api_mfr.get('code') == manufacturer['code']:
+                            manufacturer.update(api_mfr)
+                            break
+            except Exception as e:
+                logger.warning(f"⚠️ Error processing manufacturer API data: {e}")
+        
+        return manufacturers
+    
+    async def get_ships_by_manufacturer(self, manufacturer_code: str) -> List[Dict]:
+        """Get ships for a specific manufacturer"""
+        # Try API first
+        api_data = await self.get_starcitizen_api_data(f"ships/manufacturer/{manufacturer_code}")
+        if api_data and api_data.get('success') and api_data.get('data'):
+            return api_data['data']
+        
+        # Fallback ship data for popular manufacturers
+        fallback_ships = {
+            "AEGS": [
+                {"name": "Avenger Titan", "size": "Small", "type": "Multi-role", "price": 70, "concept": False},
+                {"name": "Gladius", "size": "Small", "type": "Fighter", "price": 90, "concept": False},
+                {"name": "Sabre", "size": "Medium", "type": "Stealth Fighter", "price": 170, "concept": False},
+                {"name": "Vanguard Warden", "size": "Heavy", "type": "Heavy Fighter", "price": 260, "concept": False}
+            ],
+            "ANVL": [
+                {"name": "Hornet F7C", "size": "Medium", "type": "Fighter", "price": 110, "concept": False},
+                {"name": "Hurricane", "size": "Medium", "type": "Heavy Fighter", "price": 195, "concept": False},
+                {"name": "Hawk", "size": "Small", "type": "Bounty Hunter", "price": 100, "concept": False}
+            ],
+            "ORIG": [
+                {"name": "300i", "size": "Small", "type": "Touring", "price": 65, "concept": False},
+                {"name": "325a", "size": "Small", "type": "Interdiction", "price": 75, "concept": False},
+                {"name": "890 Jump", "size": "Capital", "type": "Luxury Yacht", "price": 950, "concept": False}
+            ],
+            "RSI": [
+                {"name": "Aurora MR", "size": "Small", "type": "Starter", "price": 30, "concept": False},
+                {"name": "Constellation Andromeda", "size": "Large", "type": "Multi-crew", "price": 240, "concept": False},
+                {"name": "Mantis", "size": "Small", "type": "Interdiction", "price": 150, "concept": False}
+            ]
+        }
+        
+        return fallback_ships.get(manufacturer_code, [])
+    
+    async def get_ship_details(self, ship_name: str) -> Optional[Dict]:
+        """Get detailed information for a specific ship"""
+        # Try API first
+        api_data = await self.get_starcitizen_api_data(f"ships/name/{ship_name.replace(' ', '%20')}")
+        if api_data and api_data.get('success') and api_data.get('data'):
+            return api_data['data']
+        
+        return None
+    
+    async def show_manufacturer_selection(self, ctx):
+        """Show manufacturer selection dropdown"""
+        manufacturers = await self.get_manufacturers()
+        
+        embed = discord.Embed(
+            title="🚀 Star Citizen Ship Pledge Store",
+            description="Select a manufacturer to browse their ships, or search for a specific ship using `/ship ship_name:YourShip`",
+            color=0x00B4D8,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        embed.add_field(
+            name="🏭 Available Manufacturers",
+            value=f"Browse ships from {len(manufacturers)} different manufacturers including concept ships, variants, and limited editions.",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="💰 Features",
+            value="• Official pledge store prices\n• High-resolution images\n• Ship specifications\n• CCU upgrade paths\n• Concept ship status",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎨 Gallery",
+            value="• Manufacturer logos\n• In-game screenshots\n• Concept art\n• Technical drawings\n• Interior layouts",
+            inline=True
+        )
+        
+        embed.set_footer(text="CARTEL Ship Database • Powered by starcitizen-api.com", icon_url="https://robertsspaceindustries.com/favicon.ico")
+        embed.set_thumbnail(url="https://i.ibb.co/k635DYBT/000bannersc.jpg")
+        
+        # Create manufacturer selection view
+        view = ManufacturerSelectionView(self, manufacturers)
+        await ctx.followup.send(embed=embed, view=view)
+    
+    async def display_ship_details(self, ctx, ship_data: Dict):
+        """Display detailed ship information with image gallery"""
+        ship_name = ship_data.get('name', 'Unknown Ship')
+        manufacturer = ship_data.get('manufacturer', 'Unknown')
+        
+        embed = discord.Embed(
+            title=f"🚀 {ship_name}",
+            description=ship_data.get('description', 'No description available'),
+            color=0x00B4D8,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        # Ship specifications
+        if ship_data.get('length'):
+            embed.add_field(name="📏 Length", value=f"{ship_data['length']}m", inline=True)
+        if ship_data.get('beam'):
+            embed.add_field(name="📐 Beam", value=f"{ship_data['beam']}m", inline=True)
+        if ship_data.get('height'):
+            embed.add_field(name="📐 Height", value=f"{ship_data['height']}m", inline=True)
+        
+        # Pricing and availability
+        if ship_data.get('price'):
+            embed.add_field(name="💰 Price", value=f"${ship_data['price']}", inline=True)
+        
+        concept_status = "🎨 Concept" if ship_data.get('concept', False) else "✅ Flight Ready"
+        embed.add_field(name="🚀 Status", value=concept_status, inline=True)
+        
+        if ship_data.get('type'):
+            embed.add_field(name="🎯 Type", value=ship_data['type'], inline=True)
+        
+        # Set thumbnail if available
+        if ship_data.get('images') and len(ship_data['images']) > 0:
+            embed.set_image(url=ship_data['images'][0])
+        
+        embed.set_footer(text=f"Manufactured by {manufacturer} • CARTEL Ship Database", icon_url="https://robertsspaceindustries.com/favicon.ico")
+        
+        # Create image gallery view if multiple images available
+        images = ship_data.get('images', [])
+        if len(images) > 1:
+            view = ShipGalleryView(ship_data, images)
+            await ctx.followup.send(embed=embed, view=view)
+        else:
+            await ctx.followup.send(embed=embed)
+
+
+class ManufacturerSelectionView(discord.ui.View):
+    """View for selecting ship manufacturers"""
+    
+    def __init__(self, command_handler, manufacturers: List[Dict]):
+        super().__init__(timeout=300)
+        self.command_handler = command_handler
+        self.manufacturers = manufacturers
+        
+        # Create manufacturer dropdown
+        self.manufacturer_select = ManufacturerSelect(command_handler, manufacturers)
+        self.add_item(self.manufacturer_select)
+
+
+class ManufacturerSelect(discord.ui.Select):
+    """Dropdown for selecting manufacturers"""
+    
+    def __init__(self, command_handler, manufacturers: List[Dict]):
+        self.command_handler = command_handler
+        self.manufacturers = manufacturers
+        
+        # Create options for dropdown (max 25)
+        options = []
+        for mfr in manufacturers[:25]:
+            options.append(discord.SelectOption(
+                label=mfr['name'],
+                value=mfr['code'],
+                description=f"Browse {mfr['name']} ships",
+                emoji="🏭"
+            ))
+        
+        super().__init__(
+            placeholder="Select a manufacturer to browse their ships...",
+            options=options,
+            min_values=1,
+            max_values=1
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        await interaction.response.defer()
+        
+        selected_code = self.values[0]
+        manufacturer = next((m for m in self.manufacturers if m['code'] == selected_code), None)
+        
+        if not manufacturer:
+            await interaction.followup.send("❌ Manufacturer not found.", ephemeral=True)
+            return
+        
+        # Get ships for this manufacturer
+        ships = await self.command_handler.get_ships_by_manufacturer(selected_code)
+        
+        if not ships:
+            await interaction.followup.send(f"❌ No ships found for {manufacturer['name']}.", ephemeral=True)
+            return
+        
+        # Create ship list embed
+        embed = discord.Embed(
+            title=f"🏭 {manufacturer['name']} Ships",
+            description=f"Browse {len(ships)} ships from {manufacturer['name']}",
+            color=0x00B4D8,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        # Add manufacturer logo if available
+        if manufacturer.get('logo'):
+            embed.set_thumbnail(url=manufacturer['logo'])
+        
+        # List ships (max 25 fields)
+        for i, ship in enumerate(ships[:25]):
+            ship_name = ship.get('name', 'Unknown')
+            ship_type = ship.get('type', 'Unknown Type')
+            ship_price = f"${ship.get('price', 'TBD')}" if ship.get('price') else "Price TBD"
+            concept_status = "🎨" if ship.get('concept', False) else "✅"
+            
+            embed.add_field(
+                name=f"{concept_status} {ship_name}",
+                value=f"{ship_type} • {ship_price}",
+                inline=True
+            )
+        
+        if len(ships) > 25:
+            embed.add_field(
+                name="📝 Note",
+                value=f"Showing first 25 of {len(ships)} ships",
+                inline=False
+            )
+        
+        embed.set_footer(text=f"{manufacturer['name']} • CARTEL Ship Database", icon_url="https://robertsspaceindustries.com/favicon.ico")
+        
+        # Create ship selection view
+        view = ShipSelectionView(self.command_handler, ships[:25], manufacturer)
+        await interaction.followup.send(embed=embed, view=view)
+
+
+class ShipSelectionView(discord.ui.View):
+    """View for selecting specific ships"""
+    
+    def __init__(self, command_handler, ships: List[Dict], manufacturer: Dict):
+        super().__init__(timeout=300)
+        self.command_handler = command_handler
+        self.ships = ships
+        self.manufacturer = manufacturer
+        
+        # Create ship dropdown
+        self.ship_select = ShipSelect(command_handler, ships, manufacturer)
+        self.add_item(self.ship_select)
+
+
+class ShipSelect(discord.ui.Select):
+    """Dropdown for selecting specific ships"""
+    
+    def __init__(self, command_handler, ships: List[Dict], manufacturer: Dict):
+        self.command_handler = command_handler
+        self.ships = ships
+        self.manufacturer = manufacturer
+        
+        # Create options for dropdown
+        options = []
+        for ship in ships[:25]:
+            ship_name = ship.get('name', 'Unknown')
+            ship_type = ship.get('type', 'Unknown Type')
+            ship_price = f"${ship.get('price')}" if ship.get('price') else "TBD"
+            concept_emoji = "🎨" if ship.get('concept', False) else "🚀"
+            
+            options.append(discord.SelectOption(
+                label=ship_name,
+                value=ship_name,
+                description=f"{ship_type} • {ship_price}",
+                emoji=concept_emoji
+            ))
+        
+        super().__init__(
+            placeholder="Select a ship to view details...",
+            options=options,
+            min_values=1,
+            max_values=1
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        await interaction.response.defer()
+        
+        selected_ship_name = self.values[0]
+        ship_data = next((s for s in self.ships if s.get('name') == selected_ship_name), None)
+        
+        if not ship_data:
+            await interaction.followup.send("❌ Ship not found.", ephemeral=True)
+            return
+        
+        # Try to get detailed ship data from API
+        detailed_ship = await self.command_handler.get_ship_details(selected_ship_name)
+        if detailed_ship:
+            ship_data = detailed_ship
+        
+        # Create detailed ship embed
+        await self.display_detailed_ship(interaction, ship_data)
+    
+    async def display_detailed_ship(self, interaction, ship_data: Dict):
+        """Display detailed ship information"""
+        ship_name = ship_data.get('name', 'Unknown Ship')
+        manufacturer = self.manufacturer['name']
+        
+        embed = discord.Embed(
+            title=f"🚀 {ship_name}",
+            description=ship_data.get('description', 'A magnificent vessel from the stars.'),
+            color=0x00B4D8,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        # Ship specifications
+        specs_text = ""
+        if ship_data.get('length'):
+            specs_text += f"📏 **Length:** {ship_data['length']}m\n"
+        if ship_data.get('beam'):
+            specs_text += f"📐 **Beam:** {ship_data['beam']}m\n"
+        if ship_data.get('height'):
+            specs_text += f"📐 **Height:** {ship_data['height']}m\n"
+        if ship_data.get('mass'):
+            specs_text += f"⚖️ **Mass:** {ship_data['mass']:,} kg\n"
+        
+        if specs_text:
+            embed.add_field(name="📊 Specifications", value=specs_text, inline=True)
+        
+        # Pricing and status
+        status_text = ""
+        if ship_data.get('price'):
+            status_text += f"💰 **Price:** ${ship_data['price']}\n"
+        
+        concept_status = "🎨 Concept Ship" if ship_data.get('concept', False) else "✅ Flight Ready"
+        status_text += f"🚀 **Status:** {concept_status}\n"
+        
+        if ship_data.get('type'):
+            status_text += f"🎯 **Type:** {ship_data['type']}\n"
+        
+        if ship_data.get('size'):
+            status_text += f"📦 **Size:** {ship_data['size']}\n"
+        
+        embed.add_field(name="🏷️ Details", value=status_text, inline=True)
+        
+        # Performance specs if available
+        performance_text = ""
+        if ship_data.get('max_speed'):
+            performance_text += f"🏃 **Max Speed:** {ship_data['max_speed']} m/s\n"
+        if ship_data.get('crew'):
+            performance_text += f"👥 **Crew:** {ship_data['crew']}\n"
+        if ship_data.get('cargo'):
+            performance_text += f"📦 **Cargo:** {ship_data['cargo']} SCU\n"
+        
+        if performance_text:
+            embed.add_field(name="⚡ Performance", value=performance_text, inline=True)
+        
+        # Set manufacturer logo as thumbnail
+        if self.manufacturer.get('logo'):
+            embed.set_thumbnail(url=self.manufacturer['logo'])
+        
+        # Set main ship image
+        ship_images = ship_data.get('images', [])
+        if ship_images:
+            embed.set_image(url=ship_images[0])
+        
+        embed.set_footer(text=f"Manufactured by {manufacturer} • CARTEL Ship Database", icon_url="https://robertsspaceindustries.com/favicon.ico")
+        
+        # Create gallery view if multiple images
+        if len(ship_images) > 1:
+            view = ShipGalleryView(ship_data, ship_images)
+            await interaction.followup.send(embed=embed, view=view)
+        else:
+            await interaction.followup.send(embed=embed)
+
+
+class ShipGalleryView(discord.ui.View):
+    """View for browsing ship image gallery"""
+    
+    def __init__(self, ship_data: Dict, images: List[str]):
+        super().__init__(timeout=300)
+        self.ship_data = ship_data
+        self.images = images
+        self.current_index = 0
+        
+        # Update button states
+        self.update_buttons()
+    
+    def update_buttons(self):
+        """Update button states based on current position"""
+        self.clear_items()
+        
+        # Previous button
+        prev_button = discord.ui.Button(
+            label="◀️ Previous",
+            style=discord.ButtonStyle.secondary,
+            disabled=self.current_index == 0
+        )
+        prev_button.callback = self.previous_image
+        self.add_item(prev_button)
+        
+        # Image counter
+        counter_button = discord.ui.Button(
+            label=f"{self.current_index + 1}/{len(self.images)}",
+            style=discord.ButtonStyle.secondary,
+            disabled=True
+        )
+        self.add_item(counter_button)
+        
+        # Next button
+        next_button = discord.ui.Button(
+            label="Next ▶️",
+            style=discord.ButtonStyle.secondary,
+            disabled=self.current_index >= len(self.images) - 1
+        )
+        next_button.callback = self.next_image
+        self.add_item(next_button)
+        
+        # Pledge store button
+        if self.ship_data.get('pledge_url'):
+            pledge_button = discord.ui.Button(
+                label="🛒 View in Pledge Store",
+                style=discord.ButtonStyle.link,
+                url=self.ship_data['pledge_url']
+            )
+            self.add_item(pledge_button)
+    
+    async def previous_image(self, interaction: discord.Interaction):
+        """Navigate to previous image"""
+        if self.current_index > 0:
+            self.current_index -= 1
+            await self.update_embed(interaction)
+    
+    async def next_image(self, interaction: discord.Interaction):
+        """Navigate to next image"""
+        if self.current_index < len(self.images) - 1:
+            self.current_index += 1
+            await self.update_embed(interaction)
+    
+    async def update_embed(self, interaction: discord.Interaction):
+        """Update embed with current image"""
+        embed = interaction.message.embeds[0].copy()
+        embed.set_image(url=self.images[self.current_index])
+        
+        # Update button states
+        self.update_buttons()
+        
+        await interaction.response.edit_message(embed=embed, view=self)
 
 async def main():
     """Main function to run the tracker"""
