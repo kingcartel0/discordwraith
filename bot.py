@@ -5521,31 +5521,58 @@ async def get_wiki_image_url(image_title: str) -> Optional[str]:
     return None
 
 async def get_manufacturers() -> List[Dict]:
-    """Get all ship manufacturers from database"""
+    """Get all ship manufacturers from database with proper code mapping"""
     try:
         from utils.database_connection import get_db_connection
         
+        # Create mapping between manufacturer codes used in ships table and manufacturer names
+        manufacturer_code_mapping = {
+            'AEGS': 'aegis',
+            'ANVL': 'anvil', 
+            'CNOU': 'consolidated-outland',
+            'CRUS': 'crusader',
+            'DRAK': 'drake',
+            'GRIN': 'greycat',
+            'KRIG': 'kruger',
+            'MISC': 'misc',
+            'ORIG': 'origin',
+            'RSI': 'rsi',
+            'TMBL': 'tumbril'
+        }
+        
         async with get_db_connection() as conn:
+            # Get ship counts by manufacturer code from ships table
+            ship_counts = {}
+            for ship_code, mfr_name in manufacturer_code_mapping.items():
+                count_result = await conn.fetchval("""
+                    SELECT COUNT(*) FROM ships WHERE manufacturer_code = $1
+                """, ship_code)
+                ship_counts[mfr_name] = count_result or 0
+            
+            # Get manufacturers with proper mapping
             rows = await conn.fetch("""
-                SELECT code, name, logo_url, 
-                       COUNT(s.id) as ship_count
-                FROM manufacturers m 
-                LEFT JOIN ships s ON m.code = s.manufacturer_code 
-                GROUP BY m.code, m.name, m.logo_url 
-                ORDER BY ship_count DESC, m.name
-            """)
+                SELECT short_name, name, logo_url 
+                FROM manufacturers 
+                WHERE short_name = ANY($1)
+                ORDER BY name
+            """, list(manufacturer_code_mapping.values()))
             
             manufacturers = []
             for row in rows:
-                manufacturers.append({
-                    "name": row['name'],
-                    "code": row['code'], 
-                    "logo": row['logo_url'],
-                    "ship_count": row['ship_count']
-                })
+                ship_count = ship_counts.get(row['short_name'], 0)
+                if ship_count > 0:  # Only include manufacturers with ships
+                    manufacturers.append({
+                        "name": row['name'],
+                        "code": row['short_name'], 
+                        "logo": row['logo_url'],
+                        "ship_count": ship_count
+                    })
+            
+            # Sort by ship count descending
+            manufacturers.sort(key=lambda x: x['ship_count'], reverse=True)
             
             if manufacturers:
-                logger.info(f"✅ Loaded {len(manufacturers)} manufacturers from database")
+                logger.info(f"✅ Loaded {len(manufacturers)} manufacturers with {sum(m['ship_count'] for m in manufacturers)} total ships")
                 return manufacturers
                 
     except Exception as e:
@@ -5556,9 +5583,27 @@ async def get_manufacturers() -> List[Dict]:
     return []
 
 async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
-    """Get ships for a specific manufacturer from database"""
+    """Get ships for a specific manufacturer from database with proper code mapping"""
     try:
         from utils.database_connection import get_db_connection
+        
+        # Create reverse mapping from manufacturer short names to ship codes
+        manufacturer_reverse_mapping = {
+            'aegis': 'AEGS',
+            'anvil': 'ANVL', 
+            'consolidated-outland': 'CNOU',
+            'crusader': 'CRUS',
+            'drake': 'DRAK',
+            'greycat': 'GRIN',
+            'kruger': 'KRIG',
+            'misc': 'MISC',
+            'origin': 'ORIG',
+            'rsi': 'RSI',
+            'tumbril': 'TMBL'
+        }
+        
+        # Get the ship table manufacturer code from the manufacturer short name
+        ship_manufacturer_code = manufacturer_reverse_mapping.get(manufacturer_code, manufacturer_code)
         
         async with get_db_connection() as conn:
             rows = await conn.fetch("""
@@ -5571,7 +5616,7 @@ async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
                          s.length, s.beam, s.height, s.crew, s.cargo_capacity, 
                          s.description, s.pledge_url
                 ORDER BY s.concept ASC, s.price ASC
-            """, manufacturer_code)
+            """, ship_manufacturer_code)
             
             ships = []
             for row in rows:
@@ -5593,7 +5638,7 @@ async def get_ships_by_manufacturer(manufacturer_code: str) -> List[Dict]:
                 ships.append(ship_data)
             
             if ships:
-                logger.info(f"✅ Loaded {len(ships)} ships for {manufacturer_code} from database")
+                logger.info(f"✅ Loaded {len(ships)} ships for {manufacturer_code} ({ship_manufacturer_code}) from database")
                 return ships
                 
     except Exception as e:
