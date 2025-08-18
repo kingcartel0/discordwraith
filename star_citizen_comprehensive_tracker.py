@@ -481,27 +481,7 @@ class SCCommands(commands.Cog):
             logger.error(f"❌ Error checking status: {e}")
             await ctx.followup.send(f"❌ Error checking status: {str(e)}")
     
-    @discord.app_commands.command(name="ship", description="Browse Star Citizen ships from the pledge store with manufacturer logos and galleries")
-    @discord.app_commands.describe(ship_name="Optional: Search for a specific ship by name")
-    async def ship_command(self, ctx, ship_name: str = None):
-        """Comprehensive ship browser with manufacturer selection and image galleries"""
-        await ctx.response.defer()
-        
-        try:
-            if ship_name:
-                # Search for specific ship
-                ship_data = await self.get_ship_details(ship_name)
-                if ship_data:
-                    await self.display_ship_details(ctx, ship_data)
-                else:
-                    await ctx.followup.send(f"❌ Ship '{ship_name}' not found in the database.")
-            else:
-                # Show manufacturer selection
-                await self.show_manufacturer_selection(ctx)
-                
-        except Exception as e:
-            logger.error(f"❌ Error in ship command: {e}")
-            await ctx.followup.send(f"❌ Error accessing ship data: {str(e)}")
+
     
     async def get_starcitizen_api_data(self, endpoint: str) -> Optional[Dict]:
         """Get data from starcitizen-api.com using credentials"""
