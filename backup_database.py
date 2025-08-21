@@ -31,7 +31,10 @@ def main():
         sys.exit(1)
     
     # Backup database 
-    backup_db = "postgresql://neondb_owner:npg_LR9rzTEoj3IU@ep-square-grass-aepn835y-pooler.c-2.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+    backup_db = os.getenv('BACKUP_DATABASE_URL')
+    if not backup_db:
+        print("❌ BACKUP_DATABASE_URL environment variable not found")
+        sys.exit(1)
     
     print("🚀 Starting database backup process...")
     print(f"📂 Source: {source_db[:50]}...")
